@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.9.50">
+<meta name="aql-build" content="5.9.51">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -646,7 +646,7 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .box.tall #input{padding:.5rem .625rem .25rem}
 .d-top{justify-content:flex-start;padding:0 .5rem}
 .d-name{font:500 1.5rem/1.2 var(--serif);letter-spacing:-.01em}
-.d-bottom{gap:.75rem;padding:.75rem .875rem 0 .4375rem}
+.d-bottom{gap:.75rem;padding:.75rem .5rem 0}
 .d-bottom .avatar,.d-new{width:2.75rem;height:2.75rem}
 .d-search{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;height:2.75rem;padding:0 1rem;border-radius:1.375rem;background:var(--g-circle);box-shadow:var(--rim)}
 .d-search .ic{flex:none;width:1rem;height:1rem;color:var(--text-2);--ic-b:1}
@@ -662,7 +662,7 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 /* Version 5: Untere Leiste aus einem Guss. Maße aus dem Claude-Video (1 pt = 1 px): Feld 56, Kreise 36, Knopf 48, Tab-Pille 67 × 43, Tab-Abstand 80 */
 :root{--tb:3.625rem;--bar-fill:#1b1b1b;--bar-ctl:#2e2e2e;--bar-sel:#262626;--bar-white:#efefef;--bar-ink:#101010}
 .composer{padding-left:max(1rem,calc((100% - 48rem)/2));padding-right:max(1rem,calc((100% - 48rem)/2))}
-#form .box{border:none;border-radius:1.75rem;padding:.5625rem .625rem;box-shadow:none;-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+#form .box{border:none;border-radius:1.75rem;padding:.5625rem .625rem;box-shadow:inset 0 .667px 0 rgba(255,255,255,.22),inset 0 -.667px 0 rgba(255,255,255,.2),0 0 0 .333px rgba(255,255,255,.09);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
   background:rgba(38,38,38,.42)}
 #form .crow{gap:.5rem}
 /* Eingabezeile gibt beim Drücken nach (97,2 %) und federt beim Loslassen kurz über 100 % (Spitze ca. +1,3 % nach 0,27 s): aus der Claude-Aufnahme gemessen */
@@ -887,7 +887,9 @@ body.finding .composer,body.finding .jump{visibility:hidden}
 .pen,.gearc{display:block;fill:currentColor;stroke:none}
 .pen{width:1.125rem;height:1.125rem}
 .d-new .pen{width:1.0625rem;height:1.0625rem}
-.gearc{width:1.1875rem;height:1.1875rem}
+.gearc{width:1.25rem;height:1.25rem}
+.d-new{background:var(--bar-white)}
+.d-new .pen{width:1.125rem;height:1.125rem}
 
 /* Vollbild (nur wenn die Home-Bildschirm-App unter der Statusleiste beginnt): iOS rechnet 100 % dann zu kurz, 100vh stimmt */
 html.voll,html.voll body{height:100vh}
@@ -896,8 +898,15 @@ html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom
 html.voll .sheet{bottom:calc(100% - 100vh)}
 /* iPhone-App, die unter der Statusleiste beginnt: kein Zusatzabstand oben, sonst sitzt alles 8 pt tiefer als in Claude */
 html.bar{--top:0px}
-/* Beginnt die Fläche erst unter der Statusleiste, läuft die Kante oben gerade: eine Rundung dort schnitte den Menüknopf an */
-html.bar body.drawer-open .main{border-top-left-radius:0}
+/* Beginnt die Fläche erst unter der Statusleiste, läuft die Ecke oben als eigener, kleinerer Bogen (40 pt), damit sie am Menüknopf vorbeiläuft */
+html.bar body.drawer-open .main{border-top-left-radius:2.5rem;box-shadow:none}
+html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .333px .333px 0 0 #414141,inset .333px -.333px 0 0 #414141}
+/* Maße aus Claude-Screenshots: Tab-Pille 68 × 44, Symbole kleiner, Stopp-Quadrat 12 pt */
+.tabbar .ti{width:1.5rem;height:1.5rem}
+.tabbar button::before{width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:1.375rem}
+#form .send .ic.stop{width:1rem;height:1rem}
+/* Stopp wie in Claude: grauer Kreis mit hellem Quadrat */
+#form .box .crow>.send.stop{background:var(--bar-ctl);color:var(--bar-white)}
 /* Plus wie in Claude: Zeichen 17 pt breit (gemessen) */
 #form #addBtn .ic-plus{width:1.36rem;height:1.36rem;--ic-b:0}
 </style>
