@@ -40,23 +40,18 @@ export function warn(text) { add("error", esc(text)); toBottom(true); }
 /* Inkognito-Chats (temp) werden nie gespeichert */
 export const persist = (...list) => { list = list.filter((c) => c && !c.temp); return list.length ? ready.then(() => S.vault.save(list, S.chats)).catch(() => warn(SAVE_FAILED)) : Promise.resolve(); };
 export const isTemp = () => (S.cur ? !!S.cur.temp : S.temp);
-/* Begrüßung im leeren Chat, nach Tageszeit */
-function greet() {
-  const h = new Date().getHours(), t = h < 5 ? "Noch wach" : h < 11 ? "Guten Morgen" : h < 17 ? "Hallo" : h < 22 ? "Guten Abend" : "Gute Nacht";
-  const el = $("hello"); if (el) el.textContent = `${t}, Ehsan`;
-}
 export function markTemp() {
   const on = isTemp(), pill = $("incog");
   document.body.classList.toggle("temp", on); document.documentElement.classList.toggle("temp", on);
   if (S.cur) delete pill.dataset.x; else pill.dataset.x = "1";   /* nach der ersten Nachricht ist der Zustand fest: nur vor der ersten kann ein Tipp ihn beenden */
   pill.setAttribute("aria-label", S.cur ? "Inkognito-Chat" : "Inkognito beenden");
-  document.querySelector('meta[name="theme-color"]').content = "#191919";   /* Inkognito hat denselben Hintergrund wie sonst, so bleibt auch die Statusleiste passend */
+  document.querySelector('meta[name="theme-color"]').content = "#000000";   /* Inkognito hat denselben Hintergrund wie sonst, so bleibt auch die Statusleiste passend */
   $("newBtn").hidden = !S.cur;
   $("moreBtn").hidden = !S.cur;               /* das Menü wirkt nur auf einen bestehenden Chat */
   $("ghostBtn").hidden = !!S.cur;             /* der Geist gehört zum leeren Chat */
   $("ghostBtn").setAttribute("aria-label", on ? "Inkognito beenden" : "Inkognito-Chat starten");
   if (!S.cur) setMenu(false);
-  markThink(); greet();
+  markThink();
 }
 /* Wer einen Inkognito-Chat verlässt, nimmt seine Dateien mit: sie bleiben nur liegen, wenn sie sonst noch gebraucht werden */
 function leave(prev) {
@@ -64,22 +59,17 @@ function leave(prev) {
   const j = jobs.get(prev); if (j) { j.dead = true; j.abort.abort(); }   /* ein Inkognito-Chat kostet nichts mehr, sobald du ihn verlässt */
   dropUnused(prev.files || []);
 }
-/* Geist-Knopf: der Geist fliegt vom Knopf in die Mitte (und zurück); der Rest blendet über */
+/* Geist-Knopf: der Geist fliegt vom Knopf in die Kante der Eingabezeile (und zurück) */
 const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* Flug des Geists: Bild für Bild aus Claudes Bildschirmaufnahme vermessen (60 Bilder pro Sekunde).
-   Zeilen: [Bild, x, y, a, b, c, d (2x2-Matrix aus der Anpassung an die Aufnahme: Geist ist gestaucht und geschert, Anteil der Endgröße), Umriss-Deckkraft, Füllungs-Deckkraft];
-   x und y sind Pixel der Aufnahme (Knopf 1091/254, Mitte 602/610) und werden als Anteil der Strecke auf die echte Strecke umgerechnet. */
-const GH_FWD = [[26,1091,254,0.561,0,0,0.561,1,0],[27,1084,257,0.597,-0.062,-0.028,0.536,1,0],[28,1056,269,0.648,-0.197,-0.024,0.54,1,0],[29,1005,294,0.683,-0.28,-0.02,0.561,1,0],[30,944,325,0.703,-0.314,0.003,0.59,1,0],[31,884,356,0.739,-0.379,0.017,0.647,1,0.45],[32,825,391,0.767,-0.409,0.021,0.695,1,0.55],[33,770,426,0.787,-0.42,0.007,0.751,0,1],[34,719,464,0.813,-0.428,0.011,0.818,0,1],[35,685,492,0.832,-0.395,0.012,0.872,0,1],[36,656,520,0.841,-0.353,0.033,0.923,0,1],[37,634,545,0.856,-0.298,0.046,0.969,0,1],[38,619,567,0.877,-0.247,0.061,1.0,0,1],[39,610,585,0.904,-0.193,0.085,1.031,0,1],[40,602,601,0.95,-0.118,0.037,1.052,0,1],[41,602,611,0.945,-0.086,0.083,1.048,0,1],[42,602,618,0.997,-0.065,0.065,1.001,0,1],[43,602,622,1.032,-0.048,0.042,0.964,0,1],[44,602,624,1.058,-0.03,0.026,0.942,0,1],[45,602,625,1.076,-0.017,0.015,0.929,0,1],[46,602,625,1.083,-0.005,0.007,0.922,0,1],[48,602,625,1.074,-0.025,0.015,0.929,0,1],[50,602,623,1.06,-0.018,0.018,0.944,0,1],[52,602,621,1.048,-0.025,0.026,0.952,0,1],[56,602,616,1.019,-0.012,0.011,0.981,0,1],[62,602,612,1.0,0.0,-0.031,0.998,0,1],[70,602,610,1.0,0.0,0.0,1.0,0,1]];
-const GH_REV = [[100,602,610,1,0,0,1,0,1],[101,602,618,0.95,0,0,1.28,0,1],[102,609,584,0.824,-0.335,0.138,1.084,0,1],[103,631,549,0.799,-0.459,0.073,1.027,0,1],[104,667,509,0.807,-0.485,0.037,0.919,0,1],[105,714,467,0.804,-0.457,0.016,0.828,0,1],[106,766,429,0.792,-0.435,0.016,0.753,0,1],[107,820,394,0.783,-0.388,-0.0,0.702,0,1],[108,870,364,0.765,-0.339,-0.017,0.663,1,0.6],[109,915,341,0.723,-0.271,-0.0,0.624,1,0.5],[110,955,320,0.697,-0.205,-0.011,0.583,1,0],[111,990,302,0.669,-0.151,-0.025,0.568,1,0],[112,1016,289,0.645,-0.128,-0.022,0.569,1,0],[113,1037,279,0.62,-0.104,-0.014,0.562,1,0],[114,1053,271,0.604,-0.064,-0.015,0.563,1,0],[116,1075,261,0.581,-0.033,-0.017,0.562,1,0],[118,1086,256,0.569,-0.018,-0.017,0.562,1,0],[120,1091,254,0.561,0,0,0.561,1,0]];
 /* Kreuz: Plus dreht in 5 Bildern auf 45 Grad und blendet nach der Aufnahme ein */
 const GH_X_ROT = [[26,0],[30,0],[31,10],[32,22],[33,34],[34,43],[35,45],[70,45]];
 const GH_X_OP = [[26,0],[28,0],[29,.12],[30,.2],[31,.31],[32,.42],[33,.56],[34,.7],[35,.74],[36,.78],[37,.81],[38,.84],[39,.86],[40,.88],[41,.9],[42,.92],[43,.93],[44,.95],[45,.97],[46,.98],[47,1],[70,1]];
-/* Der Nachschwung nach der Landung (Bild 46 bis 70) war in der Aufnahme sehr lang und wirkte wie Hängen: auf ein Drittel gestaucht */
+/* Zeitachse des Kreuzes aus Claudes Aufnahme (60 Bilder pro Sekunde), Nachschwung ab Bild 46 auf ein Drittel gestaucht */
 const sq = f => f > 46 ? 46 + (f - 46) * .33 : f, FWD_END = sq(70);
 let flight = null;   /* der gerade laufende Flug; ein neuer Tipp bricht ihn ab und fliegt von der aktuellen Stelle weiter */
 function endFlight(f) { f.dead = true; f.anims.forEach(a => a.cancel()); f.kx.forEach(a => a.cancel()); f.fly.remove(); if (flight === f) flight = null; }
 function flyGhost(on) {
-  const from = $("ghostBtn").querySelector(".g")?.getBoundingClientRect(), to = emptyEl.querySelector(".tghost")?.getBoundingClientRect();
+  const from = $("ghostBtn").querySelector(".g")?.getBoundingClientRect(), to = document.querySelector("#form .eghost")?.getBoundingClientRect();
   const prev = flight, at = prev ? prev.fly.getBoundingClientRect() : null;
   if (prev) endFlight(prev);
   if (calmMotion() || !from?.width || !to?.width) { document.body.classList.remove("flying"); return; }
@@ -104,15 +94,19 @@ function flyGhost(on) {
     ];
     if (x && on) me.kx.push(x.animate([{ opacity: 0, transform: "rotate(45deg)" }, { opacity: 1, transform: "rotate(45deg)" }], opt));
   } else {
-    const rows = on ? GH_FWD : GH_REV, f0 = rows[0][0], f1 = rows[rows.length - 1][0], dur = (f1 - f0) / 60 * 1000;
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    const off = f => (f - f0) / (f1 - f0);
+    /* Flug vom Knopf oben rechts in die Kante der Eingabezeile: leichter Bogen, 420 ms, ohne Überschwingen; zurück auf demselben Weg */
+    const c = r => [r.left + r.width / 2, r.top + r.height / 2], [sx, sy] = c(from), [ex, ey] = c(to), kx = ex - 60, ky = sy + 120, s0 = from.width / to.width;
+    const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, N = 16;
+    const frames = Array.from({ length: N + 1 }, (_, i) => {
+      const p = i / N, q = ease(on ? p : 1 - p), x = (1 - q) ** 2 * sx + 2 * (1 - q) * q * kx + q * q * ex, y = (1 - q) ** 2 * sy + 2 * (1 - q) * q * ky + q * q * ey;
+      return { offset: p, transform: `translate(${x - ex}px,${y - ey}px) scale(${s0 + (1 - s0) * q})`, q };
+    });
     Object.assign(fly.style, { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px" });
-    const opt = { duration: dur, easing: "linear", fill: "forwards" };
+    const opt = { duration: 420, easing: "linear", fill: "forwards" };
     me.anims = [
-      fly.animate(rows.map(r => ({ offset: off(r[0]), transform: `translate(${(r[1] - 602) / 489 * dx}px,${(r[2] - 610) / -356 * dy}px) matrix(${r[3]},${r[5]},${r[4]},${r[6]},0,0)` })), opt),
-      fly.querySelector(".ol").animate(rows.map(r => ({ offset: off(r[0]), opacity: r[7] })), opt),
-      fly.querySelector(".fl").animate(rows.map(r => ({ offset: off(r[0]), opacity: r[8] })), opt)
+      fly.animate(frames.map(({ offset, transform }) => ({ offset, transform })), opt),
+      fly.querySelector(".ol").animate(frames.map(({ offset, q }) => ({ offset, opacity: Math.max(0, 1 - q / .4) })), opt),
+      fly.querySelector(".fl").animate(frames.map(({ offset, q }) => ({ offset, opacity: Math.min(1, q / .4) })), opt)
     ];
     if (on && x) {
       const xo = { duration: (FWD_END - 26) / 60 * 1000, easing: "linear", fill: "forwards" }, k = v => (v[0] - 26) / (FWD_END - 26);
@@ -287,9 +281,7 @@ const endMd = () => {
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startSeitenleiste() {
-  greet();
   $("incog").addEventListener("click", () => { if (S.cur || !S.temp) return; S.temp = false; markTemp(); });
-  GH_FWD.forEach(r => { r[0] = sq(r[0]); });
   GH_X_ROT.forEach(v => { v[0] = sq(v[0]); }); GH_X_OP.forEach(v => { v[0] = sq(v[0]); });
   $("ghostBtn").addEventListener("click", () => { if (S.cur) return; S.temp = !S.temp; markTemp(); flyGhost(S.temp); });
   $("dLabel").addEventListener("click", togglePins);
