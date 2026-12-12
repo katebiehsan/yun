@@ -335,7 +335,7 @@ export function startSeitenleiste() {
         t.style.transition = "none";
         if (g.mode === "view") body.classList.add("pushing");
       }
-      const w = g.w = g.mode === "drawer" ? Math.min(innerWidth * 0.87, 22 * parseFloat(getComputedStyle(document.documentElement).fontSize)) : innerWidth;
+      const w = g.w = g.mode === "drawer" ? Math.min(innerWidth * 0.886, 22.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) : innerWidth;
       g.dx = Math.max(0, Math.min(dx, w)) + (dx > w ? (dx - w) * 0.35 : 0);
       target(g.mode).style.transform = `translateX(${g.dx}px)`;
     });
