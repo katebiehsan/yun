@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.9.53">
+<meta name="aql-build" content="5.9.54">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -906,16 +906,19 @@ html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .3
 /* Pixelgenau gegen Claude-Screenshots gemessen (3x): Größe, Strichstärke 1,4 pt, Helligkeit. Formen sind eigene Zeichnungen. */
 .ti{--sw:1.4}
 .ti .l{stroke-width:1.4}
-.tabbar [data-tab="projects"] .ti{height:1.525rem;width:1.525rem;translate:-.167px -.333px}
-.tabbar [data-tab="projects"] .ti .l{stroke-width:1.5}
+.tabbar [data-tab="projects"] .ti{height:1.53rem;width:1.53rem;--sw:1.463;translate:-.21px -.333px}
+.tabbar [data-tab="projects"] .ti .l{stroke-width:1.47}
 .ti .slash{stroke-width:1.5}
 .tabbar button{color:#878787}
 .tabbar button[aria-current]{color:#f3f3f3}
-.tabbar [data-tab="chat"] .ti{width:1.49rem;height:1.49rem;translate:0 -.333px;margin-top:-1px}
-.tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.3}
-#form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;color:#f0f0f0;translate:-.333px -.333px}
+.tabbar [data-tab="chat"] .ti{width:1.495rem;height:1.49rem;translate:0 -.163px;margin-top:-1px}
+.tabbar [data-tab="chat"][aria-current] .ti{--sw:1.724}
+.tabbar [data-tab="chat"] .ti .small{translate:0 .05px}
+.tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.425;translate:0 -.17px}
+#form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.44;stroke-linecap:round;color:#f0f0f0;translate:-.376px -.291px}
 #form .crow .mic .ic.mic-ln{width:1.25rem;height:1.355rem;color:#f1f1f1}
-#form .mic-ln rect,#form .mic-ln path{stroke-width:1.42}
+#form .mic-ln rect{stroke-width:1.435}
+#form .mic-ln path{stroke-width:1.495}
 #form .send .ic.stop{width:.75rem;height:.75rem}
 #form .send .ic.stop rect{fill:#f0f0f0}
 .d-new{color:#222}
@@ -1062,7 +1065,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
       <button type="button" class="circle" id="addBtn" aria-label="Hinzufügen"><svg class="ic ic-plus" viewBox="0 0 17 17" aria-hidden="true"><path d="M8.5 .7V16.3M.7 8.5H16.3"/></svg><svg class="ic ic-x"><use href="#sf-xmark"/></svg></button>
       <canvas id="wave" class="wavebar" aria-hidden="true"></canvas><span class="wavetxt" id="waveTxt" aria-live="polite">Wird transkribiert …</span><textarea id="input" rows="1" placeholder="Frage stellen" enterkeyhint="enter"></textarea>
       <button type="button" class="mchip" id="modelChip" aria-label="Modellauswahl"><span id="chipName">DeepSeek</span><span class="ver" id="chipVer"></span><span class="ver" id="chipEff"></span></button>
-      <div class="act" id="act"><button type="button" class="mic" id="micBtn" aria-label="Diktieren" aria-pressed="false"><svg class="ic mic-ln" preserveAspectRatio="none" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.15" y="-9.25" width="8.3" height="12" rx="4.15"/><path d="M-8.15 -1.45A8.15 8.15 0 0 0 8.15 -1.45M0 6.7V9.55"/></svg><svg class="ic mic-stop" aria-hidden="true"><use href="#sf-stop-fill"/></svg></button></div>
+      <div class="act" id="act"><button type="button" class="mic" id="micBtn" aria-label="Diktieren" aria-pressed="false"><svg class="ic mic-ln" preserveAspectRatio="none" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.225" y="-9.25" width="8.45" height="12" rx="4.225"/><path d="M-8.21 -1.6A8.21 8.21 0 0 0 8.21 -1.6M0 6.61V9.55"/></svg><svg class="ic mic-stop" aria-hidden="true"><use href="#sf-stop-fill"/></svg></button></div>
       <button class="send" id="send" type="submit" aria-label="Senden"><svg class="ic wave" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic up"><use href="#sf-arrow-up"/></svg><svg class="ic stop" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2.75" fill="currentColor"/></svg></button>
       </div>
     </div>
@@ -1074,9 +1077,9 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 
   <nav class="tabbar" id="tabs" aria-label="Bereiche">
     <button type="button" data-tab="chat" aria-label="Chat" aria-current="page"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><g class="big"><path class="o" d="M16.6 7.5A7.2 7.2 0 1 0 3.8 13.9C4.4 15.1 3.7 16.6 2.7 17.5H8A7.2 7.2 0 0 0 11.9 17.2"/><path class="f" d="M2.7 17.5C3.7 16.6 4.4 15.1 3.8 13.9A7.2 7.2 0 1 1 7.5 17.1L8.6 17.5Z"/></g><g class="small"><path class="cut" d="M21.4 20.6C20.7 19.8 20.2 19 20.6 18.05A4.7 4.7 0 1 0 16.56 20.36L21.4 20.6Z"/><path class="s" d="M21.4 20.6C20.7 19.8 20.2 19 20.6 18.05A4.7 4.7 0 1 0 16.56 20.36L21.4 20.6Z"/></g></svg></button>
-    <button type="button" data-tab="projects" aria-label="Projekte"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="l lid1" d="M7.85 3H16.15"/><path class="l lid2" d="M5.55 6.75H18.55"/><path class="bodyo" d="M5.4 10.4H18.6A1.5 1.5 0 0 1 20.1 12L19.2 19A2.4 2.4 0 0 1 16.8 21.2H7.2A2.4 2.4 0 0 1 4.8 19L3.9 12A1.5 1.5 0 0 1 5.4 10.4Z"/></svg></button>
+    <button type="button" data-tab="projects" aria-label="Projekte"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path class="l lid1" d="M7.85 3H16.15"/><path class="l lid2" d="M5.55 6.713H18.55"/><path class="bodyo" d="M5.4 10.363H18.6A1.5 1.5 0 0 1 20.1 11.963L19.2 19A2.4 2.4 0 0 1 16.8 21.2H7.2A2.4 2.4 0 0 1 4.8 19L3.9 11.963A1.5 1.5 0 0 1 5.4 10.363Z"/></svg></button>
     <button type="button" data-tab="skills" aria-label="Skills"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><g class="sq"><rect class="o" x="3.9" y="3.9" width="16.2" height="16.2" rx="4.2"/><rect class="sqf" x="3.9" y="3.9" width="16.2" height="16.2" rx="4.2"/></g><path class="slash" d="M14.1 8.2L9.9 15.8"/></svg></button>
-    <button type="button" data-tab="artifacts" aria-label="Artefakte"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><g class="back"><rect class="s" x="10.5" y="3.8" width="9.6" height="12.6" rx="2.4" transform="rotate(6 15.3 10.1)"/></g><g class="front"><rect class="cut" x="3.95" y="7.65" width="9.7" height="12.9" rx="2.4" transform="rotate(-6 8.8 14.1)"/><rect class="bg" x="3.95" y="7.65" width="9.7" height="12.9" rx="2.4" transform="rotate(-6 8.8 14.1)"/><rect class="s" x="3.95" y="7.65" width="9.7" height="12.9" rx="2.4" transform="rotate(-6 8.8 14.1)"/></g></svg></button>
+    <button type="button" data-tab="artifacts" aria-label="Artefakte"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><g class="back"><rect class="s" x="10.575" y="3.8" width="9.675" height="12.825" rx="2.4" transform="rotate(6 15.413 10.213)"/></g><g class="front"><rect class="cut" x="3.8" y="7.725" width="9.85" height="12.825" rx="2.4" transform="rotate(-6 8.725 14.138)"/><rect class="bg" x="3.8" y="7.725" width="9.85" height="12.825" rx="2.4" transform="rotate(-6 8.725 14.138)"/><rect class="s" x="3.8" y="7.725" width="9.85" height="12.825" rx="2.4" transform="rotate(-6 8.725 14.138)"/></g></svg></button>
   </nav>
 </div>
 
