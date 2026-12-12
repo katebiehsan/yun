@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.9.51">
+<meta name="aql-build" content="5.9.52">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -888,7 +888,6 @@ body.finding .composer,body.finding .jump{visibility:hidden}
 .pen{width:1.125rem;height:1.125rem}
 .d-new .pen{width:1.0625rem;height:1.0625rem}
 .gearc{width:1.25rem;height:1.25rem}
-.d-new{background:var(--bar-white)}
 .d-new .pen{width:1.125rem;height:1.125rem}
 
 /* Vollbild (nur wenn die Home-Bildschirm-App unter der Statusleiste beginnt): iOS rechnet 100 % dann zu kurz, 100vh stimmt */
@@ -903,12 +902,30 @@ html.bar body.drawer-open .main{border-top-left-radius:2.5rem;box-shadow:none}
 html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .333px .333px 0 0 #414141,inset .333px -.333px 0 0 #414141}
 /* Maße aus Claude-Screenshots: Tab-Pille 68 × 44, Symbole kleiner, Stopp-Quadrat 12 pt */
 .tabbar .ti{width:1.5rem;height:1.5rem}
-.tabbar button::before{width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:1.375rem}
-#form .send .ic.stop{width:1rem;height:1rem}
+.tabbar button::before{width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:1.375rem;background:#2a2a2a}
+/* Pixelgenau gegen Claude-Screenshots gemessen (3x): Größe, Strichstärke 1,4 pt, Helligkeit. Formen sind eigene Zeichnungen. */
+.ti{--sw:1.4}
+.ti .l{stroke-width:1.4}
+.tabbar [data-tab="projects"] .ti{height:1.525rem;width:1.525rem;translate:-.333px -.333px}
+.ti .slash{stroke-width:1.5}
+.tabbar button{color:#878787}
+.tabbar button[aria-current]{color:#fafafa}
+.tabbar [data-tab="chat"] .ti{width:1.49rem;height:1.49rem;translate:0 -.333px;margin-top:-1px}
+.tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.3}
+#form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;color:#f6f6f6;translate:-.333px -.333px}
+#form .crow .mic .ic.mic-ln{width:1.25rem;height:1.355rem;color:#f9f9f9}
+#form .mic-ln rect,#form .mic-ln path{stroke-width:1.42}
+#form .send .ic.stop{width:.75rem;height:.75rem}
+#form .send .ic.stop rect{fill:#f6f6f6}
+.d-new{color:#222}
+.d-search input::placeholder{color:#b1b1b1}
+/* Glanzrand wie in Claude: oben und unten gleich, Zeile für Zeile nach den gemessenen Werten */
+.d-search,.d-bottom .avatar{background:linear-gradient(#3e3e3e,#373737 50%,#3e3e3e);box-shadow:inset 0 .333px 0 rgba(255,255,255,.125),inset 0 .667px 0 rgba(255,255,255,.095),inset 0 1px 0 rgba(255,255,255,.134),inset 0 -.333px 0 rgba(255,255,255,.125),inset 0 -.667px 0 rgba(255,255,255,.095),inset 0 -1px 0 rgba(255,255,255,.134),0 0 0 .667px rgba(0,0,0,.8)}
+.d-new{background:linear-gradient(#f6f6f6,#ececec 50%,#f6f6f6);box-shadow:inset 0 .667px 0 #fff,inset 0 -.667px 0 #fff}
+.d-bottom .gearc{width:1.229rem}
 /* Stopp wie in Claude: grauer Kreis mit hellem Quadrat */
 #form .box .crow>.send.stop{background:var(--bar-ctl);color:var(--bar-white)}
 /* Plus wie in Claude: Zeichen 17 pt breit (gemessen) */
-#form #addBtn .ic-plus{width:1.36rem;height:1.36rem;--ic-b:0}
 </style>
 </head>
 <body data-tab="chat">
@@ -1041,11 +1058,11 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
     <div class="box open">
       <div class="files" id="files"></div>
       <div class="crow">
-      <button type="button" class="circle" id="addBtn" aria-label="Hinzufügen"><svg class="ic ic-plus"><use href="#sf-plus"/></svg><svg class="ic ic-x"><use href="#sf-xmark"/></svg></button>
+      <button type="button" class="circle" id="addBtn" aria-label="Hinzufügen"><svg class="ic ic-plus" viewBox="0 0 17 17" aria-hidden="true"><path d="M8.5 .7V16.3M.7 8.5H16.3"/></svg><svg class="ic ic-x"><use href="#sf-xmark"/></svg></button>
       <canvas id="wave" class="wavebar" aria-hidden="true"></canvas><span class="wavetxt" id="waveTxt" aria-live="polite">Wird transkribiert …</span><textarea id="input" rows="1" placeholder="Frage stellen" enterkeyhint="enter"></textarea>
       <button type="button" class="mchip" id="modelChip" aria-label="Modellauswahl"><span id="chipName">DeepSeek</span><span class="ver" id="chipVer"></span><span class="ver" id="chipEff"></span></button>
-      <div class="act" id="act"><button type="button" class="mic" id="micBtn" aria-label="Diktieren" aria-pressed="false"><svg class="ic mic-ln" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic mic-stop" aria-hidden="true"><use href="#sf-stop-fill"/></svg></button></div>
-      <button class="send" id="send" type="submit" aria-label="Senden"><svg class="ic wave" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic up"><use href="#sf-arrow-up"/></svg><svg class="ic stop"><use href="#sf-stop-fill"/></svg></button>
+      <div class="act" id="act"><button type="button" class="mic" id="micBtn" aria-label="Diktieren" aria-pressed="false"><svg class="ic mic-ln" preserveAspectRatio="none" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic mic-stop" aria-hidden="true"><use href="#sf-stop-fill"/></svg></button></div>
+      <button class="send" id="send" type="submit" aria-label="Senden"><svg class="ic wave" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic up"><use href="#sf-arrow-up"/></svg><svg class="ic stop" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2.75" fill="currentColor"/></svg></button>
       </div>
     </div>
     </div>
