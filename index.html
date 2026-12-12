@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.9.48">
+<meta name="aql-build" content="5.9.49">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -77,7 +77,7 @@
   --err:#ff9ea1;--err-bg:#2d0607;--err-line:#4d0408;
   --code-bg:#1e1f22;--code:#bcbec4;
   --ease-out:cubic-bezier(0.23,1,0.32,1);
-  --dw:min(87vw,22rem);
+  --dw:min(88.6vw,22.25rem);
   --top:max(env(safe-area-inset-top,0px),.5rem);
   --nav:1.75rem; /* untere Leiste knapp über dem Home-Balken; fest statt env(), weil iOS-Standalone dort einen viel größeren Wert meldet */
   --pad:max(1rem,calc((100% - 48rem)/2));
@@ -150,7 +150,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .main::after{content:"";position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity 250ms var(--ease-out)}
 body.drawer-open .main{transform:translateX(var(--dw));border-radius:3.5rem 0 0 3.5rem}
 body.drawer-open{background:var(--drawer)}
-body.drawer-open .main::after{background:rgba(0,0,0,.25);pointer-events:auto}
+body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.25);pointer-events:auto}
 .fade{position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 4.75rem);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(rgb(var(--page-rgb) / .78),rgb(var(--page-rgb) / .6) env(safe-area-inset-top,0px),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);pointer-events:none;z-index:5}
 .hb{position:absolute;top:var(--top);left:1rem;z-index:6}
 .hbar{position:absolute;top:var(--top);right:1rem;z-index:7;display:flex;gap:.5rem;align-items:flex-start}
@@ -894,12 +894,16 @@ html.voll,html.voll body{height:100vh}
 html.voll .drawer,html.voll .edge{bottom:auto;height:100vh}
 html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom:auto;height:100vh}
 html.voll .sheet{bottom:calc(100% - 100vh)}
+/* iPhone-App, die unter der Statusleiste beginnt: kein Zusatzabstand oben, sonst sitzt alles 8 pt tiefer als in Claude */
+html.bar{--top:0px}
+/* Plus wie in Claude: Zeichen 17 pt breit (gemessen) */
+#form #addBtn .ic-plus{width:1.36rem;height:1.36rem;--ic-b:0}
 </style>
 </head>
 <body data-tab="chat">
 <script>
 /* Vollbild erkennen: als Home-Bildschirm-App mit oberem Sicherheitsabstand. Ältere Installationen haben keinen und bleiben unverändert */
-if(navigator.standalone){const p=document.createElement("div");p.style.cssText="position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)";document.body.append(p);if(p.offsetHeight)document.documentElement.classList.add("voll");p.remove()}
+if(navigator.standalone){const p=document.createElement("div");p.style.cssText="position:fixed;visibility:hidden;height:env(safe-area-inset-top,0px)";document.body.append(p);if(p.offsetHeight)document.documentElement.classList.add("voll");else if(screen.width<600)document.documentElement.classList.add("bar");p.remove()}
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="sf-arrow-clockwise" viewBox="0 0 58.458984375 81.060546875"><path transform="scale(1,-1) translate(0,-81.060546875)" d="M 4.962890625,35.041015625 Q 4.962890625,39.05859375 6.1875,42.689453125 Q 7.412109375,46.3203125 9.6357421875,49.3603515625 Q 11.859375,52.400390625 14.8994140625,54.6240234375 Q 17.939453125,56.84765625 21.5703125,58.072265625 Q 25.201171875,59.296875 29.21875,59.296875 Q 30.765625,59.296875 32.205078125,59.125 Q 33.64453125,58.953125 34.826171875,58.6953125 L 26.5546875,66.98828125 Q 26.296875,67.2890625 26.16796875,67.6328125 Q 26.0390625,67.9765625 26.0390625,68.36328125 Q 26.0390625,69.1796875 26.5654296875,69.73828125 Q 27.091796875,70.296875 27.88671875,70.296875 Q 28.767578125,70.296875 29.283203125,69.716796875 L 40.94921875,57.8359375 Q 41.615234375,57.169921875 41.615234375,56.33203125 Q 41.615234375,55.9453125 41.46484375,55.5693359375 Q 41.314453125,55.193359375 40.94921875,54.828125 L 29.283203125,43.0546875 Q 28.703125,42.517578125 27.908203125,42.517578125 Q 27.11328125,42.517578125 26.576171875,43.0546875 Q 26.0390625,43.591796875 26.0390625,44.408203125 Q 26.0390625,44.7734375 26.16796875,45.1279296875 Q 26.296875,45.482421875 26.576171875,45.76171875 L 35.685546875,54.849609375 Q 34.33203125,55.193359375 32.677734375,55.3544921875 Q 31.0234375,55.515625 29.21875,55.515625 Q 24.986328125,55.515625 21.2802734375,53.92578125 Q 17.57421875,52.3359375 14.759765625,49.521484375 Q 11.9453125,46.70703125 10.35546875,43.0009765625 Q 8.765625,39.294921875 8.765625,35.0625 Q 8.765625,30.80859375 10.35546875,27.1025390625 Q 11.9453125,23.396484375 14.759765625,20.58203125 Q 17.57421875,17.767578125 21.2802734375,16.177734375 Q 24.986328125,14.587890625 29.21875,14.587890625 Q 33.47265625,14.587890625 37.1787109375,16.177734375 Q 40.884765625,17.767578125 43.69921875,20.58203125 Q 46.513671875,23.396484375 48.103515625,27.1025390625 Q 49.693359375,30.80859375 49.693359375,35.0625 Q 49.693359375,35.900390625 50.1875,36.458984375 Q 50.681640625,37.017578125 51.51953125,37.017578125 Q 52.400390625,37.017578125 52.9482421875,36.458984375 Q 53.49609375,35.900390625 53.49609375,35.041015625 Q 53.49609375,31.001953125 52.271484375,27.37109375 Q 51.046875,23.740234375 48.8125,20.7109375 Q 46.578125,17.681640625 43.548828125,15.447265625 Q 40.51953125,13.212890625 36.888671875,11.98828125 Q 33.2578125,10.763671875 29.21875,10.763671875 Q 25.201171875,10.763671875 21.5703125,11.98828125 Q 17.939453125,13.212890625 14.8994140625,15.447265625 Q 11.859375,17.681640625 9.6357421875,20.7109375 Q 7.412109375,23.740234375 6.1875,27.37109375 Q 4.962890625,31.001953125 4.962890625,35.041015625 Z" fill="currentColor" stroke="currentColor" style="stroke-width:var(--ic-b,2)"/></symbol>
