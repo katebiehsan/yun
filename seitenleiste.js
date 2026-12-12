@@ -124,7 +124,7 @@ function flyGhost(on) {
 }
 
 /* Blase nur vor angepinnten Chats */
-const PIN_IC = `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 18.75L3.75 15.55A8.8 8.6 0 1 1 10 18.75Z"/></svg>`;
+const PIN_IC = `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.762 18.6L3.75 15.6A8.713 8.65 0 1 1 10.525 18.6Z"/></svg>`;
 
 /* esc kommt aus markdown.js */
 export function renderList() {
