@@ -172,7 +172,7 @@ async def main():
             await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("Jetzt antwortet Kimi.")})
             await send(pg, "Und mit Kimi?"); await idle(pg)
             line = await pg.evaluate("[...document.querySelectorAll('.swl')].map(x=>x.innerText)")
-            t.ok(line == ["Kimi statt DeepSeek"], f"Zeile beim Wechsel: {line}")
+            t.ok(line == ["Zu Kimi K3.1 Pro gewechselt"], f"Zeile beim Wechsel: {line}")
             await pg.reload(); await pg.wait_for_timeout(3000)
             await pg.evaluate("document.getElementById('menuBtn').click()"); await pg.wait_for_timeout(500); await pg.click(".d-row"); await pg.wait_for_timeout(800)
             pos = await pg.evaluate("(()=>{const l=document.querySelector('.swl');return l && l.nextElementSibling.classList.contains('user') && l.nextElementSibling.innerText})()")

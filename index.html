@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.0">
+<meta name="aql-build" content="5.10.2">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -174,7 +174,7 @@ body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.6);pointer-events
 
 .chat{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 4.5rem) var(--pad) calc(var(--ch,4.5rem) + env(safe-area-inset-bottom,0px) + 1.5rem);display:flex;flex-direction:column;gap:1.5rem}
 .chat:has(.msg){-webkit-mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));}
-.main:not(:has(.msg)) .fade{opacity:0}
+.main:not(:has(.msg)) .fade{opacity:0;visibility:hidden;-webkit-backdrop-filter:none;backdrop-filter:none}
 @media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#1c1c1c;--g-circle:#1c1c1c;--g-btn:#262626;--g-bubble:#1f1f1f}}
 .empty{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding-bottom:2rem}
 .empty svg{position:fixed;left:50%;top:calc(var(--top,.5rem) + 1.375rem - 2.25rem);margin-left:-2.25rem;width:4.5rem;height:4.5rem;fill:var(--mark);overflow:visible;pointer-events:none}
@@ -930,7 +930,7 @@ html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .3
 .msg.user{background:#1f1f1f;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Leerer Chat: nichts in der Mitte, nur 云 klein und grau oben mittig (auch bei Inkognito) */
 .empty{height:0!important;width:0;margin:auto}
-.empty .logo,body.temp .empty .logo{position:fixed;left:50%;top:calc(var(--top) + 1.375rem - 1.125rem);width:2.25rem;height:2.25rem;margin:0 0 0 -1.125rem;fill:#8e8e8e;opacity:1;transition:none}
+.empty .logo,body.temp .empty .logo{position:fixed;left:50%;top:calc(var(--top) + 1.375rem - 1.125rem);width:2.25rem;height:2.25rem;margin:0 0 0 -1.125rem;fill:#a3a3a3;opacity:1;transition:none}
 /* Inkognito: der Geist fliegt in die obere Kante der Eingabezeile; dort öffnet sich die Umrandung für ihn */
 @property --igap{syntax:"<length>";inherits:false;initial-value:0px}
 #form .box{position:relative}
@@ -942,6 +942,15 @@ body.temp #form .box::after{opacity:1;--igap:1.0625rem}
 .eghost{position:absolute;left:50%;top:0;width:.9375rem;height:.9375rem;margin:-.46875rem 0 0 -.46875rem;fill:#c4c4c4;opacity:0;pointer-events:none;z-index:1}
 body.temp:not(.flying) .eghost{opacity:1}
 .flyg .fl{color:#c4c4c4}
+/* Flach (A1): Eingabefeld und Knöpfe ohne Rand und Glas; Inkognito (B1): nur die Randfarbe ändert sich, der Geist sitzt auf der Linie */
+#form .box{background:#141414;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.composer::before{display:none}
+:is(#menuBtn,.hp){background:#1a1a1a}
+#form .box :is(.circle,.mic){background:#242424;box-shadow:none}
+.tabbar button[aria-current]::before{background:#1a1a1a}
+#form .box::after{border-color:rgba(255,255,255,.26);-webkit-mask:none;mask:none;transition:opacity 250ms var(--ease-out)}
+body.temp #form .box::after{opacity:1}
+.eghost{box-sizing:content-box;padding:.1875rem;margin:-.65625rem 0 0 -.65625rem;background:#000;border-radius:50%}
 </style>
 </head>
 <body data-tab="chat">

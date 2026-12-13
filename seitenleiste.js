@@ -117,9 +117,6 @@ function flyGhost(on) {
   Promise.all(me.anims.map(a => a.finished)).then(done, done);
 }
 
-/* Blase nur vor angepinnten Chats */
-const PIN_IC = `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.762 18.6L3.75 15.6A8.713 8.65 0 1 1 10.525 18.6Z"/></svg>`;
-
 /* esc kommt aus markdown.js */
 export function renderList() {
   const q = $("dQuery").value.trim().toLowerCase(), list = $("dList");
@@ -142,7 +139,7 @@ export function renderList() {
     const b = document.createElement("button");
     b.className = "d-row"; b.dataset.id = c.id;
     if (S.cur && S.cur.id === c.id) b.setAttribute("aria-current", "true");
-    b.innerHTML = `${c.pinned ? PIN_IC : ""}<span>${esc(c.title)}</span>${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
+    b.innerHTML = `<span>${esc(c.title)}</span>${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
     b.addEventListener("click", () => openChat(c.id));
     (c.pinned ? fold.firstChild : list).appendChild(b);
   }
