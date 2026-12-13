@@ -1,0 +1,88 @@
+/* Yún startet aus dem Speicher des Geräts. Eine Version ist ein Block: index.html und alle Skripte
+   kommen aus derselben Fassung (Cache "aql-<Version>"), nie gemischt. Gibt es online eine neuere Fassung,
+   lädt der Hintergrund sie komplett vor, meldet "aql-update" und schaltet erst beim nächsten Öffnen um.
+   Bibliotheken ändern sich nie und liegen in einem eigenen, dauerhaften Speicher. */
+const META = "aql-meta", VENDOR = "aql-vendor";
+const FILES = ["agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "compare.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "glyph.js", "imagegen.js", "markdown.js", "memory.js", "models.js", "pdf.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "weiche.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js"];
+let active = null;
+
+const scope = (p) => new URL(p, self.registration.scope).href;
+const buildOf = (html) => /name="aql-build" content="([^"]+)"/.exec(html)?.[1] || null;
+const name = (b) => `aql-${b}`;
+async function getActive() {
+  if (active) return active;
+  const r = await (await caches.open(META)).match("active");
+  return (active = r ? await r.text() : null);
+}
+async function setKey(k, v) { await (await caches.open(META)).put(k, new Response(v)); }
+async function getKey(k) { const r = await (await caches.open(META)).match(k); return r ? r.text() : null; }
+async function tell() { for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage("aql-update"); }
+const fetchFresh = (url) => fetch(url, { cache: "no-cache", credentials: "same-origin" });
+
+/* Neue Fassung komplett vorladen, erst dann melden */
+async function prefetch(build, indexRes) {
+  const cache = await caches.open(name(build));
+  await cache.put(scope("index.html"), indexRes);
+  for (const f of FILES) {
+    const res = await fetchFresh(scope(f));
+    if (!res.ok) throw new Error(f);
+    await cache.put(scope(f), res);
+  }
+  await setKey("pending", build);
+  tell();
+}
+let checking = false;
+async function check(act) {
+  if (checking) return; checking = true;
+  try {
+    const res = await fetchFresh(scope("index.html"));
+    if (!res.ok) return;
+    const build = buildOf(await res.clone().text());
+    if (!build || build === act || (await getKey("pending")) === build) return;
+    await prefetch(build, res);
+  } catch {} finally { checking = false; }
+}
+async function sweep(keep) {
+  for (const k of await caches.keys()) if (k.startsWith("aql-") && ![META, VENDOR, name(keep)].includes(k)) await caches.delete(k);
+}
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin || req.headers.has("range") || url.pathname.endsWith("/sw.js")) return;
+  e.respondWith((async () => {
+    if (url.pathname.includes("/vendor/")) {
+      const v = await caches.open(VENDOR), hit = await v.match(req.url);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok && res.type === "basic") v.put(req.url, res.clone());
+      return res;
+    }
+    if (req.mode === "navigate") {
+      const pend = await getKey("pending");
+      if (pend) { await setKey("active", pend); active = pend; await (await caches.open(META)).delete("pending"); e.waitUntil(sweep(pend)); }
+      const act = await getActive();
+      const hit = act && (await (await caches.open(name(act))).match(scope("index.html")));
+      if (hit) { e.waitUntil(check(act)); return hit; }
+      const res = await fetchFresh(req.url);
+      const build = res.ok ? buildOf(await res.clone().text()) : null;
+      if (build) {
+        await (await caches.open(name(build))).put(scope("index.html"), res.clone());
+        await setKey("active", build); active = build;
+        e.waitUntil((async () => { try { const c = await caches.open(name(build)); for (const f of FILES) if (!(await c.match(scope(f)))) { const r = await fetchFresh(scope(f)); if (r.ok) await c.put(scope(f), r); } } catch {} })());
+      }
+      return res;
+    }
+    const act = await getActive();
+    if (act) {
+      const c = await caches.open(name(act)), hit = await c.match(req.url);
+      if (hit) return hit;
+      const res = await fetchFresh(req.url);
+      if (res.ok && res.type === "basic") c.put(req.url, res.clone());
+      return res;
+    }
+    return fetch(req);
+  })());
+});

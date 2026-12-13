@@ -1,0 +1,531 @@
+/* Yún: Antwort-Stream (Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss) */
+import { tokens, contextText } from "./files.js";
+import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFORTS } from "./models.js";
+import { el, icon } from "./ui.js";
+import { converse } from "./agent.js";
+import { runStatus, stepsHtml, toolLabel } from "./steps.js";
+import { widgetsOn, WIDGET_PROMPT, widgetTool } from "./widgets.js";
+import { render, esc } from "./markdown.js";
+import { ask, askBg, resumeJob } from "./api.js";
+import { bgOn, workerOn, wFetch } from "./worker.js";
+import { due, compact, context as pastContext } from "./compact.js";
+import { copyText } from "./artifacts.js";
+import { memoCard } from "./memory.js";
+import { searchTool } from "./chatsearch.js";
+import { canSpeak, toggleSpeak, stopSpeaking } from "./voice.js";
+import { pdfJob, pdfTool } from "./pdf.js";
+import { formTool } from "./forms.js";
+import { imageTool, imageCard } from "./imagegen.js";
+import { firecrawlTools } from "./firecrawl.js";
+import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } from "./state.js";
+import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
+import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat } from "./seitenleiste.js";
+import { getKey, needWorker, creditSoon } from "./einstellungen.js";
+import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles } from "./anhaenge.js";
+import { skills, projects, artifacts, dictation } from "./dienste.js";
+
+function thinkBox(text, sec, open) {
+  if (!text) return "";
+  return `<details class="think"${open ? " open" : ""}><summary>${sec ? `${sec} s nachgedacht` : "Nachgedacht"}</summary><div>${esc(text.trim())}</div></details>`;
+}
+const attr = (s) => esc(s).replace(/"/g, "&quot;");
+const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+function sourceList(sources) {
+  const list = (sources || []).filter((s) => /^https?:\/\//i.test(s.url));
+  if (!list.length) return "";
+  return `<div class="sources">${list.map((s) => `<a href="${attr(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || host(s.url))} · ${esc(host(s.url))}</a>`).join("")}</div>`;
+}
+export function botHtml(m) {
+  return stepsHtml(m) + thinkBox(m.think, m.thinkSec) + render(m.content) + sourceList(m.sources) + metaHtml(m);
+}
+/* Infozeile: kurz Modell und Kosten (plus Warnungen), alles Weitere beim Antippen */
+function metaHtml(m) {
+  if (!m.meta) return "";
+  const parts = m.meta.split(" · "), name = MODELS[m.model]?.short || parts[0];
+  const short = [name, ...parts.slice(1).filter((p) => / ct$/.test(p) && !/verdichtet/i.test(p) || /abgebrochen|unterbrochen|gestoppt|weiter/.test(p))].join(" · ");
+  return short === m.meta ? `<span class="meta">${esc(m.meta)}</span>`
+    : `<span class="meta more" role="button" tabindex="0" aria-expanded="false"><span class="ms">${esc(short)}</span><span class="mf">${esc(m.meta)}</span></span>`;
+}
+/* Knöpfe unter einer Antwort */
+function actionButton(icon, label, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", label);
+  b.innerHTML = `<svg class="ic"><use href="#sf-${icon}"/></svg>`;
+  b.setIcon = (name) => b.querySelector("use").setAttribute("href", `#sf-${name}`);
+  b.addEventListener("click", () => onClick(b));
+  return b;
+}
+const pdfTitle = (t, fallback) => (t.match(/^#{1,3}\s+(.+)$/m)?.[1] || fallback || "Antwort").replace(/[*_`#]/g, "").trim().slice(0, 90);
+/* PDF aus einer Antwort mit Werkzeug-Aufruf: liegt als Karte unter der Antwort */
+function pdfCard(p) {
+  const b = document.createElement("button"), run = pdfJob(() => p);
+  b.type = "button"; b.className = "act-btn";
+  const set = (icon, label) => { b.innerHTML = `<svg class="ic"><use href="#sf-${icon}"/></svg><span></span>`; b.lastChild.textContent = label; };
+  const idle = () => set("text-document", `${p.title} · ${p.form ? "Formular" : "PDF"}`);
+  idle();
+  b.addEventListener("click", () => run({
+    busy: (on) => { b.disabled = on; if (on) set("text-document", "PDF wird erstellt …"); },
+    ready: () => idle(),
+    error: (t) => { idle(); warn(`PDF nicht erstellt: ${t}`); },
+  }));
+  return b;
+}
+export function decorate(node, m, chatObj) {
+  const row = document.createElement("div"), meta = node.querySelector(".meta");
+  row.className = "actions";
+  const text = () => m.content.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
+  const copy = actionButton("document-on-document", "Antwort kopieren", async (b) => {
+    if (!(await copyText(text()))) return;
+    b.setIcon("checkmark"); setTimeout(() => b.setIcon("document-on-document"), 1500);
+  });
+  const keep = async () => {
+    await artifacts.ready;
+    const old = m.savedId && artifacts.get(m.savedId);
+    if (old) { artifacts.show(old); return; }
+    try { m.savedId = (await artifacts.keep({ text: text(), chatId: chatObj.id })).id; persist(chatObj); }
+    catch (e) { warn(`Nicht gesichert: ${e.message}`); }
+  };
+  const makePdf = pdfJob(() => ({ title: pdfTitle(text(), chatObj.title), text: text() }));
+  /* Teilen bündelt, was seltener gebraucht wird: Teilen-Menü von iOS, Artefakte, PDF */
+  const share = actionButton("square-and-arrow-up", "Teilen", (b) => {
+    const saved = !!(m.savedId && artifacts?.get(m.savedId));
+    popMenu(b, [
+      ...(navigator.share ? [["square-and-arrow-up", "Teilen …", () => navigator.share({ text: text() }).catch(() => {})]] : []),
+      [saved ? "checkmark" : "bookmark", saved ? "In Artefakten ansehen" : "In Artefakte sichern", keep],
+      ["text-document", "Als PDF ansehen", () => makePdf({ busy: (on) => { b.disabled = on; }, ready: () => {}, error: (t) => warn(`PDF nicht erstellt: ${t}`) })],
+    ]);
+  });
+  row.append(copy, share);
+  if (canSpeak()) {
+    const id = {};
+    row.append(actionButton("play", "Vorlesen", (b) => toggleSpeak(id, text(), (on) => {
+      b.classList.toggle("playing", on); b.setIcon(on ? "stop-fill" : "play"); b.setAttribute("aria-label", on ? "Vorlesen stoppen" : "Vorlesen");
+    })));
+  }
+  const redo = actionButton("arrow-clockwise", "Neu antworten", (b) => redoMenu(chatObj, b));
+  redo.className = "redo";
+  row.append(redo);
+  /* Abgebrochene oder am Limit gekappte letzte Antwort: ein Tipp schreibt weiter, ohne „weiter“ zu tippen */
+  if (m.partial && chatObj.messages[chatObj.messages.length - 1] === m) {
+    const go = el("button.goon", { type: "button", text: "Weiterschreiben" });
+    go.addEventListener("click", () => { go.remove(); delete m.partial; persist(chatObj); onSubmit(null, { q: "weiter", cfg: { choice: S.choice, think: S.think, effort: S.effort, web: S.web } }); });
+    node.insertBefore(go, meta);
+  }
+  /* Code kopieren: Knopf in der Kopfzeile jedes Codeblocks */
+  for (const cb of node.querySelectorAll(".cb")) {
+    const head = cb.querySelector(".cbh");
+    if (!head || head.querySelector(".ccopy")) continue;
+    const b = el("button.ccopy", { type: "button", "aria-label": "Code kopieren" });
+    b.innerHTML = icon("document-on-document");
+    b.addEventListener("click", async () => {
+      if (!(await copyText(cb.querySelector("pre").textContent))) return;
+      b.innerHTML = icon("checkmark"); setTimeout(() => { b.innerHTML = icon("document-on-document"); }, 1500);
+    });
+    head.append(b);
+  }
+  node.insertBefore(row, meta);
+  if (/^\s*#{1,3}\s*Zusammenfassung\b/i.test(m.content)) node.insertBefore(summaryButton(m, chatObj), row);
+  for (const memo of m.memo || []) node.insertBefore(memoCard(memo, { memory, changed: () => persist(chatObj), project: () => projects.memApi(chatObj.project) }), row);
+  for (const im of m.images || []) node.insertBefore(imageCard(im), row);
+  for (const p of m.pdf || []) node.insertBefore(pdfCard(p), row);
+  return node;
+}
+function summaryButton(m, chatObj) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "act-btn save-sum";
+  const mark = () => {
+    const p = m.savedTo && projects.get(m.savedTo);
+    b.innerHTML = `<svg class="ic"><use href="#sf-${p ? "checkmark" : "folder"}"/></svg><span></span>`;
+    b.lastChild.textContent = p ? `Gespeichert in ${p.name}` : "Als Zusammenfassung ins Projekt";
+  };
+  b.addEventListener("click", async () => {
+    await projects.ready;
+    projects.saveAnswer(m.content, chatObj.project, (pid) => { m.savedTo = pid; persist(chatObj); mark(); });
+  });
+  mark(); projects?.ready.then(mark);
+  return b;
+}
+export function add(cls, html) {
+  $("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = `msg ${cls}`;
+  el.innerHTML = html;
+  chat.appendChild(el);
+  return el;
+}
+
+/* Streaming: höchstens ein Neuzeichnen pro Bild, sonst ruckelt es */
+let raf = 0;
+const dirty = new Set();             /* Antworten, die im nächsten Bild neu gezeichnet werden (mehrere Chats können parallel laufen) */
+/* Beim Streamen wird nur der Teil nach dem letzten fertigen Absatz neu gezeichnet; fertige Absätze
+   kommen einmal dazu. Sonst wächst die Arbeit pro Bild mit der Länge der Antwort. */
+function safeCut(t) {
+  if (t.includes("<think>")) return 0;
+  for (let i = t.lastIndexOf("\n\n"); i > 0; i = t.lastIndexOf("\n\n", i - 1)) {
+    if ((t.slice(0, i).match(/```/g) || []).length % 2 === 0) return i + 2;
+  }
+  return 0;
+}
+function paintInto(box, t, r) {
+  let s = box._s;
+  if (!s || !box.contains(s.head) || t.length < s.cut) {
+    box.innerHTML = '<div class="sx sx-k"></div><div class="sx sx-h"></div><div class="sx sx-t"></div>';
+    const [k, head, tail] = box.children;
+    s = box._s = { k, head, tail, cut: 0, r: null };
+  }
+  if (r !== s.r) { s.k.innerHTML = thinkBox(r); s.r = r; }
+  const cut = safeCut(t);
+  if (cut > s.cut) { s.head.insertAdjacentHTML("beforeend", render(t.slice(s.cut, cut))); s.cut = cut; }
+  s.tail.innerHTML = render(t.slice(s.cut), true);
+}
+function paint(el, text, th) {
+  el._p = [text, th]; dirty.add(el);
+  if (!raf) raf = requestAnimationFrame(() => {
+    raf = 0; let shown = false;
+    for (const e of dirty) {
+      const [t, r] = e._p, box = e._rb || e;
+      if (t) paintInto(box, t, r);
+      else { box._s = null; box.innerHTML = e._rb ? "" : thinking("denkt nach …"); }
+      if (e.isConnected) shown = true;
+    }
+    dirty.clear();
+    if (shown) toBottom();
+  });
+}
+
+/* Antworten gehören ihrem Chat: Du kannst wechseln, ein anderer Chat läuft parallel weiter. */
+export const jobs = new Map();              /* Chat → laufende Antwort */
+export function setBusy() {
+  S.busy = !!S.cur && jobs.has(S.cur);
+  markSend();
+  syncSend(); keepAwake(); syncUpd();
+}
+/* Update-Zeile erst, wenn keine Antwort mehr läuft: Neu laden würde sie abbrechen */
+export function syncUpd() { const l = document.querySelector(".updline"); if (l) l.hidden = !l.dataset.ready || jobs.size > 0; }
+/* Solange etwas läuft, bleibt der Bildschirm an: Sperren würde die Verbindung kappen */
+let wake = null;
+export async function keepAwake() {
+  try {
+    if (![...jobs.values()].some((j) => !j.bg)) { wake?.release().catch(() => {}); wake = null; return; }   /* Hintergrund-Aufträge laufen beim Worker weiter, auch bei gesperrtem Bildschirm */
+    if (wake || document.visibilityState !== "visible" || !navigator.wakeLock) return;
+    wake = await navigator.wakeLock.request("screen");
+    wake.addEventListener("release", () => { wake = null; });
+  } catch { wake = null; }
+}
+/* item: eine Nachricht aus der Warteschlange (Text und Einstellungen von damals); sonst gilt das Eingabefeld */
+export async function onSubmit(e, item = null) {
+  e?.preventDefault();
+  if (!item) {
+    if (dictation.recording()) { dictation.finish(true); return; }
+    if (!S.busy && !input.value.trim() && !ctx().files.length) { dictation.start(); return; }   /* leerer Kreis mit Wellen-Symbol: diktieren */   /* der Pfeil beendet die Aufnahme und sendet das Abgeschriebene */
+    if (S.busy) {
+      const t = input.value.trim();
+      if (t) enqueue(t);
+      else { const l = qOf(S.cur); if (l) { l.paused = true; keepQueue(); } jobs.get(S.cur)?.abort.abort(); }
+      return;
+    }
+  }
+  if (!item && S.editing && S.editing.chat === S.cur && !S.busy) {
+    const c = S.cur, q = input.value.trim(); if (!q || !getKey() || blocked()) { if (q && !getKey()) needWorker(); return; }
+    const before = S.editing.before; stopEdit(false); setInput(before);
+    return onSubmit(null, { q, cfg: { choice: S.choice, think: S.think, effort: S.effort, web: S.web }, redo: c });
+  }
+  await ready;
+  if (item?.redo && (S.busy || item.redo !== S.cur || !lastPair(S.cur))) return;
+  if (S.busy) { if (item) { const l = qOf(S.cur); l?.items.unshift(item); keepQueue(); renderQueue(); } return; }   /* Sammel-Nachricht wieder einreihen */
+  let q = item ? item.q : input.value.trim();
+  const started = skills.get(ctx().skill);
+  if (!q && started && !S.cur && ctx().files.length) q = started.opener || `Starte den Skill „${started.name}“.`;
+  if (!q) return;
+  if (!getKey()) { needWorker(); return; }
+  if (blocked()) return;
+  await Promise.all([skills.ready, projects.ready, memory.ready]);
+  const project = projects.context(ctx());
+  const used = (await Promise.all([...new Set([...ctx().files, ...(project?.files || [])])].map((id) => load(id)))).filter(Boolean);
+  if (S.busy) return;
+  const size = used.reduce((n, r) => n + tokens(r), project?.tokens || 0);
+  if (size > MAX_CONTEXT) { add("error", `Zu viel auf einmal: ${num(size)} Tokens, möglich sind ${num(MAX_CONTEXT)}. Wähle weniger Dateien oder Zusammenfassungen aus.`); toBottom(true); return; }
+  /* Ab hier gehört die Antwort diesem Chat, auch wenn du ihn gleich verlässt */
+  let here = S.cur;
+  if (!here) {
+    const d = S.draft, sk = skills.get(d.skill), fname = recs.get(d.files[0])?.name;
+    const title = sk && q === (sk.opener || `Starte den Skill „${sk.name}“.`) ? [sk.name, fname].filter(Boolean).join(": ") : q;
+    here = S.cur = { id: Date.now().toString(36), title: title.slice(0, 48), ts: Date.now(), messages: [], files: d.files, ...(d.noMem ? { noMem: true } : {}), ...(d.skill ? { skill: d.skill } : {}), ...(d.loaded ? { loaded: d.loaded } : {}), ...(d.dismissed ? { dismissed: d.dismissed } : {}), ...(d.project ? { project: d.project, include: d.include } : {}), ...(S.temp ? { temp: true } : {}) };
+    if (!S.temp) S.chats.unshift(here);
+    S.draft = { files: [] };
+  }
+  delete here.error; delete here.unread; delete here.archived; delete here.archivedAt;   /* wer weiterschreibt, holt den Chat aus dem Archiv */
+  if (!item) { delete S.texts[here.id]; delete S.texts.new; keepTexts(); }
+  const incog = !!here.temp, cfg = item?.cfg || { choice: S.choice, think: S.think, effort: S.effort, web: S.web };   /* gilt für diese Antwort, auch wenn du danach umstellst */
+  if (!item) { input.value = ""; fit(); markSend(); }
+  renderList(); markTemp();
+  S.coach.render();
+  stopSpeaking();
+  /* Neu antworten: altes Paar erst jetzt ersetzen, nach allen Prüfungen. Bei Fehler kommt es zurück. */
+  let old = null;
+  if (item?.redo) {
+    old = here.messages.splice(-2, 2);
+    const mine = [...chat.querySelectorAll(".msg.user")].pop();
+    if (mine) { if (mine.previousElementSibling?.classList.contains("swl")) mine.previousElementSibling.remove(); while (mine.nextSibling) mine.nextSibling.remove(); mine.remove(); }
+  }
+  const lastBot = [...here.messages].reverse().find((m) => m.role === "assistant" && !m.pending);
+  const userEl = add("user", esc(q));
+  if (lastBot && modelOf(lastBot) && modelOf(lastBot) !== cfg.choice) userEl.before(switchLine(cfg.choice, modelOf(lastBot)));
+  const bot = add("bot", ""), run = runStatus(bot, "Denkt nach");
+  S.stick = true; toBottom(true);
+  const answer = { role: "assistant", content: "", pending: true, ts: Date.now() };
+  const view = { summary: here.summary, messages: here.messages.slice() };   /* Verlauf ohne die neue Frage */
+  here.messages.push({ role: "user", content: q, ts: Date.now() }, answer);
+  /* Über den Worker als Hintergrund-Auftrag (nicht im Inkognito-Chat: der Auftrag läge sonst zwei Tage beim Worker) */
+  const bg = bgOn() && !incog, bgIds = [];
+  const job = { chat: here, bot, run, abort: new AbortController(), hidden: false, old, bg };
+  jobs.set(here, job); setBusy();
+  persist(here);
+  let out = "", reas = "", tThink = 0, cut = false, compacted = null, saved = performance.now(), clean = false;
+  const sources = new Map(), totals = {}, loadedNow = [], memos = [], pdfs = [], images = [];
+  let searched = false;
+  const t0 = performance.now(); let first = 0;
+  const extra = () => ({ sources: [...sources.values()], searches: totals.searches, skills: loadedNow, compacted, memos, pdfs, images, searched });
+  const done = (more) => finish({ job, answer, q, out, t0, first, usage: totals, reas, tThink, cut, extra: extra(), cfg, ...more });
+  try {
+    const material = contextText(used);
+    /* Lange Chats: Älteres einmal zusammenfassen. Klappt das nicht, gehen die letzten Nachrichten mit. */
+    let squeezeFailed = false;
+    const range = due(view);
+    if (range) {
+      run.set("Verdichtet den Verlauf");
+      try {
+        compacted = await compact({ ask, params: params(HELPER, false), chat: view, range, signal: job.abort.signal });
+        here.summary = view.summary;
+        answer.squeezed = true;
+        if (S.cur === here && userEl.isConnected) userEl.before(squeezeLine());
+        persist(here);
+        run.set("Denkt nach");
+      } catch (e) {
+        if (job.abort.signal.aborted) throw e;
+        squeezeFailed = true;
+      }
+    }
+    const past = pastContext(view, squeezeFailed);
+    const active = [here.skill, ...(here.loaded || [])].map((id) => skills.get(id)).filter(Boolean);
+    const onDemand = skills.onDemand(active.map((s) => s.id), (s) => {
+      if (here.skill) (here.loaded ||= []).push(s.id); else here.skill = s.id;
+      loadedNow.push(s.name); S.coach.render();
+    });
+    /* Bilder, die in ein PDF dürfen: früher erzeugte, hochgeladene Fotos, in diesem Zug erzeugte */
+    const bytesUrl = (d) => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return `data:image/jpeg;base64,${btoa(s)}`; };
+    const earlier = [...here.messages.flatMap((m) => m.images || []).map((im) => ({ title: im.title, url: async () => im.url })),
+      ...used.filter((r) => r.kind === "foto" && r.docs[0]?.data).map((r) => ({ title: r.name, url: async () => bytesUrl(r.docs[0].data) }))];
+    const pool = () => [...earlier, ...images.map((im) => ({ title: im.title, url: async () => im.url }))];
+    const system = [SYSTEM, cfg.web || active.length ? `Heute ist der ${new Date().toLocaleDateString("de-DE")}.` : "", incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
+      ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
+      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", material, past.note].filter(Boolean).join("\n\n");
+    S.coach.touch();
+    const tools = [...onDemand.tools, ...(project?.tools || []), ...widgetTool(), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+      ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
+    const askHere = bg ? (body, onChunk, signal) => askBg(body, onChunk, signal, true, (id) => {
+      bgIds.push(id); answer.content = out;
+      answer.job = { id, base: out.length, model: cfg.choice }; persist(here);   /* nach einem Neustart der App: resumeJobs */
+    }) : ask;
+    await converse({ ask: askHere, tools, totals, signal: job.abort.signal,
+      onRound: () => { if (out) out += "\n\n"; if (reas) reas += "\n\n"; run.set("Denkt nach"); },
+      onTool: (name) => { run.beat(40); run.set(toolLabel(name)); },
+      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: system }, ...past.messages, { role: "user", content: item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q }],
+        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}) },
+      onChunk: (j) => {
+      for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
+        const c = a?.url_citation; if (c?.url && !sources.has(c.url)) sources.set(c.url, { url: c.url, title: c.title || "" });
+      }
+      if (j.choices?.[0]?.finish_reason === "length") cut = true;
+      const dl = j.choices?.[0]?.delta || {};
+      let r = typeof dl.reasoning === "string" ? dl.reasoning : "";
+      if (!r && Array.isArray(dl.reasoning_details)) r = dl.reasoning_details.map((x) => x?.text || x?.summary || "").join("");
+      if (r) { if (!tThink) tThink = performance.now(); run.set("Denkt nach"); reas += r; if (!out) paint(bot, "", reas); }
+      const d = dl.content || "";
+      run.beat(r.length + d.length);
+      if (d) {
+        if (!first) first = performance.now();
+        run.set("Schreibt Antwort");
+        out += d; answer.content = out; paint(bot, out, reas);
+        if (performance.now() - saved > 2000) { saved = performance.now(); persist(here); }   /* Teilantwort sichern, falls die App endet */
+      }
+    } });
+    if (!out.trim() && images.length) out = "Das Bild liegt bereit.";
+    if (!out.trim() && pdfs.length) out = "Das PDF liegt bereit.";
+    if (!out.trim() && memos.length) out = "Dazu habe ich einen Vorschlag:";
+    if (!out.trim()) throw new Error("Das Modell hat nichts geantwortet. Anderes Modell versuchen.");
+    done({}); clean = true;
+  } catch (err) {
+    const stopped = err?.name === "AbortError" || job.abort.signal.aborted;
+    if (stopped) done({ stopped: true });
+    else if (out.trim()) done({ broken: String(err?.message || err) });   /* Verbindung weg, aber Text da: behalten */
+    else fail(job, answer, q, err);
+  } finally {
+    run.stop();
+    for (const id of bgIds) wFetch(`/job/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});   /* fertig: beim Worker aufräumen */
+    jobs.delete(here); setBusy();
+    const l = qOf(here); if (l && !clean && !l.now) { l.paused = true; keepQueue(); }
+    setTimeout(() => drain(here), 0);
+  }
+}
+
+/* Frage und unfertige Antwort wieder entfernen; die Frage steht danach wieder im Eingabefeld des Chats */
+function giveUp(job, answer, q) {
+  const c = job.chat, i = c.messages.indexOf(answer);
+  if (job.old) {                     /* Neu antworten ohne Ergebnis: alte Frage und Antwort bleiben */
+    if (i > 0) c.messages.splice(i - 1, 2, ...job.old);
+    persist(c); jobs.delete(c);
+    if (S.cur === c) openChat(c.id); else renderList();
+    return;
+  }
+  if (i > 0) c.messages.splice(i - 1, 2);
+  if (!c.temp) { S.texts[c.id] = q; keepTexts(); }
+  if (S.cur === c) {
+    const mine = job.bot.previousElementSibling;
+    job.bot.remove(); if (mine?.classList.contains("user")) mine.remove();
+    input.value = q; fit();
+    if (!c.messages.length && !c.temp && S.chats.includes(c)) {      /* leerer Chat nach Fehler: gar nicht erst anlegen */
+      S.chats = S.chats.filter((x) => x !== c); S.vault.remove(c.id, S.chats).catch(() => {});
+      S.cur = null; S.draft = { files: c.files, ...(c.skill ? { skill: c.skill } : {}), ...(c.loaded ? { loaded: c.loaded } : {}), ...(c.dismissed ? { dismissed: c.dismissed } : {}), ...(c.project ? { project: c.project, include: c.include } : {}) };
+      delete S.texts[c.id]; S.texts.new = q; keepTexts(); markTemp(); S.coach.render(); renderFiles(); renderList();
+      return;
+    }
+  } else c.unread = true;
+  persist(c); renderList();
+}
+function fail(job, answer, q, err) {
+  if (job.dead) return;
+  const c = job.chat, msg = String(err?.message || err);
+  const text = job.hidden && /load failed|network|fetch|connection|offline/i.test(msg)
+    ? "Die Verbindung ist abgerissen, als Yún im Hintergrund war. Deine Frage steht wieder im Eingabefeld."
+    : `Fehler: ${msg}`;
+  const visible = S.cur === c;
+  giveUp(job, answer, q);
+  if (visible) {
+    const box = add("error", `<span>${esc(text)}</span>`);
+    if (input.value.trim()) box.append(el("button.retry", { type: "button", text: "Nochmal", onclick: () => { box.remove(); $("form").requestSubmit(); } }));
+    toBottom(true);
+  } else { c.error = text; persist(c); }
+}
+
+/* Was schon vorgeschlagen wurde, fragt Yún nicht noch einmal */
+const memosIn = () => S.chats.flatMap((c) => c.messages.flatMap((m) => m.memo || []));
+const proposed = () => memosIn().filter((m) => m.state !== "gemerkt").map((m) => m.text);
+function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas = "", tThink = 0, cut = false, extra = {}, cfg, broken = "" }) {
+  const c = job.chat, bot = job.bot;
+  dirty.delete(bot);
+  if (job.dead) return;
+  if (stopped && !out.trim()) { giveUp(job, answer, q); return; }
+  const end = performance.now(), parts = [MODELS[cfg.choice]?.name || cfg.choice];
+  if (cfg.think) parts.push(`Nachdenken ${EFFORTS.find((e) => e.key === cfg.effort)?.label.toLowerCase() || ""}`.trim());
+  if (first) parts.push(`Erstes Wort nach ${((first - t0) / 1000).toFixed(1)} s`);
+  if (usage?.completion_tokens && first && end - first > 300) parts.push(`${Math.round(usage.completion_tokens / ((end - first) / 1000))} Token/s`);
+  parts.push(`gesamt ${((end - t0) / 1000).toFixed(1)} s`);
+  if (extra.searches) parts.push(`${extra.searches} ${extra.searches === 1 ? "Websuche" : "Websuchen"}`);
+  if (typeof usage?.cost === "number") parts.push(cents(usage.cost * 100));
+  if (cut) parts.push("am Längenlimit abgebrochen, schreib „weiter“");
+  if (broken) parts.push(job.hidden ? "unterbrochen, als Yún im Hintergrund war · schreib „weiter“" : "unterbrochen · schreib „weiter“");
+  if (stopped) parts.push("gestoppt");
+  if (extra.skills?.length) parts.push(`Skill geladen: ${extra.skills.join(", ")}`);
+  if (typeof extra.compacted === "number") parts.push(`Verlauf verdichtet (${cents(extra.compacted)})`);
+  if (extra.searched) parts.push("Alte Chats durchsucht");
+  const meta = parts.join(" · ");
+  creditSoon();
+  const st = job.run?.result(), stepInfo = st ? { steps: st.list, stepsSec: st.sec } : {};
+  const sec = reas && tThink ? Math.max(1, Math.round(((first || end) - tThink) / 1000)) : 0;
+  delete answer.pending; delete answer.job;
+  Object.assign(answer, { content: out, model: cfg.choice, meta, ...(broken || cut ? { partial: true } : {}), ...stepInfo, ...(reas ? { think: reas, thinkSec: sec } : {}), ...(extra.sources?.length ? { sources: extra.sources } : {}), ...(extra.memos?.length ? { memo: extra.memos } : {}), ...(extra.pdfs?.length ? { pdf: extra.pdfs } : {}), ...(extra.images?.length ? { images: extra.images } : {}) });
+  c.ts = Date.now();
+  const visible = S.cur === c;
+  if (!visible) c.unread = true;                       /* fertig, während du woanders warst: blauer Punkt */
+  /* Gehört der Chat zu einem Projekt, landen Zusammenfassung und erstellte PDFs von selbst dort */
+  const pid = !c.temp && c.project && projects.get(c.project) ? c.project : null, filed = [];
+  if (pid && /^\s*#{1,3}\s*Zusammenfassung\b/i.test(out)) filed.push(projects.autoSave(pid, out).then((ok) => { if (ok) answer.savedTo = pid; }));
+  if (pid) for (const p of extra.pdfs || []) if (!p.form && p.text) filed.push(projects.autoSave(pid, p.text, "pdf", p.title));
+  if (!c.temp && !c.named && c.messages.length === 2 && c.title === q.slice(0, 48) && !stopped && !broken) { c.named = true; autoTitle(c, q, out); }
+  const tail = () => {
+    persist(c); renderList();
+    if (visible && S.cur === c) { delete bot._rb; bot.innerHTML = botHtml(answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
+  };
+  filed.length ? Promise.allSettled(filed).then(tail) : tail();
+}
+/* Kurzer Titel vom günstigen Hilfsmodell; klappt es nicht, bleibt der Anfang der Frage */
+async function autoTitle(c, q, a) {
+  let t = "";
+  try {
+    await ask({ ...params(HELPER, false), max_tokens: 24, messages: [
+      { role: "system", content: "Gib nur einen kurzen deutschen Titel für diesen Chat zurück: 2 bis 5 Wörter, ohne Anführungszeichen, ohne Punkt am Ende." },
+      { role: "user", content: `Frage: ${q.slice(0, 1200)}\n\nAntwort: ${a.slice(0, 1200)}` }] },
+    (j) => { t += j.choices?.[0]?.delta?.content || ""; });
+  } catch { return; }
+  t = t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/["„“*#]/g, "").replace(/[.!]+$/, "").trim().split("\n")[0].slice(0, 48);
+  if (!t || c.title !== q.slice(0, 48) || !S.chats.includes(c)) return;
+  c.title = t; persist(c); renderList(); S.tabs?.refresh();
+}
+/* Hintergrund-Antworten, die beim Beenden der App noch liefen: beim Worker weiterlesen und fertig eintragen */
+export function resumeJobs() {
+  if (!workerOn()) return;
+  for (const c of S.chats) {
+    const a = c.messages[c.messages.length - 1];
+    if (a?.pending && a.job && !jobs.has(c)) resumeOne(c, a);
+  }
+}
+async function resumeOne(c, answer) {
+  const { id, base = 0, model } = answer.job, q = c.messages[c.messages.length - 2]?.content || "";
+  const bot = document.createElement("div"); bot.className = "msg bot";
+  const run = runStatus(bot, "Holt die Antwort ab"), job = { chat: c, bot, run, abort: new AbortController(), hidden: false, old: null, bg: true };
+  jobs.set(c, job); setBusy();
+  if (S.cur === c && !bot.isConnected) { chat.appendChild(bot); toBottom(true); }
+  let out = (answer.content || "").slice(0, base), reas = "", cut = false, tool = false, cost = null, err = null;
+  const sources = new Map();
+  try {
+    await resumeJob(id, (j) => {
+      const ch = j.choices?.[0] || {}, dl = ch.delta || {};
+      for (const x of dl.annotations || []) { const u = x?.url_citation; if (u?.url && !sources.has(u.url)) sources.set(u.url, { url: u.url, title: u.title || "" }); }
+      if (ch.finish_reason === "length") cut = true;
+      if (dl.tool_calls?.length || ch.finish_reason === "tool_calls") tool = true;
+      if (typeof j.usage?.cost === "number") cost = j.usage.cost;
+      const r = typeof dl.reasoning === "string" ? dl.reasoning : "";
+      if (r) reas += r;
+      if (dl.content) { out += dl.content; answer.content = out; }
+      run.beat((r || "").length + (dl.content || "").length); run.set(dl.content ? "Schreibt Antwort" : "Denkt nach");
+      paint(bot, out, reas);
+    }, job.abort.signal);
+  } catch (e) { err = e; }
+  finally { run.stop(); jobs.delete(c); setBusy(); }
+  const stopped = err?.name === "AbortError";
+  if (err?.net && !stopped) {                           /* kein Netz: Antwort bleibt offen, später neu versuchen */
+    if (bot.isConnected) bot.remove();
+    const again = () => { removeEventListener("online", again); document.removeEventListener("visibilitychange", again); if (document.visibilityState === "visible") resumeJobs(); };
+    addEventListener("online", again); document.addEventListener("visibilitychange", again);
+    return;
+  }
+  if (!out.trim()) {                                    /* nichts angekommen: Frage zurück ins Eingabefeld, wie beim normalen Abbruch */
+    c.messages.splice(-2, 2);
+    if (q) { S.texts[c.messages.length ? c.id : "new"] ||= q; keepTexts(); }
+    if (!stopped && err) c.error = `Fehler: ${err.message || err}`;
+  } else {
+    const parts = [MODELS[model]?.name || model || "Antwort", "im Hintergrund fertig geworden"];
+    if (typeof cost === "number") parts.push(cents(cost * 100));
+    if (cut) parts.push("am Längenlimit abgebrochen, schreib „weiter“");
+    if (tool) parts.push("ein Werkzeug konnte ohne die App nicht laufen · schreib „weiter“");
+    if (err && !stopped) parts.push("unterbrochen · schreib „weiter“");
+    if (stopped) parts.push("gestoppt");
+    delete answer.pending; delete answer.job;
+    Object.assign(answer, { content: out, model, meta: parts.join(" · "), ...(cut || tool || (err && !stopped) ? { partial: true } : {}), ...(reas ? { think: reas } : {}), ...(sources.size ? { sources: [...sources.values()] } : {}) });
+    c.ts = Date.now();
+  }
+  wFetch(`/job/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+  if (S.cur !== c) c.unread = true;
+  persist(c); renderList();
+  if (S.cur === c) openChat(c.id);
+}
+/* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
+export function startStream() {
+  chat.addEventListener("click", (e) => {
+    const m = e.target.closest(".meta.more"); if (!m) return;
+    m.setAttribute("aria-expanded", String(m.getAttribute("aria-expanded") !== "true"));
+  });
+
+  $("form").addEventListener("submit", (e) => onSubmit(e));
+}
