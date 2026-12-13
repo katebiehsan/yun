@@ -1,0 +1,13 @@
+{
+  // Yún-Worker: Schlüssel-Proxy, Sync und Hintergrund-Antworten. Läuft im kostenlosen Plan (nur SQLite-Durable-Objects).
+  "name": "yun-worker",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "YUN", "class_name": "Yun" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Yun"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://katebiehsan.github.io,http://localhost:8000",
+    "UPSTREAM": "https://openrouter.ai/api/v1/"
+  }
+  // Secrets (nie in diese Datei): YUN_TOKEN (dein Zugangscode für die App), OPENROUTER_KEY
+}
