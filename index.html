@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.10">
+<meta name="aql-build" content="5.10.11">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -1179,5 +1179,8 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 </div>
 <div class="edge" id="edge" aria-hidden="true"></div>
 <script type="module" src="app.js"></script>
+<div id="dbg" style="position:fixed;left:12px;right:12px;top:30%;z-index:99;pointer-events:none;font:11px/1.35 ui-monospace,monospace;color:#7CFC9A;white-space:pre-wrap"></div>
+<div id="dbgp" style="position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
+<script>(()=>{const d=document.getElementById("dbg"),p=document.getElementById("dbgp");const f=()=>{const c=getComputedStyle(p),r=n=>{const e=document.querySelector(n);if(!e)return"-";const b=e.getBoundingClientRect();return Math.round(b.top)+".."+Math.round(b.bottom)},v=visualViewport;d.textContent=["inner "+innerWidth+"x"+innerHeight,"screen "+screen.width+"x"+screen.height,"vv "+Math.round(v.height)+" top "+Math.round(v.offsetTop)+" scale "+v.scale,"scrollY "+scrollY+" docH "+document.documentElement.clientHeight,"env t/b "+c.paddingTop+" / "+c.paddingBottom,"standalone "+(navigator.standalone||matchMedia("(display-mode:standalone)").matches),"html "+r("html")+" body "+r("body"),"main "+r(".main")+" menu "+r("#menuBtn")+" tab "+r(".tabbar")].join("\n")};f();setInterval(f,500)})()</script>
 </body>
 </html>
