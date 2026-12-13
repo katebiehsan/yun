@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.1">
+<meta name="aql-build" content="5.10.2">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -942,6 +942,15 @@ body.temp #form .box::after{opacity:1;--igap:1.0625rem}
 .eghost{position:absolute;left:50%;top:0;width:.9375rem;height:.9375rem;margin:-.46875rem 0 0 -.46875rem;fill:#c4c4c4;opacity:0;pointer-events:none;z-index:1}
 body.temp:not(.flying) .eghost{opacity:1}
 .flyg .fl{color:#c4c4c4}
+/* Flach (A1): Eingabefeld und Knöpfe ohne Rand und Glas; Inkognito (B1): nur die Randfarbe ändert sich, der Geist sitzt auf der Linie */
+#form .box{background:#141414;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.composer::before{display:none}
+:is(#menuBtn,.hp){background:#1a1a1a}
+#form .box :is(.circle,.mic){background:#242424;box-shadow:none}
+.tabbar button[aria-current]::before{background:#1a1a1a}
+#form .box::after{border-color:rgba(255,255,255,.26);-webkit-mask:none;mask:none;transition:opacity 250ms var(--ease-out)}
+body.temp #form .box::after{opacity:1}
+.eghost{box-sizing:content-box;padding:.1875rem;margin:-.65625rem 0 0 -.65625rem;background:#000;border-radius:50%}
 </style>
 </head>
 <body data-tab="chat">
