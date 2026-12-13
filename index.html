@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.11.6">
+<meta name="aql-build" content="5.11.7">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -584,7 +584,7 @@ img,svg{-webkit-user-drag:none}
 :is(#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .composer{--ext:0rem}
 body:not(.typing) .composer{--ext:calc(var(--nav) + var(--tb))}
-.composer::before{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ext));height:calc(100% + 2rem + var(--ext));z-index:-1;pointer-events:none;background:linear-gradient(to top,rgb(var(--page-rgb)) 0,rgb(var(--page-rgb)) var(--nav),rgb(var(--page-rgb) / .42) calc(var(--nav) + 1.5rem),rgb(var(--page-rgb) / .42) calc(100% - 2rem),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent);mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent)}
+.composer::before{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ext));height:calc(100% + 2rem + var(--ext));z-index:-1;pointer-events:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:linear-gradient(to top,rgb(var(--page-rgb)) 0,rgb(var(--page-rgb)) var(--nav),rgb(var(--page-rgb) / .9) calc(var(--nav) + 1.5rem),rgb(var(--page-rgb) / .9) calc(100% - 2rem),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent);mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent)}
 .send{text-shadow:none}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:is(.box,#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Neu antworten nur unter der letzten Antwort */
@@ -954,11 +954,13 @@ body.temp:not(.flying) .eghost{opacity:1}
 .flyg .fl{color:#c4c4c4}
 /* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Rand heller und Lücke für den Geist */
 #form .box{background:#141414;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-:is(#menuBtn,.hp){box-sizing:border-box;border:1px solid transparent;background:linear-gradient(#1a1a1a,#1a1a1a) padding-box,linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.05)) border-box}
-#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid transparent;box-shadow:none;background:linear-gradient(#242424,#242424) padding-box,linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.05)) border-box}
+:is(#menuBtn,.hp){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);background:#1a1a1a}
+#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none;background:#242424}
 .tabbar button[aria-current]::before{background:#1a1a1a}
 #form .box::after{opacity:1;border-color:rgba(255,255,255,.16);transition:border-color 250ms var(--ease-out),--igap 220ms var(--ease-out)}
 body.temp #form .box::after{border-color:rgba(255,255,255,.5)}
+body.temp #form .box{background:#0a0a0a}
+body.temp #form .box :is(.circle,.mic){background:#1a1a1a}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
 @media not all and (display-mode:standalone){:root{--nav:.5rem}}
 /* Eingabe über der Tab-Leiste: der Home-Balken-Abstand gehört schon zur Leiste, nicht noch einmal zur Eingabe (Claude: ca. 11 pt zwischen Eingabe und Tab-Pille) */
