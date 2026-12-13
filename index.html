@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.11.2">
+<meta name="aql-build" content="5.11.3">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -1101,9 +1101,10 @@ body:not(.typing) .composer{padding-bottom:0}
 .msg .wdg-err{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem}
 .wdg-err button{min-height:2.75rem;padding:0 .25rem;font:500 .8125rem/1 var(--sans);color:var(--blue)}
 .art-frame.wdg.full{height:auto;min-height:20rem;background:var(--card);border:1px solid var(--sep)}
-/* Streifen gegen den Weichzeichner von iOS 26 oben (siehe HTML): fest, volle Breite, über 10 px hoch, deckend in Seitenfarbe, hinter der App */
-.topedge{display:none;position:fixed;top:0;left:0;right:0;z-index:5;height:max(env(safe-area-inset-top,0px),.75rem);background:var(--page);pointer-events:none}
-html.voll .topedge{display:block}
+/* Streifen gegen den Weichzeichner von iOS 26/27 oben (siehe HTML). Regeln laut Tests (iOS 27): fest, mindestens 6 px hoch (WebKit liest
+   die Farbe direkt ab 10 px), mindestens 80–90 % breit, höchstens 4 px vom oberen Rand, mit Hintergrundfarbe. background-clip:text macht ihn
+   unsichtbar (kein Text darin), WebKit liest die Farbe trotzdem. Ganz oben, damit nichts ihn verdeckt; Klicks gehen durch. */
+.topedge{position:fixed;top:0;left:0;right:0;z-index:2147483000;height:.75rem;background-color:var(--page);-webkit-background-clip:text;background-clip:text;color:transparent;pointer-events:none}
 </style>
 </head>
 <body data-tab="chat">
@@ -1201,7 +1202,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 
 <!-- iOS 26: Web-Apps bekommen oben unter der Statusleiste einen weichen Weichzeichner („scroll edge“), der in Knöpfe und 云 hineinreicht.
      WebKit lässt ihn weg, wenn am oberen Rand ein festes, volle Breite, über 10 px hohes Element mit Hintergrundfarbe liegt, und füllt die
-     Statusleiste dann mit dessen Farbe. Dieser Streifen deckt nur die Statusleiste ab (dort ist die App ohnehin schwarz) und ist nur dafür da. -->
+     Statusleiste dann mit dessen Farbe. Der Streifen ist unsichtbar (background-clip:text) und nur dafür da. -->
 <div class="topedge" aria-hidden="true"></div>
 <div class="main" id="main">
   <div class="fade"></div>
