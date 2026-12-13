@@ -25,6 +25,7 @@ async function tx(mode, fn) {
 export const getFile = (id) => tx("readonly", (s) => s.get(id));
 export const putFile = (rec) => tx("readwrite", (s) => s.put(rec));
 export const delFile = (id) => tx("readwrite", (s) => s.delete(id));
+export const listFiles = () => tx("readonly", (s) => s.getAll());
 
 /* ---------- Kennzahlen ---------- */
 export const allPages = (rec) => rec.docs.flatMap((d, di) => d.pages.map((p) => ({ ...p, di, doc: d.name })));

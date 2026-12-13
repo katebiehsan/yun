@@ -10,6 +10,10 @@ import { createTabs } from "./views.js";
 import { createArtifacts } from "./artifacts.js";
 import { createDictation } from "./voice.js";
 import { createChatMenu } from "./chatmenu.js";
+import { createKalender } from "./kalender.js";
+import { createKartei } from "./kartei.js";
+import { createUni } from "./uni.js";
+import { openPage, row, group, foot, el } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer } from "./seitenleiste.js";
 import { getKey, setSheet, needWorker, toSettings, setModel, markThink } from "./einstellungen.js";
@@ -18,12 +22,13 @@ import { jobs } from "./stream.js";
 import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile } from "./anhaenge.js";
 
 /* Wird einmal von app.js aufgerufen, wenn alle Module geladen sind (vorher wäre vieles noch nicht da) */
-export let skills, projects, artifacts, dictation, cmenu;
+export let skills, projects, artifacts, dictation, cmenu, kal, kartei, uni;
 export function startDienste() {
   /* ---------- Skills ---------- */
   skills = createSkills({
     ask, cents, warn,
-    showTab: () => S.tabs.show("skills"),
+    /* Skills haben keinen eigenen Tab mehr (dort ist jetzt Uni): Liste als Seite, aufrufbar über „/“ und die Einstellungen */
+    showTab: async () => openPage("Skills", [group(row({ lead: "plus", title: "Neuer Skill", cls: "act", onClick: () => skills.create() })), ...await skills.listNodes()]),
     helper: () => params(HELPER, false),
     changed: () => { S.coach?.render(); S.tabs?.refresh(); },
     start: (id) => {
@@ -49,11 +54,50 @@ export function startDienste() {
       return rec;
     },
     showFile, dropUnused,
+    /* Uni-Modul im Projekt: Kartei und Fristen des Moduls */
+    extra: (p, again) => {
+      const st = kartei.stats(p.id), fr = kal.upcoming().filter((f) => f.modul === p.id);
+      return [group(
+        row({ lead: "rectangle-stack", title: "Kartei", sub: st.total ? `${st.total} Karten · ${st.due ? `${st.due} fällig` : "nichts fällig"}` : "Noch keine Karten", chevron: true, onClick: () => kartei.overview(p.id, again) }),
+        row({ lead: "flag", title: "Fristen", sub: fr.length ? `${kal.fristTitle(fr[0])} · ${fr.length > 1 ? `+${fr.length - 1}` : "nächste"}` : "Keine offenen", chevron: true, onClick: () => kal.openFristen(again) }),
+      )];
+    },
   });
+  const uniMods = () => projects.uniMods();
+  kal = createKalender({ mods: () => uniMods().map((m) => ({ id: m.id, kz: m.kz, name: m.name })), changed: () => S.tabs?.refresh() });
+  kartei = createKartei({
+    projects: () => projects.list().map((p) => ({ id: p.id, name: p.name, kz: p.uni?.kz || "" })),
+    changed: () => S.tabs?.refresh(),
+    /* Getippte Antwort prüfen lassen (Stift): das günstige Hilfsmodell vergleicht mit der Musterantwort */
+    check: async (c, typed) => {
+      let t = "";
+      await ask({ ...params(HELPER, false), max_tokens: 220, messages: [
+        { role: "system", content: "Du prüfst eine Karteikarten-Antwort. Vergleiche die Antwort des Lernenden mit der Musterantwort. Antworte auf Deutsch in höchstens zwei kurzen Sätzen: zuerst „Stimmt.“, „Teilweise.“ oder „Stimmt nicht.“, dann was fehlt oder falsch ist. Keine Lösung verraten, die nicht in der Musterantwort steht." },
+        { role: "user", content: `Frage: ${c.f}\n\nMusterantwort: ${c.a}\n\nAntwort des Lernenden: ${typed}` }] },
+      (j) => { t += j.choices?.[0]?.delta?.content || ""; });
+      return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim() || "Keine Rückmeldung.";
+    },
+  });
+  uni = createUni({
+    mods: uniMods, kal, kartei, project: (id) => projects.get(id),
+    openProject: (id) => projects.showProject(id), newProject: () => projects.create(),
+    refresh: () => S.tabs?.refresh(),
+  });
+  /* Karteikarten im Chat: jeder fertige ```karten-Block wird zu Karten und landet in der Kartei des Projekts */
+  const hydrate = () => { for (const n of $("chat").querySelectorAll(".kdeck[data-src]:not([data-on])")) kartei.hydrate(n, S.cur); };
+  new MutationObserver(hydrate).observe($("chat"), { childList: true, subtree: true });
   artifacts = createArtifacts({
     chats: () => S.chats, openChat, render, persist,
     changed: () => S.tabs?.refresh(),
+    projectName: (id) => { const p = id && projects.get(id); return p ? (p.uni?.kz || p.name) : ""; },
+    /* Karten je Projekt (und ohne Projekt) und die Zusammenfassungen aller Projekte */
+    decks: () => [...projects.list().map((p) => p.id), ""].map((id) => ({ id, st: kartei.stats(id) })).filter((x) => x.st.total)
+      .map(({ id, st }) => ({ name: id ? (projects.get(id)?.uni?.kz ? `${projects.get(id).uni.kz} – ${projects.get(id).name}` : projects.get(id)?.name) : "Ohne Projekt", total: st.total, due: st.due, open: () => kartei.overview(id) })),
+    summaries: () => projects.list().flatMap((p) => p.sums.filter((z) => z.kind !== "pdf").map((z) => ({ title: z.title, ts: z.ts, pname: p.uni?.kz || p.name, open: () => projects.showSummary(p.id, z.id) })))
+      .sort((a, b) => b.ts - a.ts).slice(0, 100),
   });
+  /* „Reparieren lassen“ unter einem kaputten Widget: Bitte steht fertig im Eingabefeld */
+  addEventListener("yun:repair", (e) => { S.tabs.show("chat"); setInput(e.detail); input.focus(); });
   S.coach = createCoach($("above"), {
     project: () => projects.label(ctx()),
     rec: () => projects.get(ctx().project)?.rec,
@@ -120,7 +164,7 @@ export function startDienste() {
   $("tabs").addEventListener("click", (e) => { const t = e.target.closest("[data-tab]")?.dataset.tab; if (t && t !== "chat") dictation.finish(); });
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
-    skills: { title: "Skills", nodes: skills.listNodes, add: skills.create, addLabel: "Neuer Skill" },
+    uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
     artifacts: { title: "Artefakte", nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   });
 }

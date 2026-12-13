@@ -6,6 +6,7 @@ Läuft im kostenlosen Cloudflare-Plan. Drei Aufgaben:
 | --- | --- |
 | `/or/chat/completions`, `/or/audio/speech`, `/or/audio/transcriptions`, `/or/key`, `/or/credits` | Durchreichen an OpenRouter. Der Schlüssel liegt hier als Secret. Andere Pfade sind gesperrt. |
 | `GET /sync?since=ts&dev=X`, `POST /sync` | Chats zwischen Geräten abgleichen (SQLite im Durable Object). Gelöschte Chats bleiben als Löschmarke, eigene Änderungen kommen nicht zurück. |
+| `GET /data?since=ts&dev=X`, `POST /data` | Eigene Daten abgleichen: Projekte, Artefakte, Skills, Kartei, Termine, Fristen, je Eintrag mit Bereich und ID. Wie bei den Chats mit Löschmarken. Dateien gehen nie hierher. |
 | `POST /job/:id`, `GET /job/:id?from=n`, `DELETE /job/:id` | Antwort im Hintergrund. POST startet und streamt sofort; reißt die Verbindung ab, läuft der Auftrag weiter und GET streamt ab Zeile `n` weiter. Aufträge werden nach 2 Tagen gelöscht. |
 
 Jede Anfrage braucht `Authorization: Bearer <YUN_TOKEN>`. CORS erlaubt nur die Herkunft aus `ALLOWED_ORIGINS` (`wrangler.jsonc`).

@@ -60,6 +60,17 @@ try {
   ok(d.chats.length === 1 && d.chats[0].id === "c1" && d.chats[0].data === null, "Sync: Löschen kommt als Löschmarke beim anderen Gerät an");
   ok((await post({ dev: "A", chats: [{ id: "../x", messages: [] }] })).ok, "Sync: ungültige ID wird übergangen");
 
+  /* Daten (Projekte, Kartei, Kalender …) */
+  const dpost = (b) => fetch(base + "/data", { method: "POST", headers: H, body: JSON.stringify(b) }).then((r) => r.json());
+  const dget = (since, dev = "") => fetch(base + `/data?since=${since}&dev=${dev}`, { headers: H }).then((r) => r.json());
+  await dpost({ dev: "A", items: [{ k: "karten", id: "k1", data: { id: "k1", f: "Frage", box: 2 } }, { k: "fristen", id: "f1", data: { id: "f1", titel: "Blatt 7" } }] });
+  const dg = await dget(0, "B");
+  ok(dg.items.length === 2 && dg.items.some((i) => i.k === "karten" && i.data.box === 2), "Daten: Einträge gespeichert, anderes Gerät holt sie");
+  ok((await dget(0, "A")).items.length === 0, "Daten: eigene Änderungen kommen nicht zurück");
+  await dpost({ dev: "A", del: [{ k: "fristen", id: "f1" }], items: [{ k: "BÖSE", id: "x", data: {} }, { k: "karten", id: "../x", data: {} }] });
+  const dd = await dget(dg.next, "B");
+  ok(dd.items.length === 1 && dd.items[0].id === "f1" && dd.items[0].data === null, "Daten: Löschmarke kommt an, ungültige Bereiche und IDs werden übergangen");
+
   /* Auftrag: Client kappt nach 5 Zeilen, holt später ab Zeile 5 den Rest */
   const st = await fetch(base + "/job/j1", { method: "POST", headers: H, body: JSON.stringify({ model: "x", messages: [] }) });
   ok(st.status === 200, "Auftrag: gestartet, streamt sofort");

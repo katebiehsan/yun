@@ -1,6 +1,6 @@
 /* Skills: gespeicherte Anleitungen, die ein Chat zusätzlich bekommt. */
 import { el, row, group, heading, foot, field, openPage, closePage, confirmRow } from "./ui.js";
-import { getKv, setKv } from "./db.js";
+import { getKv, setKv, watchKv } from "./db.js";
 import { NACHBEREITUNG } from "./skill-nachbereitung.js";
 
 const BUILTIN = [NACHBEREITUNG];
@@ -23,6 +23,7 @@ function parseDraft(text) {
 export function createSkills(app) {
   let own = [], loaded = false;       /* eigene Skills und geänderte eingebaute */
   const ready = getKv("skills").then((v) => { own = Array.isArray(v) ? v : []; loaded = true; app.changed(); }).catch(() => {});
+  watchKv("skills", (v) => { own = Array.isArray(v) ? v : []; loaded = true; app.changed(); });
 
   const all = () => [
     ...BUILTIN.map((b) => ({ ...b, ...own.find((o) => o.id === b.id), builtin: true })),

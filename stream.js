@@ -22,7 +22,8 @@ import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, 
 import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat } from "./seitenleiste.js";
 import { getKey, needWorker, creditSoon } from "./einstellungen.js";
 import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles } from "./anhaenge.js";
-import { skills, projects, artifacts, dictation } from "./dienste.js";
+import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
+import { KARTEN_PROMPT } from "./kartei.js";
 
 function thinkBox(text, sec, open) {
   if (!text) return "";
@@ -317,11 +318,11 @@ export async function onSubmit(e, item = null) {
     const earlier = [...here.messages.flatMap((m) => m.images || []).map((im) => ({ title: im.title, url: async () => im.url })),
       ...used.filter((r) => r.kind === "foto" && r.docs[0]?.data).map((r) => ({ title: r.name, url: async () => bytesUrl(r.docs[0].data) }))];
     const pool = () => [...earlier, ...images.map((im) => ({ title: im.title, url: async () => im.url }))];
-    const system = [SYSTEM, cfg.web || active.length ? `Heute ist der ${new Date().toLocaleDateString("de-DE")}.` : "", incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
+    const system = [SYSTEM, `Heute ist ${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`, incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
-      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", material, past.note].filter(Boolean).join("\n\n");
+      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", material, past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
-    const tools = [...onDemand.tools, ...(project?.tools || []), ...widgetTool(), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+    const tools = [...onDemand.tools, ...(project?.tools || []), ...widgetTool(), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
     const askHere = bg ? (body, onChunk, signal) => askBg(body, onChunk, signal, true, (id) => {
       bgIds.push(id); answer.content = out;
@@ -440,7 +441,13 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (!visible) c.unread = true;                       /* fertig, während du woanders warst: blauer Punkt */
   /* Gehört der Chat zu einem Projekt, landen Zusammenfassung und erstellte PDFs von selbst dort */
   const pid = !c.temp && c.project && projects.get(c.project) ? c.project : null, filed = [];
-  if (pid && /^\s*#{1,3}\s*Zusammenfassung\b/i.test(out)) filed.push(projects.autoSave(pid, out).then((ok) => { if (ok) answer.savedTo = pid; }));
+  if (pid && /^\s*#{1,3}\s*Zusammenfassung\b/i.test(out)) filed.push(projects.autoSave(pid, out).then((ok) => {
+    if (ok) answer.savedTo = pid;
+    /* Nach der Nachbereitung bleibt nur der Text: Vorlesungs-PDFs dieses Chats werden gelöscht (Fotos bleiben) */
+    if (ok && [c.skill, ...(c.loaded || [])].includes("nachbereitung")) return dropMaterial(c, pid).then((names) => {
+      if (names.length) answer.meta = [answer.meta, `${names.length === 1 ? names[0] : `${names.length} Dateien`} gelöscht, Zusammenfassung bleibt`].filter(Boolean).join(" · ");
+    });
+  }));
   if (pid) for (const p of extra.pdfs || []) if (!p.form && p.text) filed.push(projects.autoSave(pid, p.text, "pdf", p.title));
   if (!c.temp && !c.named && c.messages.length === 2 && c.title === q.slice(0, 48) && !stopped && !broken) { c.named = true; autoTitle(c, q, out); }
   const tail = () => {
@@ -448,6 +455,24 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
     if (visible && S.cur === c) { delete bot._rb; bot.innerHTML = botHtml(answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
   };
   filed.length ? Promise.allSettled(filed).then(tail) : tail();
+}
+/* Vorlesungsmaterial nach der Nachbereitung entfernen: aus dem Chat, aus dem Projekt und, wenn nichts anderes es braucht, vom Gerät */
+async function dropMaterial(c, pid) {
+  const ids = [], names = [];
+  for (const id of c.files || []) {
+    const r = await load(id).catch(() => null);
+    if (r && r.kind === "foto") continue;
+    ids.push(id); if (r?.name) names.push(r.name);
+  }
+  if (!ids.length) return [];
+  c.files = (c.files || []).filter((id) => !ids.includes(id));
+  const p = projects.get(pid);
+  if (p?.files?.some((f) => ids.includes(f))) { p.files = p.files.filter((f) => !ids.includes(f)); await projects.save?.().catch(() => {}); }
+  persist(c);
+  const { dropUnused } = await import("./seitenleiste.js");
+  await dropUnused(ids);
+  renderFiles();
+  return names;
 }
 /* Kurzer Titel vom günstigen Hilfsmodell; klappt es nicht, bleibt der Anfang der Frage */
 async function autoTitle(c, q, a) {

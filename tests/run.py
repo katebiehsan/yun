@@ -272,6 +272,117 @@ async def main():
             names = await pg.evaluate("(window.__calls.slice(-1)[0].tools||[]).map(x=>x.function?.name)")
             t.ok("seite_lesen" not in names, "ohne Schlüssel keine Firecrawl-Werkzeuge")
 
+            print("Karteikarten im Chat")
+            os.makedirs("/tmp/shots", exist_ok=True)
+            await pg.evaluate("document.getElementById('dbgp2')?.remove()")   # Testknöpfe aus main verdecken sonst die Bildschirmfotos
+            deck = {"stapel": "VL 6 Rekursion", "karten": [{"frage": "Was ist ein Basisfall?", "antwort": "Der Fall, in dem die Rekursion ohne neuen Aufruf endet.", "tipp": "Denk an das Ende."},
+                    {"frage": "Welche Ausgabe hat `f(3)`?", "antwort": "6", "optionen": ["3", "6", "9"], "richtig": [1]}]}
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("Hier sind die Karten.\n```karten\n" + json.dumps(deck, ensure_ascii=False) + "\n```\nZwei Karten.", 4)})
+            await send(pg, "Mach mir Karteikarten"); await idle(pg); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate("!!document.querySelector('.kdeck .kt-face')"), "Karten erscheinen im Chat")
+            kv = "k => new Promise(r=>{const q=indexedDB.open('aql-data');q.onsuccess=()=>{const g=q.result.transaction('kv').objectStore('kv').get(k);g.onsuccess=()=>r(g.result)}})"
+            cards = await pg.evaluate(kv, "karten")
+            t.ok(len(cards or []) == 2, f"in der Kartei gespeichert ({len(cards or [])})")
+            t.ok("In der Kartei" in await pg.evaluate("document.querySelector('.kdeck .kt-state')?.innerText || ''"), "Hinweis „In der Kartei“")
+            await pg.screenshot(path="/tmp/shots/1-chat-karten.png")
+            await pg.eval_on_selector(".kdeck .kt-face", "e => e.click()"); await pg.wait_for_timeout(300)
+            t.ok(await pg.evaluate("!!document.querySelector('.kdeck .kt-a')"), "Aufdecken zeigt die Antwort")
+            await pg.eval_on_selector(".kdeck .kt-btn.p", "e => e.click()"); await pg.wait_for_timeout(400)
+            cards = await pg.evaluate(kv, "karten")
+            c0 = [c for c in cards if c["f"].startswith("Was ist")][0]
+            t.ok(c0.get("box") == 1 and c0.get("due"), f"Gewusst: Fach 1, Wiedervorlage ({c0.get('box')}, {c0.get('due')})")
+            await pg.eval_on_selector(".kdeck .kt-opt >> nth=1", "e => e.click()"); await pg.eval_on_selector(".kdeck .kt-link", "e => e.click()"); await pg.wait_for_timeout(300)
+            t.ok(await pg.evaluate("!!document.querySelector('.kdeck .kt-opt.ok') && !document.querySelector('.kdeck .kt-btn.p').disabled"), "Multiple Choice: richtige Wahl markiert, Gewusst frei")
+            await pg.evaluate("window.__plan.push({chunks:[{content:'Gern.'}]})"); await send(pg, "Danke"); await idle(pg)
+            calls = await pg.evaluate("window.__calls.slice(-1)[0].messages[0].content")
+            t.ok("Codeblock mit der Sprache karten" in calls, "Anleitung für Karten steht im System-Prompt")
+
+            print("Kalender über das Modell")
+            today = time.strftime("%Y-%m-%d")
+            await pg.evaluate("p => window.__plan.push(...p)", [
+                {"chunks": [{"tool_calls": [{"index": 0, "id": "t1", "function": {"name": "termin_anlegen", "arguments": json.dumps({"titel": "PG – Übung", "datum": today, "beginn": "00:00", "ende": "23:59"})}},
+                                            {"index": 1, "id": "t2", "function": {"name": "frist_anlegen", "arguments": json.dumps({"titel": "Übungsblatt 7", "datum": today, "zeit": "23:59"})}}]}], "finish": "tool_calls"},
+                {"chunks": words("Eingetragen.")}])
+            await send(pg, "Trag mir heute PG ein und die Frist"); await idle(pg)
+            tm, fr = await pg.evaluate(kv, "termine"), await pg.evaluate(kv, "fristen")
+            t.ok(len(tm or []) == 1 and tm[0]["title"] == "PG – Übung", "Termin steht im Kalender")
+            t.ok(len(fr or []) == 1 and fr[0]["titel"] == "Übungsblatt 7", "Frist ist angelegt")
+
+            print("Uni-Tab")
+            await pg.eval_on_selector("[data-tab=uni]", "e => e.click()"); await pg.wait_for_timeout(120)
+            t.ok(await pg.evaluate("document.querySelector('[data-tab=uni] .hat').getAnimations().length > 0"), "Hut bewegt sich beim Antippen")
+            await pg.wait_for_timeout(600)
+            t.ok(await pg.evaluate("document.getElementById('vTitle').textContent") == "Uni", "Titel Uni")
+            t.ok("PG – Übung" in await pg.evaluate("document.querySelector('.u-st')?.innerText || ''"), "Statuszeile zeigt den laufenden Termin")
+            t.ok("Übungsblatt 7" in await pg.evaluate("document.querySelector('.u-fr')?.innerText || ''"), "nächste Frist steht da")
+            t.ok(await pg.evaluate("document.querySelectorAll('.u-day').length") == 7, "Wochenleiste mit 7 Tagen")
+            await pg.screenshot(path="/tmp/shots/2-uni.png")
+            await pg.eval_on_selector(".u-weeklink", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate("document.querySelectorAll('#pBody .k-day').length") >= 28, "Monatsansicht öffnet")
+            await pg.screenshot(path="/tmp/shots/3-monat.png")
+            await pg.eval_on_selector("#pBody .k-day.now", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok("PG – Übung" in await pg.evaluate("document.getElementById('pBody').innerText"), "Tagesansicht zeigt den Termin")
+            await pg.screenshot(path="/tmp/shots/4-tag.png")
+            await pg.evaluate("document.body.classList.remove('psheet-open')"); await pg.wait_for_timeout(300)
+
+            print("Übernahme aus Second Brain")
+            sb = {"app": "Second Brain", "daten": {
+                "modules": {"PG": {"titel": "Programmieren", "kuerzel": "PG", "semester": 1, "aktiv": True}, "MA": {"titel": "Mathematik", "kuerzel": "MA", "semester": 1}},
+                "modules/PG/cards": {"c1": {"frage": "Was ist eine Schleife?", "antwort": "Wiederholung", "tipp": "for"}, "c2": {"frage": "Was macht break?", "antwort": "beendet die Schleife"}},
+                "modules/PG/progress": {"c1": {"box": 3, "faellig": "2020-01-01", "gewusst": 2}},
+                "modules/MA/cards": {}, "modules/MA/progress": {},
+                "events": {"e1": {"title": "VL: Mathe", "date": today, "allDay": False, "start": "08:00", "end": "10:00", "cal": "claude"}, "e2": {"title": "Zahnarzt", "date": today, "allDay": False, "start": "18:00", "end": "19:00", "cal": "privat"}},
+                "fristen": {"f1": {"titel": "Blatt 8", "datum": "2099-01-05", "zeit": "09:00", "modul": "MA"}}, "notizen": {"n1": {"text": "x"}}}}
+            await pg.evaluate("document.body.classList.add('sheet-open')")
+            await pg.set_input_files("#bkFile", files=[{"name": "Second-Brain-Sicherung.json", "mimeType": "application/json", "buffer": json.dumps(sb).encode()}])
+            await pg.wait_for_timeout(1200)
+            msg = await pg.evaluate("document.getElementById('bkState').textContent")
+            t.ok("Aus Second Brain: 2 Module, 2 Karten, 2 Termine und 1 Frist" in msg, f"Meldung: {msg}")
+            pr = await pg.evaluate(kv, "projects")
+            t.ok(sorted(x["uni"]["kz"] for x in pr if x.get("uni")) == ["MA", "PG"], "Module sind Uni-Projekte")
+            cards = await pg.evaluate(kv, "karten")
+            sbc = [c for c in cards if c["id"].startswith("sb")]
+            t.ok(len(sbc) == 2 and any(c.get("box") == 3 for c in sbc), "Karten mit Lernstand übernommen")
+            await pg.evaluate("document.body.classList.remove('sheet-open')")
+            await pg.eval_on_selector("[data-tab=chat]", "e => e.click()"); await pg.wait_for_timeout(300); await pg.eval_on_selector("[data-tab=uni]", "e => e.click()"); await pg.wait_for_timeout(700)
+            mods = await pg.evaluate("[...document.querySelectorAll('.u-mod strong')].map(x=>x.textContent)")
+            t.ok("Programmieren" in mods and "Mathematik" in mods, f"Module im Uni-Tab: {mods}")
+            await pg.screenshot(path="/tmp/shots/5-uni-module.png", full_page=False)
+            await pg.eval_on_selector(".u-mod", "e => e.click()"); await pg.wait_for_timeout(700)
+            await pg.screenshot(path="/tmp/shots/9-projekt.png")
+            await pg.evaluate("[...document.querySelectorAll('#pBody .opt')].find(b => b.querySelector('strong')?.textContent === 'Kartei').click()"); await pg.wait_for_timeout(700)
+            await pg.screenshot(path="/tmp/shots/10-kartei.png")
+            await pg.evaluate("document.body.classList.remove('psheet-open')"); await pg.wait_for_timeout(300)
+            await pg.eval_on_selector(".u-big", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate("!!document.querySelector('#pBody .kt-face')"), "Fällige Karten üben öffnet eine Runde")
+            await pg.screenshot(path="/tmp/shots/6-ueben.png")
+            await pg.evaluate("document.body.classList.remove('psheet-open')"); await pg.wait_for_timeout(300)
+
+            print("Artefakte: Widgets lauffähig")
+            await pg.eval_on_selector("[data-tab=artifacts]", "e => e.click()"); await pg.wait_for_timeout(600)
+            chips = await pg.evaluate("[...document.querySelectorAll('.a-chips button')].map(x=>x.textContent)")
+            t.ok(chips == ["Alle", "Karten", "Widgets", "Texte", "Code"], f"Filter: {chips}")
+            await pg.screenshot(path="/tmp/shots/7-artefakte.png")
+            await pg.eval_on_selector(".a-chips button >> text=Widgets", "e => e.click()"); await pg.wait_for_timeout(400)
+            rows = await pg.evaluate("[...document.querySelectorAll('#vBody .opt')].length")
+            t.ok(rows >= 1, f"Widget-Zeile da ({rows})")
+            if rows:
+                await pg.eval_on_selector("#vBody .opt", "e => e.click()"); await pg.wait_for_timeout(1200)
+                t.ok(await pg.evaluate("!!document.querySelector('#pBody iframe.art-frame.wdg')"), "Widget öffnet lauffähig")
+                await pg.screenshot(path="/tmp/shots/8-widget.png")
+                await pg.evaluate("document.body.classList.remove('psheet-open')")
+            await pg.eval_on_selector("[data-tab=chat]", "e => e.click()"); await pg.wait_for_timeout(300)
+
+            print("Abgleich der Daten")
+            await pg.evaluate("""() => { const f = window.fetch; window.__data = []; window.fetch = async (u, o) => { if (String(u).includes('/data') && o?.method === 'POST') window.__data.push(JSON.parse(o.body)); return f(u, o); }; localStorage.setItem('yun.sync','1'); }""")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"tool_calls": [{"index": 0, "id": "t3", "function": {"name": "frist_anlegen", "arguments": json.dumps({"titel": "Klausur", "datum": "2099-02-01"})}}]}], "finish": "tool_calls"})
+            await pg.evaluate("window.__plan.push({chunks:[{content:'Erledigt.'}]})")
+            await send(pg, "Klausur am 1.2.2099 eintragen"); await idle(pg); await pg.wait_for_timeout(2500)
+            sent = await pg.evaluate("window.__data")
+            keys = sorted({i["k"] for b in sent for i in b.get("items", [])})
+            t.ok("fristen" in keys, f"Fristen gehen hoch ({keys})")
+            await pg.evaluate("localStorage.setItem('yun.sync','0')")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
