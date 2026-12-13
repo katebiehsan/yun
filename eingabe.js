@@ -220,6 +220,16 @@ export function startEingabe() {
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
+    /* iOS meldet das Fenster beim ersten Antippen oft erst nach über einer Sekunde neu: bis dahin steckte das Feld hinter der Tastatur und die Seite sprang.
+       Darum prüft die App nach dem Antippen jeden Frame, bis die Werte stimmen, und wartet nicht auf das Ereignis. */
+    let poll = 0;
+    const watch = () => {
+      cancelAnimationFrame(poll);
+      const t0 = performance.now();
+      const tick = () => { sync(); if (performance.now() - t0 < 2500) poll = requestAnimationFrame(tick); };
+      tick();
+    };
+    input.addEventListener("focus", watch); input.addEventListener("blur", watch); document.addEventListener("focusin", watch);
     /* Web-App: Die Seite selbst darf sich nie mit dem Finger verschieben lassen. Sonst blendet iOS oben seinen Weichzeichner über Knöpfe und 云
        und schiebt beim Tippen alles mit. Gesperrt wird nur, wenn unter dem Finger nichts liegt, das selbst scrollen kann (Chat, Listen, Felder). */
     if (navigator.standalone) document.addEventListener("touchmove", (e) => {
