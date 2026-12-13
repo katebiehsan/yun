@@ -30,6 +30,9 @@ function markJump() {
   b.classList.toggle("on", on); b.inert = !on;
 }
 chat.addEventListener("scroll", markJump, { passive: true });
+/* Auch beim Wechsel oder Leeren des Chats neu prüfen: dort feuert oft kein Scroll-Ereignis, und der Pfeil bliebe aus dem vorigen Chat stehen */
+new MutationObserver(markJump).observe(chat, { childList: true });
+new ResizeObserver(markJump).observe(chat);
 $("jump").addEventListener("pointerdown", (e) => e.preventDefault());
 $("jump").addEventListener("click", () => {
   const last = [...chat.querySelectorAll(".msg.bot")].pop(), pad = parseFloat(getComputedStyle(chat).paddingTop) || 0;
