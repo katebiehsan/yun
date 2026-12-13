@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://openrouter.ai https://*.workers.dev https://api.firecrawl.dev data: blob:; worker-src 'self' blob:; frame-src 'self' data: blob: about:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#191919">
+<meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- black-translucent: Inhalt läuft unter die Statusleiste (Versuch). Wirkt erst nach neuem Hinzufügen zum Home-Bildschirm; die Höhe gleicht html.voll aus -->
@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.9.57">
+<meta name="aql-build" content="5.10.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -69,10 +69,10 @@
 :root{
   color-scheme:dark;
   /* Farben aus Screenshots der Claude-iOS-App gemessen (Display P3 nach sRGB umgerechnet) */
-  --page:#191919;--drawer:#191919;--card:#20201f;--sep:#363635;--red:#ff6467;--blue:#6da7ec;--field:#333333;--circle:#444444;--bubble:#2c2c2a;--row:#404040;--rim-in:inset 0 .5px 0 rgba(255,255,255,.14);--press:rgba(255,255,255,.06);
-  --ink:#f9f9f7;--mark:#e4e3dd;--label:#c2c2b7;--text-2:#969591;--hint:#96958f;--line:rgba(255,255,255,.08);--sheet:rgba(44,44,43,.3);
-  /* Glas: helle Überlagerung, ergibt über --page genau #333333, auf dem Glas #454545, Blase #2c2c2a */
-  --g-field:rgba(255,255,255,.128);--g-circle:rgba(255,255,255,.128);--g-btn:rgba(255,255,255,.085);--g-bubble:rgba(255,255,235,.102);
+  --page:#000000;--drawer:#000000;--card:#161616;--sep:#2a2a2a;--red:#ff6467;--blue:#6da7ec;--field:#262626;--circle:#2e2e2e;--bubble:#1f1f1f;--row:#2a2a2a;--rim-in:inset 0 .5px 0 rgba(255,255,255,.14);--press:rgba(255,255,255,.06);
+  --ink:#e3e3e3;--mark:#f0f0f0;--label:#c4c4c4;--text-2:#8e8e8e;--hint:#8e8e8e;--line:rgba(255,255,255,.09);--sheet:rgba(22,22,22,.6);
+  /* Glas: helle Überlagerung auf Schwarz (ergibt ca. #1a1a1a, Blase #1f1f1f) */
+  --g-field:rgba(255,255,255,.1);--g-circle:rgba(255,255,255,.1);--g-btn:rgba(255,255,255,.1);--g-bubble:rgba(255,255,255,.12);
   --rim:0 0 0 .5px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.22),0 2px 12px rgba(0,0,0,.12);--blur:blur(20px) saturate(1.8);
   --err:#ff9ea1;--err-bg:#2d0607;--err-line:#4d0408;
   --code-bg:#1e1f22;--code:#bcbec4;
@@ -85,7 +85,7 @@
   --sans:-apple-system,system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0}
-html{--page-rgb:25 25 25}
+html{--page-rgb:0 0 0}
 html,body{height:100%;overflow:hidden;color-scheme:dark;background:var(--page);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 body{font:400 1.0625rem/1.3 var(--sans);color:var(--ink)}
 *{touch-action:pan-x pan-y}   /* kein Zoomen mit zwei Fingern, kein Doppeltipp-Zoom */
@@ -114,7 +114,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .drawer .d-label{color:#9c9c9c;font-weight:500}
 .drawer .d-list .d-label{padding-top:2rem;padding-bottom:.75rem}
 .drawer .d-row{min-height:3rem;padding:.375rem .5rem;gap:1.125rem;color:#eee;border:solid transparent;border-width:.125rem 0;background-clip:padding-box}
-.drawer .d-row[aria-current="true"],.drawer .d-row:active{background-color:#2a2a2a}
+.drawer .d-row[aria-current="true"],.drawer .d-row:active{background-color:#1c1c1c}
 .drawer .d-row .ic{width:1.25rem;height:1.25rem;margin-left:2.333px;translate:.085px -2.5px;overflow:visible;color:#9c9c9c;fill:none;stroke:currentColor;stroke-width:1.555;stroke-linejoin:round}
 .d-label.fold{display:flex;align-items:center;gap:.375rem;width:fit-content;cursor:pointer;transition:opacity 160ms ease}
 .d-label.fold:active{opacity:.6}
@@ -156,7 +156,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .main::after{content:"";position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity 250ms var(--ease-out)}
 body.drawer-open .main{transform:translateX(var(--dw));border-radius:3.5rem 0 0 3.5rem;box-shadow:-.333px 0 0 0 #414141}
 body.drawer-open{background:var(--drawer)}
-body.drawer-open .main::after{opacity:1;background:rgba(25,25,25,.6);pointer-events:auto}
+body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.6);pointer-events:auto}
 .fade{position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 4.75rem);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(rgb(var(--page-rgb) / .78),rgb(var(--page-rgb) / .6) env(safe-area-inset-top,0px),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);pointer-events:none;z-index:5}
 .hb{position:absolute;top:var(--top);left:1rem;z-index:6}
 .hbar{position:absolute;top:var(--top);right:1rem;z-index:7;display:flex;gap:.5rem;align-items:flex-start}
@@ -175,7 +175,7 @@ body.drawer-open .main::after{opacity:1;background:rgba(25,25,25,.6);pointer-eve
 .chat{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 4.5rem) var(--pad) calc(var(--ch,4.5rem) + env(safe-area-inset-bottom,0px) + 1.5rem);display:flex;flex-direction:column;gap:1.5rem}
 .chat:has(.msg){-webkit-mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));}
 .main:not(:has(.msg)) .fade{opacity:0}
-@media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#333333;--g-circle:#333333;--g-btn:#454545;--g-bubble:#2c2c2a}}
+@media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#1c1c1c;--g-circle:#1c1c1c;--g-btn:#262626;--g-bubble:#1f1f1f}}
 .empty{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding-bottom:2rem}
 .empty svg{position:fixed;left:50%;top:calc(var(--top,.5rem) + 1.375rem - 2.25rem);margin-left:-2.25rem;width:4.5rem;height:4.5rem;fill:var(--mark);overflow:visible;pointer-events:none}
 .empty b{font:500 2.125rem/1.2 var(--serif);letter-spacing:-.01em}
@@ -188,8 +188,6 @@ body.drawer-open .main::after{opacity:1;background:rgba(25,25,25,.6);pointer-eve
 .incog:not([data-x]){pointer-events:none}
 body.temp[data-tab="chat"] .incog{display:flex}
 body.temp .empty svg{opacity:0}
-.temp-note{display:none}
-body.temp .temp-note{display:block}
 .hp button[hidden]{display:none}
 .d-dot{flex:none;width:.625rem;height:.625rem;margin:0 .375rem 0 auto;border-radius:50%;background:var(--label)}
 .opt .vr{margin-left:auto;display:flex;align-items:center;gap:.5rem;font-style:normal;color:var(--text-2)}
@@ -250,7 +248,7 @@ body.temp .temp-note{display:block}
 .thumb i{position:relative;display:block;aspect-ratio:4/3;border-radius:.5rem;background:rgba(255,255,255,.08);overflow:hidden}
 .thumb img{width:100%;height:100%;object-fit:contain;opacity:.4;transition:opacity 160ms ease}
 .thumb[aria-pressed="true"] img{opacity:1}
-.thumb b{position:absolute;right:.25rem;bottom:.25rem;width:1.25rem;height:1.25rem;border-radius:50%;background:#fff;color:#191919;display:grid;place-items:center;opacity:0;transform:scale(.9);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.thumb b{position:absolute;right:.25rem;bottom:.25rem;width:1.25rem;height:1.25rem;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;opacity:0;transform:scale(.9);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 .thumb b .ic{width:.75rem;height:.75rem;--ic-b:4}
 .thumb[aria-pressed="true"] b{opacity:1;transform:none}
 .thumb small{font-size:.75rem;line-height:1.3;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -258,7 +256,7 @@ body.temp .temp-note{display:block}
 .fbar button{min-height:3rem;border-radius:.875rem;font-weight:500;font-variant-numeric:tabular-nums;transition:transform 160ms var(--ease-out),opacity 160ms ease}
 .fbar button:active{transform:scale(.97)}
 .fbar button:disabled{opacity:.3}
-.fbar .primary{background:var(--ink);color:#191919;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.fbar .primary{background:var(--ink);color:#000;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 .fbar .second{background:var(--g-circle);box-shadow:var(--rim-in)}
 .fbar [hidden]{display:none}
 textarea{flex:1;min-width:0;resize:none;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.4375rem .25rem;min-height:2.25rem;max-height:10rem;outline:none}
@@ -269,11 +267,11 @@ textarea::placeholder{color:var(--hint);white-space:nowrap;overflow:hidden;text-
 .act{display:grid;flex:none;place-items:center}
 .act>*{grid-area:1/1}
 /* Sobald du tippst, klappt das Feld auf: Text oben, darunter Anhängen, Modell, Diktieren, Senden */
-.mchip{display:none;align-items:center;gap:.375rem;min-width:0;min-height:2.25rem;padding:0 .875rem;border-radius:1.125rem;background:none;color:rgba(228,227,221,.4);font:500 .9375rem/1 var(--sans);white-space:nowrap;transition:transform 160ms var(--ease-out),opacity 160ms ease}
+.mchip{display:none;align-items:center;gap:.375rem;min-width:0;min-height:2.25rem;padding:0 .875rem;border-radius:1.125rem;background:none;color:rgba(227,227,227,.4);font:500 .9375rem/1 var(--sans);white-space:nowrap;transition:transform 160ms var(--ease-out),opacity 160ms ease}
 .mchip{touch-action:none;-webkit-touch-callout:none}
 .mchip:active{transform:scale(.97);opacity:.7}
 .mchip span{overflow:hidden;text-overflow:ellipsis}
-.mchip .ver{color:rgba(228,227,221,.24);font-weight:400}
+.mchip .ver{color:rgba(227,227,227,.24);font-weight:400}
 .mchip{padding-left:.5rem}
 .crow .act{grid-area:mic;display:grid;place-items:center}
 .crow .mic{width:2.25rem;height:2.25rem;border-radius:50%;background:var(--g-btn);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;display:grid;place-items:center}
@@ -433,7 +431,7 @@ a.opt span{flex:1;min-width:0}
 .tip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tip i{display:grid;place-items:center;color:var(--label);margin-right:-.25rem}
 .tip i .ic{width:1.0625rem;height:1.0625rem}
-.tip-go{flex:none;min-height:2.25rem;padding:0 .875rem;border-radius:1.125rem;background:var(--ink);color:#191919;font-weight:500;font-size:.875rem;white-space:nowrap;transition:transform 160ms var(--ease-out)}
+.tip-go{flex:none;min-height:2.25rem;padding:0 .875rem;border-radius:1.125rem;background:var(--ink);color:#000;font-weight:500;font-size:.875rem;white-space:nowrap;transition:transform 160ms var(--ease-out)}
 .tip-go:active{transform:scale(.97)}
 .tip-x{flex:none;width:2.5rem;height:2.75rem;display:grid;place-items:center;color:var(--text-2);transition:transform 160ms var(--ease-out),opacity 160ms ease}
 .tip-x:active{transform:scale(.97);opacity:.6}
@@ -578,12 +576,12 @@ img,svg{-webkit-user-drag:none}
 .slash b{display:block;font:500 1.0625rem/1.3 ui-monospace,Menlo,monospace;color:#6aa5f5}
 .slash small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:.125rem;font-size:.9375rem;line-height:1.35;color:var(--text-2)}
 /* Flach: Eingabefeld, Pille, Kopfknöpfe; hinter dem Feld ein dunkler Verlauf, damit nichts durch die Schrift scheint */
-:is(#menuBtn,.hp){background:#2a2a2a;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+:is(#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .composer{--ext:0rem}
 body:not(.typing) .composer{--ext:calc(var(--nav) + var(--tb))}
 .composer::before{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ext));height:calc(100% + 2rem + var(--ext));z-index:-1;pointer-events:none;-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);background:linear-gradient(to top,rgb(var(--page-rgb)) 0,rgb(var(--page-rgb)) var(--nav),rgb(var(--page-rgb) / .42) calc(var(--nav) + 1.5rem),rgb(var(--page-rgb) / .42) calc(100% - 2rem),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent);mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent)}
 .send{text-shadow:none}
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:is(.box,#menuBtn,.hp){background:#333333;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:is(.box,#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Neu antworten nur unter der letzten Antwort */
 .msg:has(~ .msg:is(.user,.bot)) .actions .redo{display:none}
 /* Nach unten */
@@ -592,7 +590,7 @@ body:not(.typing) .composer{--ext:calc(var(--nav) + var(--tb))}
 .jump.on{opacity:1;transform:none;pointer-events:auto}
 .jump.on:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.jump{transform:none}}
-@media (prefers-reduced-transparency:reduce){.jump{background:#333333;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){.jump{background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Infozeile, Code kopieren, Fehler, Netz, Version */
 .meta.more{cursor:pointer}.meta.more .mf{display:none}.meta.more[aria-expanded="true"] .ms{display:none}.meta.more[aria-expanded="true"] .mf{display:inline}
 .ccopy{flex:none;width:2.75rem;height:2.75rem;margin:0;display:grid;place-items:center;border-radius:50%;color:var(--label);transition:transform 160ms var(--ease-out),opacity 160ms ease}
@@ -662,14 +660,14 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .d-new:active{transform:scale(.97)}
 .d-new .ic{width:1.125rem;height:1.125rem;--ic-b:1.5}
 /* Sobald man schreibt: Text oben, darunter Plus, Modell als Pille, Mikrofon, Senden (wie Claude) */
-.box.tall .mchip{background:var(--g-btn);padding:0 .75rem;border-radius:1.125rem;color:rgba(228,227,221,.6)}
-.box.tall .mchip .ver{color:rgba(228,227,221,.36)}
+.box.tall .mchip{background:var(--g-btn);padding:0 .75rem;border-radius:1.125rem;color:rgba(227,227,227,.6)}
+.box.tall .mchip .ver{color:rgba(227,227,227,.36)}
 
 /* Version 5: Untere Leiste aus einem Guss. Maße aus dem Claude-Video (1 pt = 1 px): Feld 56, Kreise 36, Knopf 48, Tab-Pille 67 × 43, Tab-Abstand 80 */
-:root{--tb:3.625rem;--bar-fill:#1b1b1b;--bar-ctl:#2e2e2e;--bar-sel:#2a2a2a;--bar-white:#efefef;--bar-ink:#101010}
+:root{--tb:3.625rem;--bar-fill:#000000;--bar-ctl:#262626;--bar-sel:#1f1f1f;--bar-white:#efefef;--bar-ink:#000000}
 .composer{padding-left:max(1rem,calc((100% - 48rem)/2));padding-right:max(1rem,calc((100% - 48rem)/2))}
 #form .box{border:none;border-radius:1.75rem;padding:.5625rem .625rem;box-shadow:inset 0 .667px 0 rgba(255,255,255,.22),inset 0 -.667px 0 rgba(255,255,255,.2),0 0 0 .333px rgba(255,255,255,.09);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
-  background:rgba(38,38,38,.42)}
+  background:rgba(255,255,255,.085)}
 #form .crow{gap:.5rem}
 /* Eingabezeile gibt beim Drücken nach (97,2 %) und federt beim Loslassen kurz über 100 % (Spitze ca. +1,3 % nach 0,27 s): aus der Claude-Aufnahme gemessen */
 #form .box{transition:transform 700ms linear(0, 0.026, 0.099, 0.211, 0.351, 0.51, 0.677, 0.843, 0.999, 1.139, 1.257, 1.349, 1.414, 1.45, 1.46, 1.445, 1.408, 1.355, 1.289, 1.215, 1.138, 1.063, 0.991, 0.928, 0.876, 0.835, 0.807, 0.792, 0.789, 0.797, 0.815, 0.84, 0.871, 0.906, 0.941, 0.976, 1)}
@@ -682,13 +680,13 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 /* Modell links, direkt rechts neben dem Plus (auch bei leerem Feld), Mikrofon und Senden rechts */
 #form .box:not(.tall) .crow{grid-template-columns:auto 1fr auto auto;grid-template-areas:"add in mic send"}
 #form .box:not(.tall) .mchip{display:none}
-#form .box .mchip{background:var(--bar-ctl);padding:0 .75rem;border-radius:1.125rem;color:rgba(228,227,221,.6)}
+#form .box .mchip{background:var(--bar-ctl);padding:0 .75rem;border-radius:1.125rem;color:rgba(227,227,227,.6)}
 /* Sobald Text im Feld steht: Modell mit Version und Stärke links neben dem Plus, wie in Claude */
 .box.tall .crow{grid-template-columns:auto auto 1fr auto auto;grid-template-areas:"in in in in in" "add chip . mic send"}
 #form .box.tall .mchip{min-width:0}
-#form .box.tall .mchip{font-size:.8125rem;font-weight:400;gap:.3em;padding:0 .75rem;color:rgba(228,227,221,.9)}
+#form .box.tall .mchip{font-size:.8125rem;font-weight:400;gap:.3em;padding:0 .75rem;color:rgba(227,227,227,.9)}
 #form .box.tall .mchip .ver{color:inherit;font-weight:inherit}
-#form .box.tall .mchip #chipEff{color:rgba(228,227,221,.45)}
+#form .box.tall .mchip #chipEff{color:rgba(227,227,227,.45)}
 #form .box.tall .mchip span{overflow:visible;text-overflow:clip;flex:none}
 #form .box.tall .mchip{max-width:none;width:max-content}
 #form .crow>.send .ic:not(.stop){width:1.4375rem;height:1.4375rem;--ic-b:1.1}
@@ -720,20 +718,10 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 #ghostBtn .x{grid-area:1/1;width:1.375rem;height:1.375rem;opacity:0;transform:rotate(45deg)}
 body.temp #ghostBtn .g,body.flying #ghostBtn .g{opacity:0}
 body.temp:not(.flying) #ghostBtn .x{opacity:1}
-.hp{background:#313131}
+.hp{background:#1c1c1c}
 .empty{position:relative;width:18rem;max-width:100%;height:7.05rem;margin:auto;padding:0;display:block;text-align:center}
 .empty .logo{position:absolute;left:50%;top:0;margin:0 0 0 -2.25rem;transition:opacity 500ms var(--ease-out) 83ms}
-.empty .hello{position:absolute;left:0;right:0;top:5.25rem;margin:0;font:500 1.5rem/1.2 var(--serif);letter-spacing:-.01em;color:var(--ink);transition:opacity 100ms linear}
-body.temp .empty .hello{opacity:0}
-.empty .tghost{position:absolute;left:50%;top:1.24375rem;width:2.0125rem;height:2.0125rem;margin:0 0 0 -1.00625rem;color:var(--bar-white);opacity:0}
-.empty .temp-note{position:absolute;left:0;right:0;display:block;opacity:0;visibility:hidden;transition:opacity 75ms linear 17ms,visibility 0s 100ms}
-.empty b.temp-note{top:4.54rem;font:600 1.0625rem/1.3 var(--sans);letter-spacing:0;color:#eee}
-.empty span.temp-note{top:6.2rem;left:50%;right:auto;width:20.5rem;max-width:none;margin:0 0 0 -10.25rem;font-size:1rem;line-height:1.2;color:#eee}
-body.temp .empty{height:11.04rem}
 body.temp .empty .logo{opacity:0;transition:opacity 100ms linear}
-body.temp .empty .tghost{opacity:1}
-body.flying .empty .tghost{visibility:hidden}
-body.temp .empty .temp-note{opacity:1;visibility:visible;transition:opacity 280ms linear 100ms,visibility 0s}
 .flyg{position:fixed;z-index:30;pointer-events:none;color:var(--bar-white)}
 .flyg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .flyg .ol{color:#fff}
@@ -785,7 +773,7 @@ body.temp .empty .temp-note{opacity:1;visibility:visible;transition:opacity 280m
 #form .box.rec .crow>.send{width:2.25rem;margin-left:0;opacity:1;pointer-events:auto}
 #form .box.rec.sending .crow>.send{opacity:.4}
 #form .box.rec.sending .wavebar{display:none}
-#form .box.rec.sending .wavetxt{display:block;align-self:center;justify-self:center;font-size:.8125rem;color:rgba(228,227,221,.6);animation:chipIn 200ms var(--ease-out) both}
+#form .box.rec.sending .wavetxt{display:block;align-self:center;justify-self:center;font-size:.8125rem;color:rgba(227,227,227,.6);animation:chipIn 200ms var(--ease-out) both}
 .cwrap:has(.box.rec) #dict{display:none}
 
 .think2{position:relative;width:1.875rem;height:1.5rem;flex:none;margin:-.125rem 0 -.125rem -.125rem}
@@ -815,7 +803,7 @@ body.temp .empty .temp-note{opacity:1;visibility:visible;transition:opacity 280m
 /* leer: Mikrofon-Kreis grau wie die anderen Knöpfe; mit Text oder Aufnahme weiß */
 #form .crow>.send{transition:width 200ms var(--ease-out),margin 200ms var(--ease-out),opacity 160ms ease,transform 160ms var(--ease-out),background-color 200ms ease,color 200ms ease}
 #form .box:not(.has):not(.rec) .crow>.send{background:var(--bar-ctl);color:var(--bar-white)}
-/* Start: die obere Linie von 云 wächst aus der Mitte, dehnt sich um 28 % und setzt sich (nur beim App-Start, transform und opacity); Startbild ist einfarbig (#191919), kein großes Logo */
+/* Start: die obere Linie von 云 wächst aus der Mitte, dehnt sich um 28 % und setzt sich (nur beim App-Start, transform und opacity); Startbild ist einfarbig (#000000), kein großes Logo */
 .logo .lg{transform-box:fill-box;transform-origin:center}
 html.boot .logo .lg{animation:lgIn 1100ms cubic-bezier(.23,1,.32,1) 120ms both}
 @keyframes lgIn{from{transform:scaleX(0)}40%{transform:scaleX(1.28)}to{transform:scaleX(1)}}
@@ -908,7 +896,7 @@ html.bar body.drawer-open .main{border-top-left-radius:2.5rem;box-shadow:none}
 html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .333px .333px 0 0 #414141,inset .333px -.333px 0 0 #414141}
 /* Maße aus Claude-Screenshots: Tab-Pille 68 × 44, Symbole kleiner, Stopp-Quadrat 12 pt */
 .tabbar .ti{width:1.5rem;height:1.5rem}
-.tabbar button::before{width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:1.375rem;background:#2a2a2a}
+.tabbar button::before{width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:1.375rem;background:#1f1f1f}
 /* Pixelgenau gegen Claude-Screenshots gemessen (3x): Größe, Strichstärke 1,4 pt, Helligkeit. Formen sind eigene Zeichnungen. */
 .ti{--sw:1.4}
 .ti .l{stroke-width:1.4}
@@ -930,12 +918,30 @@ html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .3
 .d-new{color:#222}
 .d-search input::placeholder{color:#b1b1b1}
 /* Glanzrand wie in Claude: oben und unten gleich, Zeile für Zeile nach den gemessenen Werten */
-.d-search,.d-bottom .avatar{background:linear-gradient(#3e3e3e,#373737 50%,#3e3e3e);box-shadow:inset 0 .333px 0 rgba(255,255,255,.125),inset 0 .667px 0 rgba(255,255,255,.095),inset 0 1px 0 rgba(255,255,255,.134),inset 0 -.333px 0 rgba(255,255,255,.125),inset 0 -.667px 0 rgba(255,255,255,.095),inset 0 -1px 0 rgba(255,255,255,.134),0 0 0 .667px rgba(0,0,0,.8)}
+.d-search,.d-bottom .avatar{background:#1c1c1c;box-shadow:inset 0 .333px 0 rgba(255,255,255,.125),inset 0 .667px 0 rgba(255,255,255,.095),inset 0 1px 0 rgba(255,255,255,.134),inset 0 -.333px 0 rgba(255,255,255,.125),inset 0 -.667px 0 rgba(255,255,255,.095),inset 0 -1px 0 rgba(255,255,255,.134),0 0 0 .667px rgba(0,0,0,.8)}
 .d-new{background:linear-gradient(#f6f6f6,#ececec 50%,#f6f6f6);box-shadow:inset 0 .667px 0 #fff,inset 0 -.667px 0 #fff}
 .d-bottom .gearc{width:1.229rem}
 /* Stopp wie in Claude: grauer Kreis mit hellem Quadrat */
 #form .box .crow>.send.stop{background:var(--bar-ctl);color:var(--bar-white)}
 /* Plus wie in Claude: Zeichen 17 pt breit (gemessen) */
+
+/* Schwarz (13.12.2026): Hintergrund #000, Flächen eine Stufe dunkler; Fließtext #e3e3e3 statt reinem Weiß (weniger Überstrahlen auf OLED), Betontes #f0f0f0, Sekundärtext #8e8e8e */
+.msg :is(b,strong,h1,h2,h3,h4){color:#f0f0f0}
+.msg.user{background:#1f1f1f;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Leerer Chat: nichts in der Mitte, nur 云 klein und grau oben mittig (auch bei Inkognito) */
+.empty{height:0!important;width:0;margin:auto}
+.empty .logo,body.temp .empty .logo{position:fixed;left:50%;top:calc(var(--top) + 1.375rem - 1.125rem);width:2.25rem;height:2.25rem;margin:0 0 0 -1.125rem;fill:#8e8e8e;opacity:1;transition:none}
+/* Inkognito: der Geist fliegt in die obere Kante der Eingabezeile; dort öffnet sich die Umrandung für ihn */
+@property --igap{syntax:"<length>";inherits:false;initial-value:0px}
+#form .box{position:relative}
+#form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(255,255,255,.28);pointer-events:none;opacity:0;--igap:0px;
+  -webkit-mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;
+  mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;
+  transition:opacity 250ms var(--ease-out),--igap 220ms var(--ease-out)}
+body.temp #form .box::after{opacity:1;--igap:1.0625rem}
+.eghost{position:absolute;left:50%;top:0;width:.9375rem;height:.9375rem;margin:-.46875rem 0 0 -.46875rem;fill:#c4c4c4;opacity:0;pointer-events:none;z-index:1}
+body.temp:not(.flying) .eghost{opacity:1}
+.flyg .fl{color:#c4c4c4}
 </style>
 </head>
 <body data-tab="chat">
@@ -1049,9 +1055,6 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <main class="chat" id="chat">
     <div class="empty" id="empty">
       <svg class="logo" viewBox="-90 -90 180 180" aria-hidden="true"><rect class="lg" x="-37.7" y="-47.4" width="76.1" height="8.5"/><path d="M-40.4 43C-35.8 41.1 -29.3 40.8 32.7 35.4C35.4 39.9 37.7 43.9 39.5 47.4L47.6 42.7C42 32.1 30.7 15.7 21.1 3L13.4 6.9C17.9 13.1 23 20.4 27.6 27.5L-29 31.8C-20 21 -10.9 7.1 -3.3 -7H50V-15.7H-50V-7H-15C-22.2 7.5 -31.7 21.3 -34.9 25.3C-38.5 29.9 -41.1 32.9 -43.7 33.6C-42.5 36.3 -40.9 41 -40.4 43Z"/></svg>
-      <svg class="tghost" viewBox="0 0 96.62 96.75" aria-hidden="true"><use href="#sf-ghostf"/></svg>
-      <p class="hello" id="hello"></p>
-      <b class="temp-note">Inkognito</b><span class="temp-note">Dieser Chat wird nicht gespeichert und nicht ins Gedächtnis übernommen. Er ist weg, sobald du ihn verlässt.</span>
     </div>
   </main>
 
@@ -1066,6 +1069,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
     <div class="cwrap">
     <div class="hints" id="hints"><div class="above" id="dict"></div><div class="above" id="above"></div></div>
     <div class="box open">
+      <svg class="eghost" viewBox="0 0 96.62 96.75" aria-hidden="true"><use href="#sf-ghostf"/></svg>
       <div class="files" id="files"></div>
       <div class="crow">
       <button type="button" class="circle" id="addBtn" aria-label="Hinzufügen"><svg class="ic ic-plus" viewBox="0 0 17 17" aria-hidden="true"><path d="M8.5 .7V16.3M.7 8.5H16.3"/></svg><svg class="ic ic-x"><use href="#sf-xmark"/></svg></button>
