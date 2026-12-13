@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.13">
+<meta name="aql-build" content="5.10.14">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -932,7 +932,8 @@ html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .3
 .msg.user{background:#1f1f1f;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Leerer Chat: nichts in der Mitte, nur 云 klein und grau oben mittig (auch bei Inkognito) */
 .empty{height:0!important;width:0;margin:auto}
-.empty .logo,body.temp .empty .logo{position:fixed;left:50%;top:calc(var(--top) + 1.375rem - 1.125rem);width:2.25rem;height:2.25rem;margin:0 0 0 -1.125rem;fill:#a3a3a3;opacity:1;transition:none}
+.empty{position:static}
+.empty .logo,body.temp .empty .logo{position:absolute;left:50%;top:calc(var(--top) + 1.375rem - 1.125rem);width:2.25rem;height:2.25rem;margin:0 0 0 -1.125rem;fill:#a3a3a3;opacity:1;transition:none}
 /* Inkognito: der Geist fliegt in die obere Kante der Eingabezeile; dort öffnet sich die Umrandung für ihn */
 @property --igap{syntax:"<length>";inherits:false;initial-value:0px}
 #form .box{position:relative}
