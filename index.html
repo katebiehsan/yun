@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.17">
+<meta name="aql-build" content="5.10.18">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -886,7 +886,9 @@ body.finding .composer,body.finding .jump{visibility:hidden}
 .d-new .pen{width:1.125rem;height:1.125rem}
 
 /* Vollbild (nur wenn die Home-Bildschirm-App unter der Statusleiste beginnt): iOS rechnet 100 % dann zu kurz, 100vh stimmt */
-html.voll,html.voll body{height:100vh}
+/* body fest statt im Fluss: sonst ist das Dokument 62 pt höher als das von iOS gemeldete Fenster, die Seite lässt sich nativ verschieben, und iOS blendet oben seinen eigenen Weichzeichner über Knöpfe und 云 ein */
+html.voll{height:100%;overflow:hidden}
+html.voll body{position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden}
 html.voll .drawer,html.voll .edge{bottom:auto;height:100vh}
 html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom:auto;height:100vh}
 html.voll .sheet{bottom:calc(100% - 100vh)}
@@ -1184,19 +1186,5 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 </div>
 <div class="edge" id="edge" aria-hidden="true"></div>
 <script type="module" src="app.js"></script>
-<style id="dbgcss">
-html.t1 *,html.t1 *::before,html.t1 *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.t2 .empty .logo{display:none!important}
-html.t3 :is(#menuBtn,.hp){background:#1a1a1a!important;border:0!important;box-shadow:none!important}
-html.t4 :is(.drawer,.edge,.scrim){display:none!important}
-html.t5 :is(#form .box::after,.eghost){display:none!important}
-html.t6 *,html.t6 *::before,html.t6 *::after{animation:none!important;transition:none!important}
-html.t7 .fade{display:none!important}
-html.t8 :is(#menuBtn,.hp,.circle){filter:none!important;opacity:1!important}
-#dbgp2{position:fixed;left:8px;right:8px;top:40%;z-index:99;display:flex;flex-wrap:wrap;gap:6px}
-#dbgp2 button{font:12px -apple-system,sans-serif;padding:10px 12px;border-radius:12px;background:#333;color:#fff;border:1px solid #666}
-#dbgp2 button.on{background:#0a7;border-color:#0fa}
-</style><div id="dbgp2"></div>
-<script>(()=>{const L=["1 Blur aus","2 云 weg","3 Knöpfe flach","4 Drawer weg","5 Eingabe-Rand weg","6 Animationen aus","7 Fade weg","8 Filter aus"],p=document.getElementById("dbgp2");L.forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{b.classList.toggle("on");document.documentElement.classList.toggle("t"+(i+1))};p.append(b)})})()</script>
 </body>
 </html>
