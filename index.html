@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.8">
+<meta name="aql-build" content="5.10.9">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -951,6 +951,8 @@ body.temp:not(.flying) .eghost{opacity:1}
 body.temp #form .box::after{border-color:rgba(255,255,255,.55)}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
 @media not all and (display-mode:standalone){:root{--nav:.5rem}}
+/* Eingabe über der Tab-Leiste: der Home-Balken-Abstand gehört schon zur Leiste, nicht noch einmal zur Eingabe (Claude: ca. 11 pt zwischen Eingabe und Tab-Pille) */
+body:not(.typing) .composer{padding-bottom:0}
 </style>
 </head>
 <body data-tab="chat">
