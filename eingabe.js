@@ -218,6 +218,10 @@ export function startEingabe() {
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); sync();
+    /* Web-App: iOS kann das Fenster ohne Tastatur um die Statusleistenhöhe verschieben (alles rutscht ca. 60 pt nach oben); ohne Tastatur bleibt es immer bei 0 */
+    const pin = () => { if (!root.classList.contains("kb") && (scrollY || scrollX)) scrollTo(0, 0); };
+    addEventListener("scroll", pin, { passive: true }); addEventListener("pageshow", pin); addEventListener("resize", pin);
+    document.addEventListener("visibilitychange", pin); document.addEventListener("focusout", () => setTimeout(pin, 300)); pin();
   } catch {}
   try { new ResizeObserver(() => document.documentElement.style.setProperty("--ch", $("form").offsetHeight + "px")).observe($("form"));
   navigator.storage?.persist?.(); } catch {}
