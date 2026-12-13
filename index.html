@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.19">
+<meta name="aql-build" content="5.10.20">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -886,11 +886,7 @@ body.finding .composer,body.finding .jump{visibility:hidden}
 .d-new .pen{width:1.125rem;height:1.125rem}
 
 /* Vollbild (nur wenn die Home-Bildschirm-App unter der Statusleiste beginnt): iOS rechnet 100 % dann zu kurz, 100vh stimmt */
-/* body fest statt im Fluss: sonst ist das Dokument 62 pt höher als das von iOS gemeldete Fenster, die Seite lässt sich nativ verschieben, und iOS blendet oben seinen eigenen Weichzeichner über Knöpfe und 云 ein */
-html.voll{height:100%;overflow:hidden}
-/* Test: Kopfknöpfe in der Web-App 8 pt tiefer, aus der obersten Zone heraus, in der iOS abdunkelt */
-html.voll{--top:calc(env(safe-area-inset-top,0px) + .5rem)}
-html.voll body{position:fixed;left:0;top:0;width:100%;height:100vh;overflow:hidden}
+html.voll,html.voll body{height:100vh}
 html.voll .drawer,html.voll .edge{bottom:auto;height:100vh}
 html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom:auto;height:100vh}
 html.voll .sheet{bottom:calc(100% - 100vh)}
