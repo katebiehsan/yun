@@ -1,5 +1,6 @@
 /* Yún: Einstellungen (Menü, Cloudflare, Modell- und Aufwandsauswahl, Guthaben, Schalter, Backup) */
-import { getFile, putFile } from "./files.js";
+import { getFile, putFile, listFiles, delFile } from "./files.js";
+import { getKv, setKv } from "./db.js";
 import { MODELS, SHOWN, params, HELPER, EFFORTS, RECOMMENDED, extras, addExtra, dropExtra, lookupModel } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow } from "./ui.js";
 import { loadCredit } from "./credit.js";
@@ -16,7 +17,7 @@ import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } fro
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
 import { ctx, recs, load, cents, renderFiles, setFileSheet, PROJECT_SVG } from "./anhaenge.js";
-import { skills, projects, artifacts, cmenu } from "./dienste.js";
+import { skills, projects, artifacts, cmenu, kal, kartei } from "./dienste.js";
 
 /* Menü */
 function chatText(c) { return c.messages.map((m) => `${m.role === "user" ? "Ich" : "Yún"}: ${typeof m.content === "string" ? m.content : ""}`).join("\n\n"); }
@@ -289,7 +290,7 @@ export function startEinstellungen() {
   markThink();
   $("bkSave").addEventListener("click", async () => {
     const day = new Date().toISOString().slice(0, 10), name = `yun-backup-${day}.json`;
-    const file = new File([JSON.stringify({ app: "yun", v: 3, date: new Date().toISOString(), chats: S.chats, files: backupFiles, skills: skills.exportList(), projects: projects.exportList(), saved: artifacts.exportList(), memory: memory.exportMemory(), prefs: memory.exportPrefs() })], name, { type: "application/json" });
+    const file = new File([JSON.stringify({ app: "yun", v: 3, date: new Date().toISOString(), chats: S.chats, files: backupFiles, skills: skills.exportList(), projects: projects.exportList(), saved: artifacts.exportList(), memory: memory.exportMemory(), prefs: memory.exportPrefs(), karten: await getKv("karten").catch(() => []), ...kal.exportData() })], name, { type: "application/json" });
     const done = () => { store.set("aql.backup", String(Date.now())); bkState(); };
     try {
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); done(); return; }
@@ -298,10 +299,13 @@ export function startEinstellungen() {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000); done();
   });
   $("bkLoad").addEventListener("click", () => $("bkFile").click());
+  $("filesBtn").addEventListener("click", () => { setSheet(false); showFiles(); });
   $("bkFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     try {
-      const d = JSON.parse(await f.text()), list = Array.isArray(d) ? d : d?.chats;
+      const d = JSON.parse(await f.text());
+      if (d?.app === "Second Brain" && d.daten) { $("bkState").textContent = await importSecondBrain(d.daten); return; }
+      const list = Array.isArray(d) ? d : d?.chats;
       if (!Array.isArray(list)) throw 0;
       await ready;
       const have = new Set(S.chats.map((c) => c.id)), added = [];
@@ -311,10 +315,56 @@ export function startEinstellungen() {
       recs.clear();
       S.chats.sort((a, b) => (b.ts || 0) - (a.ts || 0)); await S.vault.save(added, S.chats); renderList(); renderFiles(); S.tabs.refresh();
       const s = await skills.importList(d?.skills), p = await projects.importList(d?.projects), a = await artifacts.importList(d?.saved), g = await memory.importData(d?.memory, d?.prefs);
+      await mergeList("karten", d?.karten); await mergeList("termine", d?.termine); await mergeList("fristen", d?.fristen);
       const many = (k, one, more) => `${k} ${k === 1 ? one : more}`, old = list.length - n;
       $("bkState").textContent = `${many(n, "Chat", "Chats")} ergänzt, ${old} ${old === 1 ? "war" : "waren"} schon da.${s ? ` ${many(s, "Skill", "Skills")} ergänzt.` : ""}${p ? ` ${many(p, "Projekt", "Projekte")} ergänzt.` : ""}${a ? ` ${many(a, "Artefakt", "Artefakte")} ergänzt.` : ""}${g.added ? ` Gedächtnis um ${many(g.added, "Zeile", "Zeilen")} ergänzt.` : ""}${g.skipped ? ` ${many(g.skipped, "Zeile passte", "Zeilen passten")} nicht mehr ins Gedächtnis.` : ""}`;
     } catch (err) {
       $("bkState").textContent = err === 0 || err instanceof SyntaxError ? "Die Datei ist kein Yún-Backup." : `Laden fehlgeschlagen: ${err?.message || "Speicher voll?"}`;
     }
   });
+}
+
+/* Backup laden: Kartei, Termine und Fristen ergänzen, Vorhandenes bleibt */
+async function mergeList(k, list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const have = await getKv(k).catch(() => null), arr = Array.isArray(have) ? have : [], ids = new Set(arr.map((x) => x?.id));
+  const add = list.filter((x) => x?.id && !ids.has(x.id));
+  if (add.length) await setKv(k, [...arr, ...add]);
+}
+/* Sicherung aus Second Brain: Module werden Uni-Projekte, dazu Karten mit Lernstand, Termine und Fristen.
+   Notizen gehören zu Quicknote, der Editor zu Ramz; beides bleibt draußen. */
+async function importSecondBrain(daten) {
+  await projects.ready;
+  const mods = daten.modules || {}, map = {};
+  for (const [id, m] of Object.entries(mods)) {
+    map[id] = await projects.ensureUni({ kz: m?.kuerzel || id, name: m?.titel || m?.title || id, sem: m?.semester ? `Semester ${m.semester}` : "", aktiv: m?.aktiv !== false });
+  }
+  const k = await kartei.importSB(daten, map), t = await kal.importSB(daten.events, daten.fristen, map);
+  const n = Object.keys(map).length, many = (x, a, b) => `${x} ${x === 1 ? a : b}`;
+  S.tabs?.refresh();
+  return `Aus Second Brain: ${many(n, "Modul", "Module")}, ${many(k, "Karte", "Karten")}, ${many(t.termine, "Termin", "Termine")} und ${many(t.fristen, "Frist", "Fristen")} übernommen. Notizen bleiben in Quicknote.`;
+}
+
+/* Dateien auf dem Gerät: bleiben, bis du sie löschst (Vorlesungs-PDFs löscht die Nachbereitung selbst) */
+async function showFiles() {
+  const list = await listFiles().catch(() => []);
+  const bytes = (r) => r.docs.reduce((n, d) => n + (d.data?.byteLength || d.data?.length || 0), 0) + r.docs.reduce((n, d) => n + d.pages.reduce((m, p) => m + p.text.length, 0), 0);
+  const mb = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  const where = (id) => [...S.chats.filter((c) => (c.files || []).includes(id)).map((c) => c.title), ...projects.list().filter((p) => p.files.includes(id)).map((p) => `Projekt ${p.name}`)];
+  const total = list.reduce((n, r) => n + bytes(r), 0);
+  const drop = async (id) => {
+    for (const c of S.chats) if ((c.files || []).includes(id)) { c.files = c.files.filter((x) => x !== id); persist(c); }
+    let touched = false;
+    for (const p of projects.list()) if (p.files.includes(id)) { p.files = p.files.filter((x) => x !== id); touched = true; }
+    if (touched) await projects.save();
+    recs.delete(id); await delFile(id).catch(() => {}); renderFiles(); showFiles();
+  };
+  openPage("Dateien", [
+    foot(list.length ? `${list.length} ${list.length === 1 ? "Datei" : "Dateien"} · ${mb(total)}. Sie bleiben nur auf diesem Gerät und gehen nicht in den Abgleich.` : "Keine Dateien gespeichert."),
+    ...list.sort((a, b) => (b.ts || 0) - (a.ts || 0)).map((r) => {
+      const w = where(r.id);
+      return group(row({ lead: r.kind === "foto" ? "photo" : "text-document", title: r.name || "Datei", sub: `${mb(bytes(r))} · ${w.length ? w.slice(0, 2).join(", ") + (w.length > 2 ? ` +${w.length - 2}` : "") : "nirgends mehr verwendet"}` }),
+        confirmRow({ title: "Löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => drop(r.id) }));
+    }),
+  ], { back: toSettings });
 }

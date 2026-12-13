@@ -1,4 +1,4 @@
-/* Markdown → HTML für Antworten. Widgets (```widget) werden als abgeschotteter Rahmen gezeigt. */
+/* Markdown → HTML für Antworten. Widgets (```widget) werden als abgeschotteter Rahmen gezeigt, Karteikarten (```karten) als Platzhalter für kartei.js. */
 import { widgetFrame, widgetsOn } from "./widgets.js";
 
 export function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
@@ -32,12 +32,14 @@ function paint(code, lang) {
 }
 const LANG = { js: "JavaScript", javascript: "JavaScript", ts: "TypeScript", typescript: "TypeScript", py: "Python", python: "Python", java: "Java", sh: "Shell", bash: "Shell", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", c: "C", cpp: "C++", yaml: "YAML", yml: "YAML", md: "Markdown" };
 const codeBlock = (code, lang) => `<div class="cb"><div class="cbh"><span>${LANG[lang] || (lang ? lang : "Code")}</span></div><pre>${paint(code, lang)}</pre></div>`;
+/* Karteikarten (```karten): der Text ist schon maskiert; im Attribut fehlen nur die Anführungszeichen. kartei.js macht daraus die Karten. */
+const deckFrame = (code, live) => live ? `<div class="kdeck wait">Erstellt Karteikarten …</div>` : `<div class="kdeck" data-src="${code.replace(/"/g, "&quot;")}"></div>`;
 export function render(text, live = false) {
   const fences = [];
   const t = esc(text.replace(/<think>[\s\S]*?(<\/think>|$)/g, ""))
     .replace(/```([a-zA-Z]*)\n?([\s\S]*?)(```|$)/g, (_, lang, code, end) => {
-      const w = lang.toLowerCase() === "widget" && widgetsOn();
-      fences.push(w ? { w: code.replace(/\n$/, ""), open: !end } : { code: code.replace(/\n$/, ""), lang: lang.toLowerCase() });
+      const w = lang.toLowerCase() === "widget" && widgetsOn(), k = lang.toLowerCase() === "karten";
+      fences.push(k ? { k: code.replace(/\n$/, ""), open: !end } : w ? { w: code.replace(/\n$/, ""), open: !end } : { code: code.replace(/\n$/, ""), lang: lang.toLowerCase() });
       return `\n\u0001${fences.length - 1}\u0001\n`;
     });
   const L = t.split("\n"), out = [];
@@ -46,7 +48,7 @@ export function render(text, live = false) {
     const line = L[i];
     if (!line.trim()) continue;
     let m;
-    if ((m = line.match(/^\u0001(\d+)\u0001$/))) { const f = fences[+m[1]]; out.push(f.code !== undefined ? codeBlock(f.code, f.lang) : widgetFrame(f.w, live || f.open)); }
+    if ((m = line.match(/^\u0001(\d+)\u0001$/))) { const f = fences[+m[1]]; out.push(f.code !== undefined ? codeBlock(f.code, f.lang) : f.k !== undefined ? deckFrame(f.k, live || f.open) : widgetFrame(f.w, live || f.open)); }
     else if ((m = line.match(/^ {0,3}(#{1,4}) +(.+?)\s*#*\s*$/))) { const n = m[1].length < 3 ? 3 : 4; out.push(`<h${n} class="h h${m[1].length}">${inline(m[2])}</h${n}>`); }
     else if (/^ {0,3}([-*_])( *\1){2,} *$/.test(line)) out.push("<hr>");
     else if (line.includes("|") && TABLE_SEP.test(L[i + 1] || "") && (L[i + 1] || "").includes("-")) {

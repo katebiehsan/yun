@@ -1,6 +1,7 @@
 /* Widgets: Das Modell schreibt einen Block ```widget mit eigenständigem HTML, CSS und JS.
    Yún zeigt ihn in einem abgeschotteten iframe: eigene Herkunft, kein Netz, kein Zugriff auf Yún.
    Die Gestaltungsregeln gehen nicht mit jeder Frage mit; das Modell lädt sie bei Bedarf (widget_regeln). */
+import { getKv, setKv } from "./db.js";
 const KEY = "aql.widgets";
 export const widgetsOn = () => { try { return localStorage.getItem(KEY) !== "0"; } catch { return true; } };
 export const toggleWidgets = () => { try { localStorage.setItem(KEY, widgetsOn() ? "0" : "1"); } catch {} return widgetsOn(); };
@@ -15,15 +16,28 @@ body{padding:12px}button{font:inherit;color:var(--ink);background:var(--raised);
 button:active{transform:scale(.97)}input,select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
 input[type=range]{padding:0;accent-color:var(--mark)}svg{max-width:100%;height:auto}</style>
 <script>(()=>{const up=()=>parent.postMessage({aqlw:"h",h:document.documentElement.scrollHeight},"*");
-addEventListener("load",up);new ResizeObserver(up).observe(document.documentElement);
-addEventListener("error",(e)=>parent.postMessage({aqlw:"err",m:String(e.message||e)},"*"));})()</script>`;
+addEventListener("load",()=>{up();parent.postMessage({aqlw:"ready"},"*");});new ResizeObserver(up).observe(document.documentElement);
+addEventListener("error",(e)=>parent.postMessage({aqlw:"err",m:String(e.message||e)},"*"));
+const fns=[];let got=false,val=null;
+addEventListener("message",(e)=>{if(e.source!==parent||!e.data||e.data.aqlw!=="load")return;got=true;try{val=e.data.v?JSON.parse(e.data.v):null}catch{val=null}fns.forEach((f)=>f(val));});
+window.yun={save:(v)=>parent.postMessage({aqlw:"save",v:JSON.stringify(v)},"*"),onLoad:(f)=>{fns.push(f);if(got)f(val);}};})()</script>`;
 const HEAD_ATTR = attr(HEAD);
 
 /* code kommt bereits HTML-maskiert aus render() (&, <, >); für das Attribut fehlen nur noch die Anführungszeichen */
+/* Kennung je Widget (aus dem Code): darunter merkt sich Yún, was das Widget mit yun.save() speichert */
+const unesc = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+export function widgetId(code) { let h = 0x811c9dc5; for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 0x01000193); } return `w${(h >>> 0).toString(36)}`; }
 export function widgetFrame(escapedCode, live) {
   if (live) return `<div class="wdg-wait">Baut ein Widget …</div>`;
-  return `<iframe class="wdg" sandbox="allow-scripts" title="Widget" loading="lazy" srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
+  return `<iframe class="wdg" sandbox="allow-scripts" title="Widget" loading="lazy" data-wid="${widgetId(unesc(escapedCode))}" srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
 }
+/* Ganzes Dokument für die Vorschau in den Artefakten (Code ist hier nicht maskiert) */
+export const widgetDoc = (code) => `${HEAD}${code}`;
+export const widgetTitle = (code) => (code.match(/<!--\s*Titel:\s*([^>]{1,80}?)\s*-->/i)?.[1] || code.match(/<h[1-3][^>]*>([^<]{1,80})<\/h[1-3]>/i)?.[1] || "Widget").trim();
+
+/* Gespeicherter Stand je Widget (nur auf diesem Gerät, höchstens 100 KB je Widget) */
+let wstore = null;
+const loadStore = () => (wstore ||= getKv("wstore").then((v) => (v && typeof v === "object" ? v : {})).catch(() => ({})));
 
 /* Höhe und Fehler aus den Widgets; nur von eigenen iframes angenommen */
 addEventListener("message", (e) => {
@@ -31,9 +45,15 @@ addEventListener("message", (e) => {
   const f = [...document.querySelectorAll("iframe.wdg")].find((x) => x.contentWindow === e.source);
   if (!f) return;
   if (d.aqlw === "h") f.style.height = `${Math.min(Math.max(Number(d.h) || 0, 48), 1600)}px`;
+  const wid = f.dataset.wid;
+  if (d.aqlw === "ready" && wid) loadStore().then((st) => e.source.postMessage({ aqlw: "load", v: st[wid] || null }, "*"));
+  if (d.aqlw === "save" && wid && typeof d.v === "string" && d.v.length < 100_000) loadStore().then((st) => { st[wid] = d.v; setKv("wstore", st).catch(() => {}); });
   if (d.aqlw === "err" && !f.nextElementSibling?.classList.contains("wdg-err")) {
-    const n = document.createElement("p"); n.className = "wdg-err"; n.textContent = `Das Widget hat einen Fehler: ${String(d.m).slice(0, 160)}`;
-    f.after(n);
+    const m = String(d.m).slice(0, 160), n = document.createElement("div"); n.className = "wdg-err";
+    const t = document.createElement("span"); t.textContent = `Das Widget hat einen Fehler: ${m}`;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Reparieren lassen";
+    b.addEventListener("click", () => dispatchEvent(new CustomEvent("yun:repair", { detail: `Das Widget hat einen Fehler: „${m}“. Bitte korrigiere es und schick es ganz neu.` })));
+    n.append(t, b); f.after(n);
   }
 });
 
@@ -47,6 +67,8 @@ const RULES = `Regeln für Widgets in Yún:
 - Breite 100 %, Höhe ergibt sich aus dem Inhalt (keine festen Höhen über 600px). Touch-Ziele mindestens 44px. Abstände aus 4, 8, 12, 16, 24, 32 px.
 - Bewegung: transform und opacity, 150–250 ms, cubic-bezier(.23,1,.32,1). Bei prefers-reduced-motion nur Opazität.
 - Kein alert, prompt, confirm, keine Formulare, die etwas absenden. Kein localStorage.
+- Erste Zeile: <!-- Titel: kurzer Name --> (so heißt das Widget in den Artefakten).
+- Soll sich das Widget Eingaben merken (Rechner, Listen, Fortschritt): yun.save(daten) speichert ein JSON-fähiges Objekt, yun.onLoad((daten) => …) liefert es beim nächsten Öffnen (null, wenn noch nichts gespeichert ist).
 - Beschriftungen auf Deutsch. Kurz halten: lieber ein klares Element als viele.
 - Für Java-Themen: Code im Widget nur als Text anzeigen; ausführen kann das Widget nur JavaScript.
 - Nach dem Block kurz in Worten sagen, was man im Widget sieht oder tun kann.`;

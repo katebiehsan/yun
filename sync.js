@@ -6,6 +6,7 @@ import { S, store } from "./state.js";
 import { syncOn, workerOn, wFetch, devId } from "./worker.js";
 import { renderList, openChat, newChat } from "./seitenleiste.js";
 import { jobs } from "./stream.js";
+import { kvSync, kvReset, setKick } from "./abgleich.js";
 
 const SINCE = "yun.since", DIRTY = "yun.dirty", GONE = "yun.gone", BATCH = 2_500_000;
 const readSet = (k) => { try { return new Set(JSON.parse(store.get(k, "[]"))); } catch { return new Set(); } };
@@ -21,6 +22,7 @@ const valid = (c) => c && typeof c.id === "string" && Array.isArray(c.messages);
 /* Einmal nach dem Laden der Chats: Speicher umhüllen und Abgleich starten */
 export function startSync() {
   const v = S.vault; if (!v || raw) return;
+  setKick(() => syncNow());
   raw = { save: v.save, remove: v.remove };
   /* Vorgemerkt wird nur mit Worker; wer ihn später verbindet, lädt beim ersten Abgleich ohnehin alles hoch (syncReset) */
   v.save = (list, all) => {
@@ -42,6 +44,7 @@ export function syncReset() {
   store.del(SINCE); gone.clear(); dirty.clear();
   for (const c of S.chats) if (!c.temp) dirty.add(c.id);
   keep();
+  kvReset();
 }
 
 /* Erst holen, dann hochladen; läuft schon ein Abgleich, folgt genau einer danach */
@@ -49,7 +52,7 @@ export function syncNow() {
   if (!syncOn() || !raw) return Promise.resolve();
   if (running) { again = true; return running; }
   running = (async () => {
-    try { await pull(); await push(); }
+    try { await pull(); await push(); await kvSync(); }
     catch (e) { console.warn("Abgleich:", e?.message || e); }
     finally { running = null; if (again) { again = false; syncNow(); } }
   })();

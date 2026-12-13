@@ -2,6 +2,8 @@
    1. Schlüssel-Proxy (/or/...): der OpenRouter-Schlüssel liegt hier als Secret, nicht im Browser.
    2. Sync (/sync): Chats als JSON in SQLite (ein Durable Object, ein Nutzer). Gelöschte Chats bleiben als
       Löschmarke stehen, damit andere Geräte sie auch löschen.
+   2b. Daten (/data): Projekte, Artefakte, Skills, Kartei, Kalender und Fristen als einzelne Einträge (Bereich k, id).
+      Gelöschtes bleibt als Löschmarke stehen. Dateien gehen nie hierher, sie bleiben auf dem Gerät.
    3. Hintergrund-Antwort (/job/:id): der Auftrag holt die Antwort von OpenRouter und speichert sie Stück für Stück.
       POST startet und streamt sofort mit. Reißt die Verbindung ab (App im Hintergrund), läuft der Auftrag weiter;
       GET /job/:id?from=n streamt ab Zeile n weiter. Jede Zeile ist ein unverändertes OpenRouter-Stück (JSON),
@@ -34,7 +36,7 @@ export default {
     let r;
     if (p[0] === "health") r = json({ ok: true });
     else if (p[0] === "or") r = await proxy(req, env, p.slice(1).join("/"));   // ohne Durable Object: reines Durchreichen
-    else if (p[0] === "sync" || p[0] === "job") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
+    else if (p[0] === "sync" || p[0] === "job" || p[0] === "data") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
     else r = json({ error: "Unbekannt." }, 404);
     const out = new Response(r.body, r); for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
     return out;
@@ -47,6 +49,7 @@ async function proxy(req, env, path) {
   return new Response(up.body, { status: up.status, headers: { "content-type": up.headers.get("content-type") || "application/json" } });
 }
 
+const MAX_ITEM = 2_000_000, okKey = (k) => typeof k === "string" && /^[a-z]{1,24}$/.test(k);
 const MAX_CHAT = 4_000_000, MAX_PULL = 3_000_000, FLUSH_MS = 400, KEEP_JOBS = 2 * 864e5;
 const enc = new TextEncoder();
 
@@ -55,6 +58,7 @@ export class Yun extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql; this.live = new Map();
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, data TEXT);
       CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, state TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', err TEXT);
+      CREATE TABLE IF NOT EXISTS items (k TEXT NOT NULL, id TEXT NOT NULL, ts INTEGER NOT NULL, dev TEXT, data TEXT, PRIMARY KEY (k, id));
       CREATE TABLE IF NOT EXISTS parts (job TEXT NOT NULL, seq INTEGER NOT NULL, start INTEGER NOT NULL, cnt INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (job, seq));`);
     /* Spalten, die nach der ersten Version dazukamen */
     const cols = (t) => [...this.sql.exec(`PRAGMA table_info(${t})`)], has = (t, c) => cols(t).some((r) => r.name === c);
@@ -68,7 +72,8 @@ export class Yun extends DurableObject {
     if (!has("jobs", "lines")) this.sql.exec("ALTER TABLE jobs ADD COLUMN lines INTEGER NOT NULL DEFAULT 0");
     if (!has("jobs", "status")) this.sql.exec("ALTER TABLE jobs ADD COLUMN status INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS chats_ts ON chats (ts)");
-    this.clock = [...this.sql.exec("SELECT COALESCE(MAX(ts), 0) AS t FROM chats")][0].t;
+    this.sql.exec("CREATE INDEX IF NOT EXISTS items_ts ON items (ts)");
+    this.clock = Math.max([...this.sql.exec("SELECT COALESCE(MAX(ts), 0) AS t FROM chats")][0].t, [...this.sql.exec("SELECT COALESCE(MAX(ts), 0) AS t FROM items")][0].t);
   }
   /* Jeder Schreibvorgang bekommt einen eigenen, steigenden Zeitstempel: so verliert "seit ts" nie einen Eintrag */
   tick() { this.clock = Math.max(Date.now(), this.clock + 1); return this.clock; }
@@ -78,6 +83,7 @@ export class Yun extends DurableObject {
     try {
       if (p[0] === "sync") return await this.sync(req, url);
       if (p[0] === "job") return await this.job(req, url, p[1]);
+      if (p[0] === "data") return await this.data(req, url);
       return json({ error: "Unbekannt." }, 404);
     } catch (e) { return json({ error: String(e?.message || e) }, 500); }
   }
@@ -107,6 +113,34 @@ export class Yun extends DurableObject {
     }
     for (const id of Array.isArray(b.del) ? b.del : []) {
       if (okId(id)) this.sql.exec("INSERT INTO chats (id, ts, dev, data) VALUES (?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE SET ts = excluded.ts, dev = excluded.dev, data = NULL", id, this.tick(), dev);
+    }
+    return json({ ok: true, skipped });
+  }
+
+  /* 2b. Daten. GET /data?since=ts&dev=X wie bei den Chats. POST /data {dev, items: [{k, id, data}], del: [{k, id}]}. */
+  async data(req, url) {
+    if (req.method === "GET") {
+      const since = Number(url.searchParams.get("since")) || 0, dev = url.searchParams.get("dev") || "";
+      const out = []; let next = since, size = 0, more = false;
+      for (const r of this.sql.exec("SELECT k, id, ts, dev, data FROM items WHERE ts > ? ORDER BY ts", since)) {
+        if (size > MAX_PULL) { more = true; break; }
+        next = r.ts;
+        if (dev && r.dev === dev) continue;
+        out.push(`{"k":${JSON.stringify(r.k)},"id":${JSON.stringify(r.id)},"ts":${r.ts},"data":${r.data ?? "null"}}`); size += (r.data?.length || 0) + 60;
+      }
+      return new Response(`{"items":[${out.join(",")}],"next":${next},"more":${more}}`, { headers: { "content-type": "application/json" } });
+    }
+    if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);
+    const b = await req.json(), dev = typeof b.dev === "string" ? b.dev.slice(0, 40) : "";
+    const skipped = [];
+    for (const it of Array.isArray(b.items) ? b.items : []) {
+      if (!okKey(it?.k) || !okId(it.id) || it.data === undefined || it.data === null) continue;
+      const t = JSON.stringify(it.data);
+      if (t.length > MAX_ITEM) { skipped.push({ k: it.k, id: it.id }); continue; }
+      this.sql.exec("INSERT INTO items (k, id, ts, dev, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(k, id) DO UPDATE SET ts = excluded.ts, dev = excluded.dev, data = excluded.data", it.k, it.id, this.tick(), dev, t);
+    }
+    for (const d of Array.isArray(b.del) ? b.del : []) {
+      if (okKey(d?.k) && okId(d.id)) this.sql.exec("INSERT INTO items (k, id, ts, dev, data) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(k, id) DO UPDATE SET ts = excluded.ts, dev = excluded.dev, data = NULL", d.k, d.id, this.tick(), dev);
     }
     return json({ ok: true, skipped });
   }

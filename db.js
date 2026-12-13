@@ -22,7 +22,20 @@ async function tx(name, mode, fn) {
   });
 }
 export const getKv = (key) => tx("kv", "readonly", (s) => s.get(key));
-export const setKv = (key, value) => tx("kv", "readwrite", (s) => s.put(value, key));
+/* Abgleich: jedes eigene Speichern meldet den Schlüssel (abgleich.js merkt ihn vor). Was vom Worker kommt,
+   wird still gespeichert und an die Beobachter des Schlüssels gemeldet, damit sie neu laden. */
+const kvHooks = new Set(), kvWatch = new Map();
+export const onKvSaved = (fn) => kvHooks.add(fn);
+export const watchKv = (key, fn) => { if (!kvWatch.has(key)) kvWatch.set(key, new Set()); kvWatch.get(key).add(fn); };
+export async function setKv(key, value) {
+  const r = await tx("kv", "readwrite", (s) => s.put(value, key));
+  for (const fn of kvHooks) try { fn(key); } catch {}
+  return r;
+}
+export async function setKvQuiet(key, value) {
+  await tx("kv", "readwrite", (s) => s.put(value, key));
+  for (const fn of kvWatch.get(key) || []) try { await fn(value); } catch (e) { console.warn("Neu laden:", key, e?.message || e); }
+}
 
 const readChats = () => tx("chats", "readonly", (s) => s.getAll());
 const writeChats = (list) => tx("chats", "readwrite", (s) => { for (const c of list) s.put(c); });

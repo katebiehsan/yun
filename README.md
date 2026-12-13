@@ -1,6 +1,6 @@
 # Yún
 
-Persönlicher KI-Client als Web-App (PWA), gemacht für iPhone und iPad. Er spricht über OpenRouter mit den Modellen, speichert Chats auf dem Gerät und braucht keinen Build-Schritt: reines JavaScript mit ES-Modulen. Optional läuft alles über einen eigenen Cloudflare-Worker (Ordner `worker/`): Schlüssel nicht auf dem Gerät, Abgleich zwischen Geräten, Antworten laufen weiter, wenn die App zu ist.
+Persönlicher KI-Client als Web-App (PWA), gemacht für iPhone und iPad. Er spricht über OpenRouter mit den Modellen, speichert Chats auf dem Gerät und braucht keinen Build-Schritt: reines JavaScript mit ES-Modulen. Optional läuft alles über einen eigenen Cloudflare-Worker (Ordner `worker/`, kostenloser Plan): Schlüssel nicht auf dem Gerät, Abgleich von Chats, Projekten, Kartei und Kalender zwischen Geräten, Antworten laufen weiter, wenn die App zu ist.
 
 Live: https://katebiehsan.github.io/yun/
 
@@ -27,6 +27,10 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |
 | `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (über den Worker oder direkt) |
 | `sync.js` | Chats zwischen Geräten abgleichen (hängt sich an den Chat-Speicher) |
+| `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen; Dateien bleiben auf dem Gerät |
+| `uni.js` | Tab „Uni“: Statuszeile, Jetzt lernen (50/10), nächste Frist, fällige Karten, Woche, Module (Projekte mit Uni-Schalter) |
+| `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
+| `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
 | `db.js`, `files.js` | Chats und Dateien in IndexedDB |
 | `sw.js` | Service Worker: startet aus dem Speicher, lädt neue Fassungen im Hintergrund vor |
 

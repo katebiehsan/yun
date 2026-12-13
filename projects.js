@@ -1,7 +1,7 @@
 /* Projekte (zum Beispiel je Vorlesung): Name, Anweisung, Dateien, Zusammenfassungen und PDFs. Zusammenfassungen und erstellte PDFs landen von selbst hier.
    Die KI sieht nur die Titel und liest bei Bedarf nach; fest mitgeschickt wird nur, was du im Chat auswählst. Yún legt keine Projekte an. */
 import { el, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow } from "./ui.js";
-import { getKv, setKv } from "./db.js";
+import { getKv, setKv, watchKv } from "./db.js";
 
 const RECS = [
   { id: "Wie im Skill", sub: "Erinnerung so, wie der Skill sie vorgibt" },
@@ -23,6 +23,7 @@ function summaryTitle(text) {
 export function createProjects(app) {
   let all = [], loaded = false, viewing = null;
   const ready = getKv("projects").then((v) => { all = Array.isArray(v) ? v : []; loaded = true; app.changed(); }).catch(() => {});
+  watchKv("projects", (v) => { all = Array.isArray(v) ? v : []; loaded = true; app.changed(); });
   const get = (id) => all.find((p) => p.id === id) || null;
   async function commit(next = all) {
     await ready;
@@ -101,12 +102,30 @@ export function createProjects(app) {
     account.setAttribute("role", "switch"); account.setAttribute("aria-checked", String(p.useAccount !== false)); account.append(el("i.sw"));
     const name = field({ value: p.name, placeholder: "Name", max: 40, onInput: (v) => { if (v.trim()) { p.name = v.trim(); document.getElementById("pTitle").textContent = p.name; later(); } } });
     const chats = app.chats(id);
+    /* Uni-Modul: Kürzel und Semester; dann zeigt der Uni-Tab das Projekt mit Kartei und Fristen */
+    const uniBox = el("div");
+    const drawUni = () => {
+      const on = !!p.uni;
+      const sw = row({ lead: "graduationcap", title: "Uni-Modul", sub: "Erscheint im Uni-Tab mit Kartei, Fristen und Lernblöcken", onClick: () => {
+        p.uni = p.uni ? null : { kz: p.name.replace(/[^A-Za-zÄÖÜäöü0-9]/g, "").slice(0, 4).toUpperCase() || "M", sem: "", aktiv: true };
+        if (!p.uni) delete p.uni;
+        commit().catch(complain); drawUni();
+      } });
+      sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(on)); sw.append(el("i.sw"));
+      const kz = on ? field({ value: p.uni.kz, placeholder: "Kürzel, z. B. PG", label: "Kürzel", max: 8, onInput: (v) => { p.uni.kz = v.trim().slice(0, 8); later(); } }) : null;
+      const sem = on ? field({ value: p.uni.sem || "", placeholder: "Semester, z. B. WiSe 26/27", label: "Semester", max: 20, onInput: (v) => { p.uni.sem = v.trim(); later(); } }) : null;
+      const done = on ? row({ title: "Abgeschlossen", sub: "Steht im Uni-Tab dann unter Abgeschlossen", onClick: () => { p.uni.aktiv = p.uni.aktiv === false; commit().catch(complain); drawUni(); } }) : null;
+      if (done) { done.setAttribute("role", "switch"); done.setAttribute("aria-checked", String(p.uni.aktiv === false)); done.append(el("i.sw")); }
+      uniBox.replaceChildren(group(sw, kz, sem, done), ...(on ? app.extra?.(p, () => showProject(id)) || [] : []));
+    };
+    drawUni();
     viewing = null;
     openPage(p.name, [
       group(
         row({ lead: "square-and-pencil", title: "Neuer Chat", cls: "act", onClick: () => { closePage(); app.start(id); } }),
         ...app.skills().map((s) => row({ lead: "puzzlepiece-extension", title: `${s.name} starten`, cls: "act", onClick: () => { closePage(); app.start(id, s.id); } })),
       ),
+      uniBox,
       heading("Anweisung"), group(instruction),
       foot("Gilt nur in Chats dieses Projekts und geht deinen allgemeinen Präferenzen vor."),
       heading("Gedächtnis"), group(memo, account),
@@ -284,8 +303,21 @@ export function createProjects(app) {
   }
 
   return {
-    ready, get, showList, listNodes, create: createNew, createFor: showNew, showProject, saveAnswer, autoSave, context, label, showSelect,
+    ready, get, showList, listNodes, create: createNew, createFor: showNew, showProject, showSummary, saveAnswer, autoSave, context, label, showSelect,
     list: () => all,
+    save: () => commit(),
+    /* Uni-Module für Uni-Tab, Kalender und Kartei */
+    uniMods: () => all.filter((p) => p.uni).map((p) => ({ id: p.id, kz: p.uni.kz || p.name, name: p.name, sem: p.uni.sem || "", aktiv: p.uni.aktiv !== false })),
+    /* Übernahme aus Second Brain: legt ein Uni-Modul an oder findet es über Kürzel oder Namen */
+    async ensureUni({ kz, name, sem, aktiv }) {
+      await ready;
+      const low = (x) => String(x || "").toLowerCase();
+      let p = all.find((x) => x.uni && low(x.uni.kz) === low(kz)) || all.find((x) => low(x.name) === low(name) || low(x.name) === low(kz));
+      if (!p) { p = { id: newId("p"), name: String(name || kz).slice(0, 40), instruction: "", rec: RECS[0].id, files: [], sums: [], ts: Date.now() }; all.push(p); }
+      if (!p.uni) p.uni = { kz: String(kz || "").slice(0, 8), sem: sem || "", aktiv: aktiv !== false };
+      await commit();
+      return p.id;
+    },
     /* Projekt-Gedächtnis für das Gedächtnis-Modul; null außerhalb von Projekten */
     memApi(id) {
       const p = get(id); if (!p) return null;
