@@ -214,10 +214,23 @@ export function startEingabe() {
     const sync = () => {
       const open = vv.height < innerHeight - 120;
       root.classList.toggle("kb", open);
-      if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", Math.max(0, vv.offsetTop) + "px"); }
+      /* Die App liegt absolut im Dokument: oben gehört deshalb die Lage des sichtbaren Fensters im Dokument hin (Verschiebung der Seite + Versatz
+         des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
+      if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
     };
-    vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); sync();
+    vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
+    /* Web-App: Die Seite selbst darf sich nie mit dem Finger verschieben lassen. Sonst blendet iOS oben seinen Weichzeichner über Knöpfe und 云
+       und schiebt beim Tippen alles mit. Gesperrt wird nur, wenn unter dem Finger nichts liegt, das selbst scrollen kann (Chat, Listen, Felder). */
+    if (navigator.standalone) document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1 || !e.cancelable) return;
+      for (let n = e.target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return;
+        if (/(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) return;
+      }
+      e.preventDefault();
+    }, { passive: false });
     /* Web-App: iOS kann das Fenster ohne Tastatur um die Statusleistenhöhe verschieben (alles rutscht ca. 60 pt nach oben); ohne Tastatur bleibt es immer bei 0 */
     const pin = () => { if (!root.classList.contains("kb") && (scrollY || scrollX)) scrollTo(0, 0); };
     addEventListener("scroll", pin, { passive: true }); addEventListener("pageshow", pin); addEventListener("resize", pin);
