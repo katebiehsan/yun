@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=101" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=102">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.10.4">
+<meta name="aql-build" content="5.10.6">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -174,7 +174,7 @@ body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.6);pointer-events
 
 .chat{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 4.5rem) var(--pad) calc(var(--ch,4.5rem) + env(safe-area-inset-bottom,0px) + 1.5rem);display:flex;flex-direction:column;gap:1.5rem}
 .chat:has(.msg){-webkit-mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));}
-.main:not(:has(.msg)) .fade{display:none}
+.main:not(:has(.msg)) .fade{opacity:0;visibility:hidden}
 @media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#1c1c1c;--g-circle:#1c1c1c;--g-btn:#262626;--g-bubble:#1f1f1f}}
 .empty{margin:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding-bottom:2rem}
 .empty svg{position:fixed;left:50%;top:calc(var(--top,.5rem) + 1.375rem - 2.25rem);margin-left:-2.25rem;width:4.5rem;height:4.5rem;fill:var(--mark);overflow:visible;pointer-events:none}
@@ -579,7 +579,7 @@ img,svg{-webkit-user-drag:none}
 :is(#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .composer{--ext:0rem}
 body:not(.typing) .composer{--ext:calc(var(--nav) + var(--tb))}
-.composer::before{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ext));height:calc(100% + 2rem + var(--ext));z-index:-1;pointer-events:none;-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);background:linear-gradient(to top,rgb(var(--page-rgb)) 0,rgb(var(--page-rgb)) var(--nav),rgb(var(--page-rgb) / .42) calc(var(--nav) + 1.5rem),rgb(var(--page-rgb) / .42) calc(100% - 2rem),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent);mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent)}
+.composer::before{content:"";position:absolute;left:0;right:0;bottom:calc(-1 * var(--ext));height:calc(100% + 2rem + var(--ext));z-index:-1;pointer-events:none;background:linear-gradient(to top,rgb(var(--page-rgb)) 0,rgb(var(--page-rgb)) var(--nav),rgb(var(--page-rgb) / .42) calc(var(--nav) + 1.5rem),rgb(var(--page-rgb) / .42) calc(100% - 2rem),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent);mask-image:linear-gradient(to top,#000 calc(100% - 2rem),transparent)}
 .send{text-shadow:none}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:is(.box,#menuBtn,.hp){background:#1c1c1c;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Neu antworten nur unter der letzten Antwort */
