@@ -10,7 +10,7 @@ const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</
 /* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, Höhe und Fehler an Yún melden */
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
-<style>:root{color-scheme:dark;--ink:#f9f9f7;--text-2:#969591;--line:#363635;--card:#20201f;--raised:#2c2c2e;--mark:#e8e3d8;--ease:cubic-bezier(.23,1,.32,1)}
+<style>:root{color-scheme:dark;--ink:#e3e3e3;--text-2:#8e8e8e;--line:#38383a;--card:#1c1c1e;--raised:#2c2c2e;--mark:#f0f0f0;--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--ink);font:400 1rem/1.5 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{position:relative;padding:12px}button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
 button:active{transform:scale(.97)}input,select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
