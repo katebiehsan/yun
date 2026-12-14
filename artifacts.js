@@ -96,9 +96,8 @@ export function createArtifacts(app) {
   /* Artefakte für alle Bereiche: oben nach Art filtern (Karten, Widgets, Texte, Code), je Zeile das Projekt */
   let filter = "alle";
   const KINDS = [["alle", "Alle"], ["karten", "Karten"], ["widgets", "Widgets"], ["texte", "Texte"], ["code", "Code"]];
-  async function nodes() {
-    await ready;
-    const pname = (id) => app.projectName?.(id) || "";
+  /* Widgets und längerer Code aus den Chats, neueste zuerst, ohne schon Gesichertes */
+  function fromChats() {
     const have = new Set(saved.map((s) => s.text)), found = [];
     for (const c of [...app.chats()].sort((a, b) => (b.ts || 0) - (a.ts || 0))) {
       for (let i = c.messages.length - 1; i >= 0 && found.length <= MAX_ROWS; i--) {
@@ -106,11 +105,20 @@ export function createArtifacts(app) {
         for (const b of codeBlocks(c.messages[i].content)) {
           if (have.has(b.code)) continue;
           have.add(b.code);
-          found.push({ id: "", title: titleOf(b.code, b.lang), kind: "code", lang: b.lang, text: b.code, chatId: c.id, from: c.title, pid: c.project || "" });
+          found.push({ id: "", title: titleOf(b.code, b.lang), kind: "code", lang: b.lang, text: b.code, chatId: c.id, from: c.title, pid: c.project || "", ts: c.ts || 0 });
         }
       }
       if (found.length > MAX_ROWS) break;
     }
+    return found;
+  }
+  /* Für das Menü der Tableiste: die zuletzt entstandenen Artefakte, neueste zuerst */
+  const recent = (n) => [...saved, ...fromChats()].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, n);
+
+  async function nodes() {
+    await ready;
+    const pname = (id) => app.projectName?.(id) || "";
+    const found = fromChats();
     const lines = (t) => { const n = t.split("\n").length; return `${n} ${n === 1 ? "Zeile" : "Zeilen"}`; };
     const tag = (pid) => (pname(pid) ? ` · ${pname(pid)}` : "");
     const decks = app.decks?.() || [], sums = app.summaries?.() || [];
@@ -131,7 +139,7 @@ export function createArtifacts(app) {
   }
 
   return {
-    ready, nodes, show, keep,
+    ready, nodes, show, keep, recent,
     get: (id) => saved.find((s) => s.id === id) || null,
     exportList: () => saved,
     async importList(list) {

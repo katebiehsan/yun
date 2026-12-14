@@ -805,6 +805,40 @@ body.temp:not(.flying) .eghost{opacity:1}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);background:var(--surface)}
 #form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none;background:var(--raised)}
 .tabbar button[aria-current]::before{opacity:1;transform:none;transition:opacity 80ms ease,transform 380ms cubic-bezier(.3,1.4,.5,1);background:var(--surface)}
+/* Tableiste wie in Claude (tableiste.js): Drücken lässt die Pille wachsen, Wischen zieht sie mit, Halten öffnet ein Menü */
+.tabbar{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tabbar button.press[aria-current]::before{transform:scale(1.18,1.05);transition:transform 200ms var(--ease-out)}
+.tabbar.live button::before{opacity:0!important;transition:none!important}
+.tabbar.live .ti{transition:none}
+.tabbar .tcopy{display:contents}
+.tabbar .tcopy .ti{color:var(--mark);opacity:0;pointer-events:none}
+.tabbar [data-tab="chat"] .tcopy .ti{--sw:1.736}
+.tabbar.settle .ti{transition:transform 220ms var(--ease-out),opacity 180ms ease}
+.tpill{position:absolute;left:0;top:50%;height:2.875rem;translate:0 -50%;border-radius:var(--r-pill);background:var(--surface);pointer-events:none}
+.tpill.settle{height:2.75rem;transition:transform 360ms cubic-bezier(.3,1.35,.5,1),width 360ms cubic-bezier(.3,1.35,.5,1),height 200ms var(--ease-out)}
+.tlabel{position:absolute;left:0;bottom:calc(100% + .625rem);height:1.75rem;min-width:3.5rem;padding:0 .875rem;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 .8125rem/1.75rem var(--sans);text-align:center;white-space:nowrap;pointer-events:none;opacity:0;scale:.8;translate:0 .25rem;transition:opacity 180ms var(--ease-out),scale 220ms cubic-bezier(.3,1.35,.5,1),translate 220ms var(--ease-out)}
+.tlabel.on{opacity:1;scale:1;translate:0 0}
+body.scrub :is(.composer,.vadd){opacity:0;pointer-events:none;transition:opacity 150ms ease}
+.tscrim{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.72);opacity:0;touch-action:none;transition:opacity 200ms var(--ease-out)}
+.tscrim.on{opacity:1}
+.tabbar.up{z-index:9}
+.tmenu{position:absolute;z-index:10;width:min(18.75rem,calc(100% - 2.5rem));padding:.5rem 0;border-radius:1.75rem;background:rgba(50,50,52,.82);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.18),inset 0 0 0 .5px rgba(255,255,255,.1),0 8px 32px rgba(0,0,0,.4);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;opacity:0;transform:scale(.62);transition:opacity 120ms ease,transform 150ms var(--ease-out)}
+.tmenu.left{left:1.25rem}.tmenu.right{right:1.25rem}
+.tmenu.on{opacity:1;transform:none;transition:opacity 100ms ease,transform 260ms cubic-bezier(.25,1.2,.4,1)}
+.tmenu.off{transform:scale(.9)}
+.tmenu button{position:relative;display:flex;align-items:center;gap:.75rem;width:100%;height:2.875rem;padding:0 1.25rem;font:400 1.0625rem/1.3 var(--sans);color:#fff;text-align:left}
+.tmenu button::before{content:"";position:absolute;inset:0 .5rem;border-radius:.875rem;background:rgba(255,255,255,.1);opacity:0;transition:opacity 160ms ease}
+.tmenu button:is(.hi,:active)::before{opacity:1;transition-duration:0ms}
+.tmenu button>*{position:relative}
+.tm-ic{flex:none;display:grid;place-items:center;width:1.5rem;height:1.5rem}
+.tm-ic .ic{width:1.25rem;height:1.25rem;color:var(--mark)}
+.tm-add i{display:grid;place-items:center;width:1.25rem;height:1.25rem;border-radius:50%;background:#fff}
+.tm-add .ic{width:.75rem;height:.75rem;color:#000;--ic-b:5}
+.tmenu button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmorph{position:fixed;inset:0;z-index:60;pointer-events:none;background:#000}
+body.morph :is(.sheet,.scrim){transition:none!important}
+@media (prefers-reduced-motion:reduce){.tmenu,.tmenu.on,.tmenu.off{transform:none;transition:opacity 120ms ease}.tlabel,.tlabel.on{scale:1;translate:0 0;transition:opacity 120ms ease}.tpill.settle{transition:none}}
+@media (prefers-reduced-transparency:reduce){.tmenu{background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}}
 #form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(255,255,255,.28);pointer-events:none;--igap:0px;-webkit-mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;opacity:1;border-color:rgba(255,255,255,.16);transition:border-color 250ms var(--ease-out),--igap 200ms var(--ease-out)}
 body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:rgba(255,255,255,.5)}
 body.temp #form .box{background:#0a0a0a}

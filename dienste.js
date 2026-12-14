@@ -7,6 +7,7 @@ import { ask } from "./api.js";
 import { createCoach } from "./coach.js";
 import { createProjects } from "./projects.js";
 import { createTabs } from "./views.js";
+import { createTableiste } from "./tableiste.js";
 import { createArtifacts } from "./artifacts.js";
 import { createDictation } from "./voice.js";
 import { createChatMenu } from "./chatmenu.js";
@@ -150,10 +151,30 @@ export function startDienste() {
   });
   /* Wer während der Aufnahme den Bereich wechselt, sieht sie nicht mehr: dann gleich abschreiben */
   $("tabs").addEventListener("click", (e) => { const t = e.target.closest("[data-tab]")?.dataset.tab; if (t && t !== "chat") dictation.finish(); });
+  /* Menü beim Halten der Tableiste: oben das Ältere, unten am Finger das Neueste und „Neu“ */
+  const newest = (list, n) => list.slice(0, n).reverse();
+  const go = (tab, then) => () => { if (tab !== "chat") dictation.finish(); S.tabs.show(tab); then(); };
+  const tabMenu = (tab) => {
+    if (tab === "chat") {
+      const chats = S.chats.filter((c) => !c.archived && c !== S.cur && c.messages.length).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return [...newest(chats, 4).map((c) => {
+        const p = c.project && projects.get(c.project);
+        return { icon: p ? (p.uni ? "graduationcap" : "square-stack") : "message", title: c.title, run: () => openChat(c.id) };
+      }), { add: true, title: "Neuer Chat", run: newChat }];
+    }
+    if (tab === "artifacts") {
+      const list = newest(artifacts.recent(5), 5).map((a) => ({ icon: "square-on-square", title: a.title, run: go(tab, () => artifacts.show(a)) }));
+      return list.length ? list : [{ add: true, title: "Artefakt erstellen", run: go("chat", () => { setInput("Erstelle ein Artefakt: "); input.focus(); }) }];
+    }
+    const uni = tab === "uni";
+    return [...newest(projects.recent(uni), 4).map((p) => ({ icon: uni ? "graduationcap" : "square-stack", title: p.name, run: go(tab, () => projects.showProject(p.id)) })),
+      { add: true, title: uni ? "Neues Modul" : "Neues Projekt", run: go(tab, uni ? projects.createModule : projects.create) }];
+  };
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
     artifacts: { title: "Artefakte", nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide });
+  createTableiste($("tabs"), tabMenu);
   startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }

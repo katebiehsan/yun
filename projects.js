@@ -68,6 +68,8 @@ export function createProjects(app) {
   const createNew = () => showNew((p) => showProject(p.id));
   /* Module (p.uni) stehen nur im Uni-Tab, hier nur freie Projekte */
   const touched = (p) => Math.max(p.ts || 0, ...p.sums.map((s) => s.ts || 0), ...app.chats(p.id).map((c) => c.ts || 0));
+  /* Für das Menü der Tableiste: zuletzt benutzte Projekte (uni: Module), neueste zuerst */
+  const recent = (uni) => all.filter((p) => !!p.uni === uni && !(uni ? p.uni.aktiv === false : p.archived)).sort((a, b) => touched(b) - touched(a));
   function listRow(p) {
     const b = row({ lead: "square-stack", title: p.name, cls: "prow", onClick: () => showProject(p.id) });
     b.dataset.pid = p.id;
@@ -389,7 +391,7 @@ export function createProjects(app) {
   }
 
   return {
-    ready, get, showList, listNodes, create: createNew, createModule: showNewModule, createFor: showNew, showProject, showSummary, saveAnswer, autoSave, context, label,
+    ready, get, recent, showList, listNodes, create: createNew, createModule: showNewModule, createFor: showNew, showProject, showSummary, saveAnswer, autoSave, context, label,
     list: () => all,
     save: () => commit(),
     /* Uni-Module für Uni-Tab, Kalender und Kartei */
