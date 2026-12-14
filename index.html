@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=104" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=104">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.16.3">
+<meta name="aql-build" content="5.17.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -39,6 +39,7 @@
 <link rel="modulepreload" href="stream.js">
 <link rel="modulepreload" href="eingabe.js">
 <link rel="modulepreload" href="anhaenge.js">
+<link rel="modulepreload" href="camera.js">
 <link rel="modulepreload" href="dienste.js">
 <link rel="modulepreload" href="ui.js">
 <link rel="modulepreload" href="markdown.js">
@@ -169,6 +170,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
      WebKit lässt ihn weg, wenn am oberen Rand ein festes, volle Breite, über 10 px hohes Element mit Hintergrundfarbe liegt, und füllt die
      Statusleiste dann mit dessen Farbe. Der Streifen ist unsichtbar (background-clip:text) und nur dafür da. -->
 <div class="topedge" aria-hidden="true"></div>
+<div class="botedge" aria-hidden="true"></div>
 <div class="main" id="main">
   <div class="fade"></div>
   <button class="circle hb" id="menuBtn" aria-label="Chats"><svg class="ic"><use href="#sf-menu"/></svg></button>
@@ -308,9 +310,10 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 </div>
 
 <div class="sheet" id="psheet" role="dialog" aria-labelledby="pTitle">
-  <div class="shead" id="pgrab"><button type="button" class="circle" id="pX" aria-label="Schließen"><svg class="ic"><use href="#sf-xmark"/></svg></button><h2 id="pTitle"></h2></div>
+  <div class="shead" id="pgrab"><button type="button" class="circle" id="pX" aria-label="Schließen"><svg class="ic"><use href="#sf-xmark"/></svg></button><h2 id="pTitle"></h2><div class="pacts" id="pActs"></div></div>
   <div id="pBody"></div>
 </div>
+<button type="button" class="pfab" id="pFab" aria-label="Neuer Chat" hidden><svg class="ic"><use href="#sf-plus"/></svg></button>
 <div class="edge" id="edge" aria-hidden="true"></div>
 <script type="module" src="app.js"></script>
 </body>

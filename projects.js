@@ -1,6 +1,6 @@
 /* Projekte (zum Beispiel je Vorlesung): Name, Anweisung, Dateien, Zusammenfassungen und PDFs. Zusammenfassungen und erstellte PDFs landen von selbst hier.
    Die KI sieht nur die Titel und liest bei Bedarf nach; fest mitgeschickt wird nur, was du im Chat auswählst. Yún legt keine Projekte an. */
-import { el, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList } from "./ui.js";
+import { el, icon, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList, anchorMenu } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
 
 const RECS = [
@@ -12,6 +12,11 @@ const textTokens = (t) => Math.ceil(t.length / 3.5);
 const newId = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const clean = (s) => s.replace(/["<>]/g, "'");
 
+/* Wie alt: kurz wie in Claude */
+function ago(ts) {
+  const day = (t) => new Date(t).setHours(0, 0, 0, 0), n = Math.round((day(Date.now()) - day(ts)) / 864e5);
+  return n < 1 ? "heute" : n < 7 ? `${n} T.` : n < 60 ? `${Math.floor(n / 7)} Wo.` : `${Math.floor(n / 30)} Mon.`;
+}
 /* Titel aus der ersten Zeile "# Zusammenfassung: Thema" */
 function summaryTitle(text) {
   const first = text.trim().split("\n")[0].replace(/^#+\s*/, "").replace(/^Zusammenfassung\s*[:–—-]?\s*/i, "").replace(/\*\*/g, "").trim();
@@ -66,12 +71,24 @@ export function createProjects(app) {
   function toUni() { viewing = null; closePage(); app.showUni(); }
   const createNew = () => showNew((p) => showProject(p.id));
   /* Module (p.uni) stehen nur im Uni-Tab, hier nur freie Projekte */
+  const touched = (p) => Math.max(p.ts || 0, ...p.sums.map((s) => s.ts || 0), ...app.chats(p.id).map((c) => c.ts || 0));
+  function listRow(p) {
+    const b = row({ lead: "square-stack", title: p.name, cls: "prow", onClick: () => showProject(p.id) });
+    b.append(el("em.when", { text: ago(touched(p)) }));
+    return b;
+  }
   async function listNodes() {
     await ready;
-    const own = all.filter((p) => !p.uni);
+    const own = all.filter((p) => !p.uni).sort((a, b) => touched(b) - touched(a));
+    const live = own.filter((p) => !p.archived), old = own.filter((p) => p.archived);
+    const pinned = live.filter((p) => p.pinned), rest = live.filter((p) => !p.pinned);
     return [
-      own.length ? group(...own.map((p) => row({ lead: "folder", title: p.name, sub: `${p.files.length} ${p.files.length === 1 ? "Datei" : "Dateien"} · ${p.sums.length} ${p.sums.length === 1 ? "Eintrag" : "Einträge"}`, chevron: true, onClick: () => showProject(p.id) }))) : null,
-      own.length ? null : emptyState("folder", "Noch kein Projekt", "Für Themen außerhalb der Uni. Module legst du im Uni-Tab an."),
+      pinned.length ? heading("Angepinnt", true) : null,
+      pinned.length ? group(...pinned.map(listRow)) : null,
+      pinned.length && rest.length ? heading("Alle") : null,
+      rest.length ? group(...rest.map(listRow)) : null,
+      old.length ? el("details.u-fold", {}, el("summary", { text: `Archiviert · ${old.length}` }), group(...old.map(listRow))) : null,
+      own.length ? null : emptyState("square-stack", "Noch kein Projekt", "Für Themen außerhalb der Uni."),
     ];
   }
   function showNew(done, back) {
@@ -90,110 +107,157 @@ export function createProjects(app) {
 
   const shortName = (name) => name.replace(/[^A-Za-zÄÖÜäöü0-9]/g, "").slice(0, 4).toUpperCase() || "M";
   function showNewModule() {
-    const d = { name: "", kz: "", sem: [...all].reverse().find((p) => p.uni?.sem)?.uni.sem || "" };
+    let name = "";
     const state = foot("");
     state.classList.add("state");
     const make = async () => {
-      const name = d.name.trim().slice(0, 40);
-      if (!name) { state.textContent = "Gib dem Modul einen Namen."; return; }
+      const n = name.trim().slice(0, 40);
+      if (!n) { state.textContent = "Gib dem Modul einen Namen."; return; }
       try {
-        const p = await create(name);
-        p.uni = { kz: d.kz.trim().slice(0, 8) || shortName(name), sem: d.sem.trim(), aktiv: true };
+        const sem = [...all].reverse().find((p) => p.uni?.sem)?.uni.sem || "";
+        const p = await create(n);
+        p.uni = { kz: shortName(n), sem, aktiv: true };
         await commit();
         showProject(p.id);
       } catch (e) { complain(e); }
     };
-    const inputs = [
-      field({ placeholder: "Name, z. B. Programmieren", label: "Name", max: 40, onInput: (v) => (d.name = v) }),
-      field({ placeholder: "Kürzel, z. B. PG", label: "Kürzel", max: 8, onInput: (v) => (d.kz = v) }),
-      field({ value: d.sem, placeholder: "Semester, z. B. WiSe 26/27", label: "Semester", max: 20, onInput: (v) => (d.sem = v) }),
-    ];
-    for (const f of inputs) f.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
-    openPage("Neues Modul", [group(...inputs), group(row({ lead: "checkmark-circle", title: "Modul anlegen", cls: "act", onClick: make })), state]);
-    inputs[0].input.focus();
+    const f = field({ placeholder: "Name, z. B. Programmieren", label: "Name", max: 40, onInput: (v) => (name = v) });
+    f.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
+    openPage("Neues Modul", [group(f), group(row({ lead: "checkmark-circle", title: "Modul anlegen", cls: "act", onClick: make })), state]);
+    f.input.focus();
   }
 
-  async function showProject(id, note = "") {
+  /* Projektseite wie in Claude: Kopf mit Anpinnen und „…“, drei Kacheln, darunter die Chats, unten rechts Plus */
+  const wordOf = (p) => (p.uni ? "Modul" : "Projekt");
+  const homeOf = (p) => () => (p.uni ? toUni() : showList());
+  const isArchived = (p) => (p.uni ? p.uni.aktiv === false : !!p.archived);
+  async function setArchived(id, on) {
+    const p = get(id); if (!p) return;
+    if (p.uni) p.uni.aktiv = !on; else { if (on) { p.archived = true; delete p.pinned; } else delete p.archived; }
+    try { await commit(); } catch (e) { complain(e); }
+  }
+  const tile = (name, onClick) => el("button.tile", { type: "button", onclick: onClick, html: `${icon(name)}<span></span>` });
+  function tiles(p) {
+    const n = p.files.length + p.sums.length;
+    const list = [["pencil", "Anweisung", () => showInstruction(p.id)], ["document-on-document", n ? `${n} ${n === 1 ? "Datei" : "Dateien"}` : "Dateien", () => showDocs(p.id)], ["brain", "Gedächtnis", () => showMemory(p.id)]];
+    return el("div.tiles", {}, ...list.map(([ic, title, go]) => { const b = tile(ic, go); b.querySelector("span").textContent = title; return b; }));
+  }
+  function headActions(p) {
+    const out = [];
+    if (!p.uni && !p.archived) {
+      const pin = el("button.pact", { type: "button" });
+      const mark = () => {
+        pin.innerHTML = icon(p.pinned ? "pin-slash" : "pin");
+        pin.setAttribute("aria-label", p.pinned ? "Nicht mehr anpinnen" : "Anpinnen");
+        pin.setAttribute("aria-pressed", String(!!p.pinned));
+      };
+      mark();
+      pin.addEventListener("click", () => { if (p.pinned) delete p.pinned; else p.pinned = true; mark(); commit().catch(complain); });
+      out.push(pin);
+    }
+    const more = el("button.pact", { type: "button", html: icon("ellipsis"), "aria-label": "Mehr", "aria-haspopup": "menu" });
+    more.addEventListener("click", () => anchorMenu(more, [
+      { lead: "pencil", title: "Details bearbeiten", onClick: () => showDetails(p.id) },
+      "-",
+      { lead: "archivebox", title: isArchived(p) ? "Wiederherstellen" : "Archivieren", onClick: () => { const on = !isArchived(p); setArchived(p.id, on).then(() => (on ? homeOf(p)() : showProject(p.id, { still: true }))); } },
+      { lead: "trash", title: "Löschen", cls: "danger", onClick: () => askRemove(p.id) },
+    ], { below: true }));
+    out.push(more);
+    return out;
+  }
+  async function showProject(id, { still } = {}) {
     const p = get(id); if (!p) return showList();
-    const recs = await Promise.all(p.files.map((f) => app.load(f)));
+    viewing = null;
+    const chats = app.chats(id).filter((c) => !c.archived).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const recap = p.uni ? app.skills().find((s) => s.id === "nachbereitung") : null;
+    openPage(p.name, [
+      tiles(p),
+      recap ? group(row({ lead: "puzzlepiece-extension", title: "Nachbereiten", cls: "act", onClick: () => { closePage(); app.start(id, recap.id); } })) : null,
+      ...(p.uni ? app.extra?.(p, () => showProject(id)) || [] : []),
+      chats.length ? heading("Chats") : null,
+      chats.length ? group(...chats.map((c) => { const b = row({ lead: "message", title: c.title, cls: "prow", onClick: () => { closePage(); app.openChat(c.id); } }); if (c.ts) b.append(el("em.when", { text: ago(c.ts) })); return b; })) : null,
+      chats.length ? null : emptyState("bubble-left-and-bubble-right", "Frag Yún alles", `Chats in diesem ${wordOf(p)} stehen hier.`),
+    ], { back: homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
+  }
+
+  /* Beim Tippen und beim Verlassen sichern */
+  function autosave(id) {
     let timer = 0;
     const flush = () => { if (timer) { clearTimeout(timer); timer = 0; if (get(id)) commit().catch(complain); } };
-    const later = () => { clearTimeout(timer); timer = setTimeout(flush, 500); };
-    const state = foot(note); state.classList.add("state");
-    const picker = el("input", { type: "file", accept: ".pdf,.zip,application/pdf,application/zip", multiple: true, hidden: true, "data-project": id });
-    picker.addEventListener("change", () => addFiles(id, [...picker.files], state));
-    const instruction = field({ value: p.instruction, placeholder: `Was soll in diesem ${p.uni ? "Modul" : "Projekt"} immer gelten?`, label: "Anweisung", max: 4000, rows: 5, onInput: (v) => { p.instruction = v; later(); } });
-    const memo = field({ value: p.memory || "", placeholder: "Stand, Absprachen, Stoff", label: p.uni ? "Modul-Gedächtnis" : "Projekt-Gedächtnis", max: 2200, rows: 5, onInput: (v) => { p.memory = v; later(); } });
-    const account = row({ lead: "brain", title: "Kontogedächtnis verwenden", sub: `Gedächtnis zwischen diesem ${p.uni ? "Modul" : "Projekt"} und deinen übrigen Chats teilen`, onClick: () => {
+    return { flush, later: () => { clearTimeout(timer); timer = setTimeout(flush, 500); } };
+  }
+  function showInstruction(id) {
+    const p = get(id); if (!p) return showList();
+    const save = autosave(id), state = foot(""); state.classList.add("state");
+    openPage("Anweisung", [
+      group(field({ value: p.instruction, placeholder: `Was soll in diesem ${wordOf(p)} immer gelten?`, label: "Anweisung", max: 4000, rows: 12, onInput: (v) => { p.instruction = v; save.later(); } })),
+      foot(`Gilt nur in Chats dieses ${wordOf(p)}s und geht deinen allgemeinen Präferenzen vor.`),
+      state,
+    ], { close: save.flush, back: () => showProject(id) });
+  }
+  function showMemory(id) {
+    const p = get(id); if (!p) return showList();
+    const save = autosave(id), state = foot(""); state.classList.add("state");
+    const account = row({ lead: "brain", title: "Kontogedächtnis verwenden", onClick: () => {
       p.useAccount = p.useAccount === false; account.setAttribute("aria-checked", String(p.useAccount)); commit().catch(complain);
     } });
     account.setAttribute("role", "switch"); account.setAttribute("aria-checked", String(p.useAccount !== false)); account.append(el("i.sw"));
-    const name = field({ value: p.name, placeholder: "Name", max: 40, onInput: (v) => { if (v.trim()) { p.name = v.trim(); document.getElementById("pTitle").textContent = p.name; later(); } } });
-    const chats = app.chats(id);
-    const mod = !!p.uni, word = mod ? "Modul" : "Projekt", home = () => (mod ? toUni() : showList());
-    const skills = app.skills(), recap = mod ? skills.find((s) => s.id === "nachbereitung") : null;
-    const skillRow = (s, title) => row({ lead: "puzzlepiece-extension", title, cls: "act", onClick: () => { closePage(); app.start(id, s.id); } });
-    const start = group(
-      recap ? skillRow(recap, "Nachbereiten") : null,
-      row({ lead: "square-and-pencil", title: "Neuer Chat", cls: "act", onClick: () => { closePage(); app.start(id); } }),
-      ...skills.filter((s) => s !== recap).map((s) => skillRow(s, `${s.name} starten`)),
-    );
-    const files = [
-      heading("Dateien"),
+    openPage("Gedächtnis", [
+      group(field({ value: p.memory || "", placeholder: "Stand, Absprachen, Stoff", label: p.uni ? "Modul-Gedächtnis" : "Projekt-Gedächtnis", max: 2200, rows: 12, onInput: (v) => { p.memory = v; save.later(); } })),
+      group(account),
+      foot(`Was Yún sich in diesem ${wordOf(p)} merkt, bleibt ${p.uni ? "im Modul" : "im Projekt"}. Ohne Kontogedächtnis gehen Präferenzen, Profil und Notizen hier nicht mit.`),
+      state,
+    ], { close: save.flush, back: () => showProject(id) });
+  }
+  async function showDocs(id, note = "") {
+    const p = get(id); if (!p) return showList();
+    const recs = await Promise.all(p.files.map((f) => app.load(f)));
+    const state = foot(note); state.classList.add("state");
+    const picker = el("input", { type: "file", accept: ".pdf,.zip,application/pdf,application/zip", multiple: true, hidden: true, "data-project": id });
+    picker.addEventListener("change", () => addFiles(id, [...picker.files], state));
+    openPage("Dateien", [
       group(
         ...p.files.map((f, i) => row({ lead: "text-document", title: recs[i]?.name || "Datei fehlt", sub: recs[i] ? app.info(recs[i]) : "Bitte neu hinzufügen", chevron: true, onClick: () => showFileEntry(id, f) })),
         row({ lead: "plus", title: "Datei hinzufügen", cls: "act", onClick: () => picker.click() }),
       ),
       state, picker,
-    ];
-    const sums = [
       heading("Zusammenfassungen und PDFs"),
       group(
         ...p.sums.map((s) => row({ lead: s.kind === "pdf" ? "text-document" : "text-bubble", title: s.title, sub: `${new Date(s.ts).toLocaleDateString("de-DE")} · ${app.num(textTokens(s.text))} Tokens`, chevron: true, onClick: () => showSummary(id, s.id) })),
         row({ lead: "plus", title: "Selbst anlegen oder einfügen", cls: "act", onClick: () => showSummary(id, null) }),
       ),
-    ];
-    const talks = chats.length ? [heading("Chats"), group(...chats.map((c) => row({ lead: "message", title: c.title, chevron: true, onClick: () => { closePage(); app.openChat(c.id); } })))] : [];
-    const ai = [
-      heading("Anweisung"), group(instruction),
-      foot(`Gilt nur in Chats dieses ${word}s und geht deinen allgemeinen Präferenzen vor.`),
-      heading("Gedächtnis"), group(memo, account),
-      foot(`Was Yún sich in diesem ${word} merkt, bleibt ${mod ? "im Modul" : "im Projekt"}. Ohne Kontogedächtnis gehen Präferenzen, Profil und Notizen hier nicht mit.`),
+    ], { close: () => { viewing = null; }, back: () => showProject(id) });
+    viewing = id;
+  }
+  function showDetails(id) {
+    const p = get(id); if (!p) return showList();
+    const save = autosave(id), state = foot(""); state.classList.add("state");
+    /* Umwandeln: ein Projekt wird Modul oder umgekehrt, Inhalte bleiben */
+    const convert = () => {
+      if (p.uni) delete p.uni; else { p.uni = { kz: shortName(p.name), sem: "", aktiv: !p.archived }; delete p.archived; delete p.pinned; }
+      commit().then(() => showProject(id)).catch(complain);
+    };
+    openPage("Details bearbeiten", [
+      group(
+        field({ value: p.name, placeholder: "Name", label: "Name", max: 40, onInput: (v) => { if (v.trim()) { p.name = v.trim(); save.later(); } } }),
+        p.uni ? field({ value: p.uni.kz, placeholder: "Kürzel, z. B. PG", label: "Kürzel", max: 8, onInput: (v) => { p.uni.kz = v.trim().slice(0, 8); save.later(); } }) : null,
+        p.uni ? field({ value: p.uni.sem || "", placeholder: "Semester, z. B. WiSe 26/27", label: "Semester", max: 20, onInput: (v) => { p.uni.sem = v.trim(); save.later(); } }) : null,
+      ),
       heading("Empfohlenes Modell"),
       group(...RECS.map((r) => row({ title: r.id, sub: r.sub, pressed: p.rec === r.id, check: true, onClick: (e) => {
         p.rec = r.id; commit().catch(complain);
         for (const b of e.currentTarget.parentElement.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
       } }))),
-    ];
-    /* Umwandeln: ein Projekt wird Modul oder umgekehrt, Inhalte bleiben */
-    const convert = (on) => {
-      if (on) p.uni = { kz: shortName(p.name), sem: "", aktiv: true }; else delete p.uni;
-      commit().then(() => showProject(id)).catch(complain);
-    };
-    let meta;
-    if (mod) {
-      const done = row({ title: "Abgeschlossen", sub: "Steht im Uni-Tab dann unter Abgeschlossen", onClick: () => { p.uni.aktiv = p.uni.aktiv === false; done.setAttribute("aria-checked", String(p.uni.aktiv === false)); commit().catch(complain); } });
-      done.setAttribute("role", "switch"); done.setAttribute("aria-checked", String(p.uni.aktiv === false)); done.append(el("i.sw"));
-      meta = [
-        heading("Modul"),
-        group(name,
-          field({ value: p.uni.kz, placeholder: "Kürzel, z. B. PG", label: "Kürzel", max: 8, onInput: (v) => { p.uni.kz = v.trim().slice(0, 8); later(); } }),
-          field({ value: p.uni.sem || "", placeholder: "Semester, z. B. WiSe 26/27", label: "Semester", max: 20, onInput: (v) => { p.uni.sem = v.trim(); later(); } }),
-          done),
-        group(row({ lead: "folder", title: "In ein Projekt umwandeln", onClick: () => convert(false) })),
-      ];
-    } else {
-      meta = [heading("Name"), group(name), group(row({ lead: "graduationcap", title: "In ein Modul umwandeln", sub: "Zieht in den Uni-Tab, mit Kartei und Fristen", onClick: () => convert(true) }))];
-    }
-    viewing = null;
-    openPage(p.name, [
-      start,
-      ...(mod ? [...(app.extra?.(p, () => showProject(id)) || []), ...sums, ...files, ...talks, ...ai] : [...ai.slice(0, 6), ...files, ...sums, ...talks, ...ai.slice(6)]),
-      ...meta,
-      group(confirmRow({ title: `${word} löschen`, again: `Nochmal tippen: ${word} samt Zusammenfassungen löschen`, onConfirm: () => remove(id).then(home).catch(complain) })),
-      foot("Chats bleiben beim Löschen erhalten."),
-    ], { close: () => { flush(); viewing = null; }, back: home });
-    viewing = id;
+      group(row({ lead: p.uni ? "square-stack" : "graduationcap", title: p.uni ? "In ein Projekt umwandeln" : "In ein Modul umwandeln", onClick: convert })),
+      state,
+    ], { close: save.flush, back: () => showProject(id) });
+  }
+  function askRemove(id) {
+    const p = get(id); if (!p) return showList();
+    openPage(`${wordOf(p)} löschen?`, [
+      foot(`„${p.name}“ samt Zusammenfassungen und Dateien wird entfernt. Chats bleiben erhalten.`),
+      group(row({ lead: "trash", title: `${wordOf(p)} löschen`, cls: "danger", onClick: () => remove(id).then(homeOf(p)).catch(complain) })),
+    ], { compact: true, back: () => showProject(id) });
   }
 
   async function addFiles(id, files, state) {
@@ -206,7 +270,7 @@ export function createProjects(app) {
         await commit();
       } catch (e) { errors.push(`${file.name}: ${e.message || "lässt sich nicht lesen"}`); }
     }
-    if (viewing === id) showProject(id, errors.join(" "));
+    if (viewing === id) showDocs(id, errors.join(" "));
   }
 
   async function showFileEntry(pid, fid) {
@@ -216,9 +280,9 @@ export function createProjects(app) {
       rec ? foot(app.info(rec)) : null,
       group(confirmRow({ title: get(pid)?.uni ? "Aus dem Modul entfernen" : "Aus dem Projekt entfernen", again: "Nochmal tippen zum Entfernen", onConfirm: async () => {
         const p = get(pid); p.files = p.files.filter((x) => x !== fid);
-        try { await commit(); await app.dropUnused([fid]); showProject(pid); } catch (e) { complain(e); }
+        try { await commit(); await app.dropUnused([fid]); showDocs(pid); } catch (e) { complain(e); }
       } })),
-    ], { back: () => showProject(pid) });
+    ], { back: () => showDocs(pid) });
   }
 
   /* Autosichern: beim Tippen und beim Schließen. Angelegt wird erst, wenn etwas drinsteht. */
@@ -245,9 +309,9 @@ export function createProjects(app) {
         catch (e) { state.textContent = `PDF nicht erstellt: ${e.message}`; }
       } })) : null,
       s ? group(confirmRow({ title: "Zusammenfassung löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => {
-        dirty = false; p.sums = p.sums.filter((x) => x !== s); commit().then(() => showProject(pid)).catch(complain);
+        dirty = false; p.sums = p.sums.filter((x) => x !== s); commit().then(() => showDocs(pid)).catch(complain);
       } })) : null,
-    ], { close: flush, back: () => showProject(pid) });
+    ], { close: flush, back: () => showDocs(pid) });
   }
 
   /* Eine Antwort als Zusammenfassung ablegen. Vorhandenes wird nur auf ausdrücklichen Tipp ersetzt. */
@@ -273,7 +337,7 @@ export function createProjects(app) {
     const choose = () => {
     const state = foot(""); state.classList.add("state");
     openPage("Wo speichern?", [
-      ...pickList(all, (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, chevron: true, onClick: () => into(p.id, choose) })),
+      ...pickList(all.filter((p) => !p.archived), (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, chevron: true, onClick: () => into(p.id, choose) })),
       group(row({ lead: "plus", title: "Neues Projekt", cls: "act", onClick: () => showNew((p) => put(p.id), choose) })),
       state,
     ]);

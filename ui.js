@@ -61,8 +61,8 @@ function ghostOf() {
   return g;
 }
 export const pageOpen = () => document.body.classList.contains("psheet-open");
-export function openPage(title, nodes, { close, back, compact } = {}) {
-  const dir = backing ? -1 : pageOpen() && back ? 1 : 0;
+export function openPage(title, nodes, { close, back, compact, actions, fab, still } = {}) {
+  const dir = backing ? -1 : pageOpen() && back && !still ? 1 : 0;   /* still: dieselbe Seite neu zeichnen */
   const ghost = dir === 1 && !calm() ? ghostOf() : backing?.ghost || null;
   const prev = onShut; onShut = null; prev?.();
   onShut = close || null;
@@ -71,6 +71,11 @@ export function openPage(title, nodes, { close, back, compact } = {}) {
   $("pX").setAttribute("aria-label", back ? "Zurück" : "Schließen");
   $("pX").querySelector("use").setAttribute("href", back ? "#sf-chevron-left" : "#sf-xmark");
   $("pTitle").textContent = title;
+  $("pActs").replaceChildren(...(actions || []));
+  $("psheet").classList.toggle("acts", !!actions);
+  const plus = $("pFab");
+  plus.hidden = !fab; plus.onclick = fab?.onClick || null;
+  if (fab) plus.setAttribute("aria-label", fab.label);
   $("pBody").replaceChildren(...nodes.filter(Boolean));
   if (!pageOpen() || dir) $("psheet").scrollTop = 0;
   document.body.classList.add("psheet-open");
@@ -114,7 +119,7 @@ export function confirmRow({ lead = "trash", title, again, onConfirm }) {
   return b;
 }
 
-/* Popover am Plus: Glas, wächst aus dem Auslöser nach oben. items: { lead | svg, title, onClick, disabled } oder "-" für die Trennlinie. */
+/* Popover am Plus: Glas, wächst aus dem Auslöser nach oben (below: darunter). items: { lead | svg, title, onClick, disabled, cls } oder "-" für die Trennlinie. */
 let pop = null;
 
 export function closePop(now = false) {
@@ -124,12 +129,12 @@ export function closePop(now = false) {
   p.layer.classList.remove("on");
   setTimeout(() => p.layer.remove(), 200);
 }
-export function anchorMenu(anchor, items) {
+export function anchorMenu(anchor, items, { below } = {}) {
   closePop(true);
   const menu = el("div.pop-menu", { role: "menu" });
   for (const it of items) {
     if (it === "-") { menu.append(el("hr")); continue; }
-    const b = el("button", { type: "button", role: "menuitem", disabled: it.disabled, html: `${icon(it.lead === "plus" ? "add" : it.lead)}<span></span>` });
+    const b = el(`button${it.cls ? `.${it.cls}` : ""}`, { type: "button", role: "menuitem", disabled: it.disabled, html: `${icon(it.lead === "plus" ? "add" : it.lead)}<span></span>` });
     b.lastChild.textContent = it.title;
     b.addEventListener("click", () => { closePop(); it.onClick?.(); });
     menu.append(b);
@@ -143,6 +148,11 @@ export function anchorMenu(anchor, items) {
   const box = (anchor.closest(".box") || anchor).getBoundingClientRect(), vv = window.visualViewport;
   const top = Math.max(box.bottom - menu.offsetHeight, (vv?.offsetTop || 0) + 12);
   menu.style.left = `${Math.max(box.left, 8)}px`; menu.style.top = `${top}px`;
+  if (below) {   /* Kopfknopf: Menü klappt darunter auf, rechtsbündig */
+    const a = anchor.getBoundingClientRect();
+    layer.classList.add("below");
+    menu.style.left = `${Math.max(a.right - menu.offsetWidth, 8)}px`; menu.style.top = `${a.top}px`;
+  }
   pop = { layer, key };
   requestAnimationFrame(() => layer.classList.add("on"));
 }

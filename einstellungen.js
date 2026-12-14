@@ -53,7 +53,7 @@ export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet
 /* Anzahl rechts in den Zeilen, wie in den Einstellungen der Claude-App */
 function counts() {
   const n = (id, k) => { $(id).textContent = k ? String(k) : ""; };
-  n("projCount", projects.list().filter((p) => !p.uni).length); n("skillCount", skills.all().length); n("archCount", S.chats.filter((c) => c.archived).length);
+  n("projCount", projects.list().filter((p) => !p.uni && !p.archived).length); n("skillCount", skills.all().length); n("archCount", S.chats.filter((c) => c.archived).length);
 }
 /* Guthaben: nur beim Öffnen der Einstellungen abrufen; eine ältere Antwort überschreibt nie eine neuere */
 let creditRun = 0;

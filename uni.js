@@ -1,7 +1,7 @@
 /* Uni-Tab: der Lernort (aus der Startseite von Second Brain). Keine eigenen Daten: er zeigt die Module (technisch
    Projekte mit p.uni, deshalb gleicher Abgleich und gleiches Backup), mit Kalender, Fristen und Kartei. Von oben nach unten: was gerade läuft,
    die nächste Frist, fällige Karten, diese Woche, Module. */
-import { el, row, group, heading, foot, emptyState, icon } from "./ui.js";
+import { el, row, group, icon } from "./ui.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -65,10 +65,8 @@ export function createUni(app) {
       all.length ? el("section.u-sec", {},
         el("p.u-label", { text: sems.length === 1 ? `Module · ${sems[0]}` : "Module" }),
         group(...act.map(modRow), row({ lead: "plus", title: "Modul anlegen", cls: "act", onClick: app.newModule }))) : null,
-      done.length ? el("details.u-fold", {}, el("summary", { text: `Abgeschlossen · ${done.length}` }), group(...done.map(modRow))) : null,
-      all.length ? null : emptyState("graduationcap", "Noch kein Modul", "Lege je Vorlesung eins an. Darin liegen Nachbereitung, Zusammenfassungen, Karten und Fristen."),
+      done.length ? el("details.u-fold", {}, el("summary", { text: `Archiviert · ${done.length}` }), group(...done.map(modRow))) : null,
       all.length ? null : group(row({ lead: "plus", title: "Modul anlegen", cls: "act", onClick: app.newModule })),
-      foot(`${kal.fristen().length || kal.termine().length ? "" : "Termine und Fristen aus Second Brain holst du über Einstellungen › Backup laden. "}`.trim() || null),
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
   }
 
