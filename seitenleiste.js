@@ -270,10 +270,11 @@ export async function dropUnused(ids) {
 export const isDrawer = () => document.body.classList.contains("drawer-open");
 export function setDrawer(on) { document.body.classList.toggle("drawer-open", on); if (on) renderList(); }
 let md = null;
+const drawer = document.getElementById("drawer");
 const endMd = () => {
   if (!md) return;
   const v = -md.dx / Math.max(1, performance.now() - md.t), tap = Math.abs(md.dx) < 6;
-  main.style.transition = ""; main.style.transform = ""; const close = tap || -md.dx > 60 || v > 0.11; md = null;
+  drawer.style.transition = ""; drawer.style.transform = ""; const close = tap || -md.dx > 60 || v > 0.11; md = null;
   if (close) setDrawer(false);
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
@@ -290,8 +291,8 @@ export function startSeitenleiste() {
   });
   $("menuBtn").addEventListener("click", () => setDrawer(!isDrawer()));
   $("dQuery").addEventListener("input", renderList);
-  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, t: performance.now(), dx: 0 }; main.setPointerCapture(e.pointerId); main.style.transition = "none"; });
-  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); main.style.transform = `translateX(calc(var(--dw) + ${md.dx}px))`; });
+  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, t: performance.now(), dx: 0 }; main.setPointerCapture(e.pointerId); drawer.style.transition = "none"; });
+  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); drawer.style.transform = `translateX(${md.dx}px)`; });
   main.addEventListener("pointerup", endMd); main.addEventListener("pointercancel", endMd);
   main.addEventListener("click", (e) => { if (isDrawer()) { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -308,7 +309,7 @@ export function startSeitenleiste() {
       if (blocked()) return null;
       return "drawer";
     };
-    const target = (m) => (m === "page" ? $("pBody") : main);
+    const target = (m) => (m === "page" ? $("pBody") : drawer);
     edge.addEventListener("pointerdown", (e) => {
       if (g) return;                                  /* weitere Finger ignorieren */
       g = { mode: modeNow(), x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, live: false, id: e.pointerId };
@@ -324,10 +325,12 @@ export function startSeitenleiste() {
         const t = target(g.mode);
         t.getAnimations().forEach((x) => x.cancel());
         t.style.transition = "none";
+        if (g.mode === "drawer") { renderList(); t.style.visibility = "visible"; }
       }
-      const w = g.w = g.mode === "drawer" ? Math.min(innerWidth * 0.886, 22.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) : innerWidth;
+      /* Die Leiste kommt von links: Weg = ihre Breite plus der Abstand zum Rand */
+      const w = g.w = g.mode === "drawer" ? drawer.offsetWidth + drawer.offsetLeft : innerWidth;
       g.dx = Math.max(0, Math.min(dx, w)) + (dx > w ? (dx - w) * 0.35 : 0);
-      target(g.mode).style.transform = `translateX(${g.dx}px)`;
+      target(g.mode).style.transform = `translateX(${g.mode === "drawer" ? g.dx - w : g.dx}px)`;
     });
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return;
@@ -343,8 +346,8 @@ export function startSeitenleiste() {
       const t = target(s.mode), v = s.dx / Math.max(1, performance.now() - s.t);
       const go = s.dx > s.w * 0.35 || (v > 0.11 && s.dx > 24);
       if (s.mode === "drawer") {
-        main.style.transition = ""; main.style.transform = "";
         if (go) setDrawer(true);
+        t.style.transition = ""; t.style.transform = ""; t.style.visibility = "";
         return;
       }
       t.style.transition = ""; t.style.transform = "";

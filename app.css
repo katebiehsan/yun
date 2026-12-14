@@ -15,7 +15,10 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .circle:active{transform:scale(.97);opacity:.7}
 #addBtn .ic{width:.9375rem;height:.9375rem;--ic-b:1}
 /* Seitenleiste */
-.drawer{position:fixed;left:0;top:0;bottom:0;width:var(--dw);display:flex;flex-direction:column;padding:var(--top) 1rem max(.75rem,calc(env(safe-area-inset-bottom,0px) - .375rem));background:var(--drawer)}
+/* Seitenleiste: schwebende, durchsichtige Fläche über dem Chat, ohne Rand (13.12.2026). Geschlossen liegt sie links außerhalb. */
+.drawer{position:fixed;left:.5rem;top:.5rem;bottom:.5rem;z-index:2;width:var(--dw);display:flex;flex-direction:column;padding:max(1.25rem,calc(var(--top) - .5rem)) 1rem max(1rem,calc(env(safe-area-inset-bottom,0px) - .5rem));border-radius:2.25rem;background:rgba(30,30,32,.66);transform:translateX(calc(-100% - .5rem));visibility:hidden;transition:transform 250ms var(--ease-out),visibility 0s 250ms}
+body.drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.drawer{background:var(--surface)}}
 .d-top{display:flex;align-items:center;min-height:2.75rem}
 .d-top .ic{width:1.375rem;height:1.375rem;color:var(--label);--ic-b:.5}
 .d-label{font-size:.9375rem;line-height:1.3;color:var(--label);padding:1.5rem .5rem .75rem}
@@ -32,7 +35,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .drawer .d-label{color:var(--text-2);font-weight:500}
 .drawer .d-list .d-label{padding-top:2rem;padding-bottom:.75rem}
 .drawer .d-row{min-height:3rem;padding:.375rem .5rem;gap:1rem;color:var(--ink);border:solid transparent;border-width:.125rem 0;background-clip:padding-box}
-.drawer .d-row[aria-current="true"],.drawer .d-row:active{background-color:var(--surface)}
+.drawer .d-row[aria-current="true"],.drawer .d-row:active{background-color:rgba(255,255,255,.1)}
 .drawer .d-row .ic{width:1.25rem;height:1.25rem;margin-left:2.333px;translate:.085px -2.5px;overflow:visible;color:var(--text-2);fill:none;stroke:currentColor;stroke-width:1.555;stroke-linejoin:round}
 .d-label.fold{display:flex;align-items:center;gap:.375rem;width:fit-content;cursor:pointer;transition:opacity 160ms var(--ease-out)}
 .d-label.fold:active{opacity:.6}
@@ -65,11 +68,9 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 .avatar{flex:none;width:3rem;height:3rem;border-radius:50%;background:var(--g-circle);box-shadow:var(--rim);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);display:grid;place-items:center;font-weight:500;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .avatar:active{transform:scale(.97);opacity:.7}
 /* Hauptfläche */
-.main{position:absolute;inset:0;bottom:auto;top:var(--vvt,0px);height:var(--vvh,100%);display:flex;flex-direction:column;background:var(--page);transition:transform 250ms var(--ease-out),border-radius 250ms var(--ease-out),box-shadow 250ms var(--ease-out),height 250ms cubic-bezier(.32,.72,0,1),top 250ms cubic-bezier(.32,.72,0,1);overflow:hidden}
-.main::after{content:"";position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity 250ms var(--ease-out)}
-body.drawer-open .main{transform:translateX(var(--dw));border-radius:3.5rem 0 0 3.5rem;box-shadow:-.333px 0 0 0 #414141}
-body.drawer-open{background:var(--drawer)}
-body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.6);pointer-events:auto}
+.main{position:absolute;inset:0;bottom:auto;top:var(--vvt,0px);height:var(--vvh,100%);display:flex;flex-direction:column;z-index:1;isolation:isolate;background:var(--page);transition:transform 250ms var(--ease-out),height 250ms cubic-bezier(.32,.72,0,1),top 250ms cubic-bezier(.32,.72,0,1);overflow:hidden}
+.main::after{content:"";position:absolute;inset:0;z-index:20;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity 250ms var(--ease-out),visibility 0s 250ms}
+body.drawer-open .main::after{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .fade{position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 4.75rem);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:linear-gradient(rgb(var(--page-rgb) / .78),rgb(var(--page-rgb) / .6) env(safe-area-inset-top,0px),rgb(var(--page-rgb) / 0));-webkit-mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(#000 calc(100% - 1.75rem),transparent);pointer-events:none;z-index:5}
 .hb{position:absolute;top:var(--top);left:1rem;z-index:6}
 .hbar{position:absolute;top:var(--top);right:1rem;z-index:7;display:flex;gap:.5rem;align-items:flex-start}
@@ -440,7 +441,7 @@ img,svg{-webkit-user-drag:none}
 .cmp-head{font-size:.8125rem;color:var(--text-2);font-variant-numeric:tabular-nums;padding-bottom:.375rem}
 .cmp-text{white-space:pre-wrap;overflow-wrap:anywhere;font:400 .8125rem/1.45 ui-monospace,Menlo,monospace;max-height:16rem;overflow-y:auto;overscroll-behavior:contain;user-select:text;-webkit-user-select:text}
 .cmp-text.bad{color:var(--err)}
-@media (prefers-reduced-motion:reduce){.msg{transition:opacity 200ms var(--ease-out);transform:none}@starting-style{.msg{transform:none}}.thinking path,.thinking circle,.thinking span{animation:none}.thinking span{color:var(--text-2);-webkit-text-fill-color:currentColor;background:none}.sheet,.main{transition-duration:0ms}.chip,.thumb b{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.msg{transition:opacity 200ms var(--ease-out);transform:none}@starting-style{.msg{transform:none}}.thinking path,.thinking circle,.thinking span{animation:none}.thinking span{color:var(--text-2);-webkit-text-fill-color:currentColor;background:none}.sheet,.main{transition-duration:0ms}.drawer{transform:none;opacity:0;transition:opacity 200ms ease,visibility 0s 200ms}body.drawer-open .drawer{opacity:1;transition-delay:0s}.chip,.thumb b{transform:none!important}}
 .pv{position:fixed;inset:0;z-index:60;background:var(--page);opacity:0;transform:scale(.98);transition:opacity 200ms var(--ease-out),transform 200ms var(--ease-out)}
 .pv.on{opacity:1;transform:none}
 .pv-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;padding:calc(var(--top,.5rem) + 3.75rem) .75rem calc(env(safe-area-inset-bottom,0px) + 1.5rem)}
@@ -747,17 +748,15 @@ html.voll,html.voll body{height:100vh}
 /* Kopfknöpfe 8 pt tiefer (wie in der alten Version): unterhalb der obersten Zone, in der iOS 27 abdunkelt */
 html.voll{--top:calc(env(safe-area-inset-top,0px) + .5rem)}
 html.voll .drawer,html.voll .edge{bottom:auto;height:100vh}
+html.voll .drawer{height:calc(100vh - 1rem)}
 html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom:auto;height:100vh}
 html.voll .sheet{bottom:calc(100% - 100vh)}
 /* Offene Tastatur: die Seitenleiste ist nur so hoch wie das sichtbare Fenster, sonst liegt das Suchfeld dahinter */
-html.kb .drawer{top:var(--vvo,0px);bottom:auto;height:var(--vvh,100%);padding-bottom:.75rem}
+html.kb .drawer{top:calc(var(--vvo,0px) + .5rem);bottom:auto;height:calc(var(--vvh,100%) - 1rem);padding-bottom:.75rem}
 /* Die Hauptfläche folgt 100vh wie Seitenleiste und Sheets: meldet iOS das Fenster zu kurz (innerHeight 812 statt 874), schaute sonst die Seitenleiste unter der Tab-Leiste hervor */
 html.voll .main{height:var(--vvh,100vh)}
 /* iPhone-App, die unter der Statusleiste beginnt: kein Zusatzabstand oben, sonst sitzt alles 8 pt tiefer als in Claude */
 html.bar{--top:0px}
-/* Beginnt die Fläche erst unter der Statusleiste, läuft die Ecke oben als eigener, kleinerer Bogen (40 pt), damit sie am Menüknopf vorbeiläuft */
-html.bar body.drawer-open .main{border-top-left-radius:2.5rem;box-shadow:none}
-html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .333px .333px 0 0 #414141,inset .333px -.333px 0 0 #414141}
 /* Maße aus Claude-Screenshots: Tab-Pille 68 × 44, Symbole kleiner, Stopp-Quadrat 12 pt */
 .tabbar .ti{width:1.5rem;height:1.5rem}
 .tabbar button::before{content:"";position:absolute;opacity:0;inset:50% auto auto 50%;transition:opacity 90ms ease,transform 90ms ease;transform:scale(.8);width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:var(--r-pill);background:var(--raised)}
@@ -781,7 +780,7 @@ html.bar body.drawer-open .main::after{border-radius:inherit;box-shadow:inset .3
 #form .send .ic.stop rect{fill:#f0f0f0}
 .d-search input::placeholder{color:var(--label)}
 /* Glanzrand wie in Claude: oben und unten gleich, Zeile für Zeile nach den gemessenen Werten */
-.d-search,.d-bottom .avatar{background:var(--surface);box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none}
+.d-search,.d-bottom .avatar{background:rgba(255,255,255,.1);box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none}
 .d-new{color:var(--raised);background:linear-gradient(var(--mark),var(--mark) 50%,var(--mark));box-shadow:inset 0 .667px 0 #fff,inset 0 -.667px 0 #fff}
 .d-bottom .gearc{width:1.229rem}
 /* Stopp wie in Claude: grauer Kreis mit hellem Quadrat */
