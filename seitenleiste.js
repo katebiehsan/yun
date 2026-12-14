@@ -41,10 +41,8 @@ export function warn(text) { add("error", esc(text)); toBottom(true); }
 export const persist = (...list) => { list = list.filter((c) => c && !c.temp); return list.length ? ready.then(() => S.vault.save(list, S.chats)).catch(() => warn(SAVE_FAILED)) : Promise.resolve(); };
 export const isTemp = () => (S.cur ? !!S.cur.temp : S.temp);
 export function markTemp() {
-  const on = isTemp(), pill = $("incog");
+  const on = isTemp();
   document.body.classList.toggle("temp", on); document.documentElement.classList.toggle("temp", on);
-  if (S.cur) delete pill.dataset.x; else pill.dataset.x = "1";   /* nach der ersten Nachricht ist der Zustand fest: nur vor der ersten kann ein Tipp ihn beenden */
-  pill.setAttribute("aria-label", S.cur ? "Inkognito-Chat" : "Inkognito beenden");
   document.querySelector('meta[name="theme-color"]').content = "#000000";   /* Inkognito hat denselben Hintergrund wie sonst, so bleibt auch die Statusleiste passend */
   $("newBtn").hidden = !S.cur;
   $("moreBtn").hidden = !S.cur;               /* das Menü wirkt nur auf einen bestehenden Chat */
@@ -176,6 +174,7 @@ export function openChat(id) {
   stopSpeaking();
   S.tabs?.show("chat");
   S.draft = { files: [] };
+  chat.classList.add("still");
   chat.innerHTML = "";
   let lastModel = "", lastUser = null;
   for (const m of c.messages) {
@@ -193,6 +192,7 @@ export function openChat(id) {
   setDrawer(false); renderList(); renderFiles();
   leave(prev); markTemp(); setBusy(); loadText();
   toBottom(true);
+  requestAnimationFrame(() => requestAnimationFrame(() => chat.classList.remove("still")));
 }
 export function newChat() {
   saveText();
@@ -278,7 +278,6 @@ const endMd = () => {
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startSeitenleiste() {
-  $("incog").addEventListener("click", () => { if (S.cur || !S.temp) return; S.temp = false; markTemp(); });
   GH_X_ROT.forEach(v => { v[0] = sq(v[0]); }); GH_X_OP.forEach(v => { v[0] = sq(v[0]); });
   $("ghostBtn").addEventListener("click", () => { if (S.cur) return; S.temp = !S.temp; markTemp(); flyGhost(S.temp); });
   $("dLabel").addEventListener("click", togglePins);
@@ -309,7 +308,7 @@ export function startSeitenleiste() {
       if (blocked()) return null;
       return "drawer";
     };
-    const target = (m) => (m === "page" ? $("pBody") : m === "view" ? $("view") : main);
+    const target = (m) => (m === "page" ? $("pBody") : main);
     edge.addEventListener("pointerdown", (e) => {
       if (g) return;                                  /* weitere Finger ignorieren */
       g = { mode: modeNow(), x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, live: false, id: e.pointerId };
@@ -325,7 +324,6 @@ export function startSeitenleiste() {
         const t = target(g.mode);
         t.getAnimations().forEach((x) => x.cancel());
         t.style.transition = "none";
-        if (g.mode === "view") body.classList.add("pushing");
       }
       const w = g.w = g.mode === "drawer" ? Math.min(innerWidth * 0.886, 22.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) : innerWidth;
       g.dx = Math.max(0, Math.min(dx, w)) + (dx > w ? (dx - w) * 0.35 : 0);
@@ -350,11 +348,6 @@ export function startSeitenleiste() {
         return;
       }
       t.style.transition = ""; t.style.transform = "";
-      if (s.mode === "view") {
-        if (go) S.tabs.show("chat", { from: s.dx });
-        else t.animate([{ transform: `translateX(${s.dx}px)` }, { transform: "none" }], { duration: 250, easing: EASE }).finished.then(() => body.classList.remove("pushing"), () => body.classList.remove("pushing"));
-        return;
-      }
       if (!go) { t.animate([{ transform: `translateX(${s.dx}px)` }, { transform: "none" }], { duration: 250, easing: EASE }); return; }
       t.animate([{ transform: `translateX(${s.dx}px)` }, { transform: "translateX(100%)" }], { duration: 200, easing: EASE, fill: "forwards" })
         .finished.then(() => backPage(true), () => {});

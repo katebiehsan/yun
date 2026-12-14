@@ -211,13 +211,15 @@ export function startEingabe() {
      Darum füllt die App genau das sichtbare Fenster der Tastaturhöhe; Werte bleiben leer, solange keine Tastatur da ist. */
   try {
     const vv = window.visualViewport, root = document.documentElement;
+    let closing = false, back = 0;
     const sync = () => {
-      const open = vv.height < innerHeight - 120;
+      const open = !closing && vv.height < innerHeight - 120;
       root.classList.toggle("kb", open);
       /* Die App liegt absolut im Dokument: oben gehört deshalb die Lage des sichtbaren Fensters im Dokument hin (Verschiebung der Seite + Versatz
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
       if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
+      if (open) root.style.setProperty("--vvo", vv.offsetTop + "px"); else root.style.removeProperty("--vvo");   /* für feste Ebenen (Seitenleiste) */
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
     /* iOS meldet das Fenster beim ersten Antippen oft erst nach über einer Sekunde neu: bis dahin steckte das Feld hinter der Tastatur und die Seite sprang.
@@ -230,6 +232,17 @@ export function startEingabe() {
       tick();
     };
     input.addEventListener("focus", watch); input.addEventListener("blur", watch); document.addEventListener("focusin", watch);
+    /* Schließen in einem Schritt: verliert die Eingabe ihre Tastatur-Form, fährt die Fläche gleich mit nach unten,
+       statt erst auf die spätere Meldung von iOS zu warten (sonst klappt erst das Feld zu und rutscht dann) */
+    let typed = false;
+    new MutationObserver(() => {
+      const t = document.body.classList.contains("typing");
+      if (t === typed) return;
+      typed = t; clearTimeout(back);
+      closing = !t && !document.activeElement?.matches?.("input, textarea");
+      sync();
+      if (closing) back = setTimeout(() => { closing = false; sync(); }, 700);
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     /* Web-App: Die Seite selbst darf sich nie mit dem Finger verschieben lassen. Sonst blendet iOS oben seinen Weichzeichner über Knöpfe und 云
        und schiebt beim Tippen alles mit. Gesperrt wird nur, wenn unter dem Finger nichts liegt, das selbst scrollen kann (Chat, Listen, Felder). */
     if (navigator.standalone) document.addEventListener("touchmove", (e) => {
@@ -269,7 +282,7 @@ export function startEingabe() {
   addEventListener("pagehide", flush);
   loadText();
   input.addEventListener("input", () => { clearTimeout(weighTimer); weighTimer = setTimeout(() => S.coach?.render(), 400); });
-  input.addEventListener("focus", () => setTimeout(() => toBottom(true), 300));
+  input.addEventListener("focus", () => { const end = S.stick; setTimeout(() => { if (end) toBottom(true); }, 300); });   /* wer oben liest, bleibt oben */
   /* Return: Mit Bildschirmtastatur (iPhone, iPad ohne Tastatur) macht es einen Zeilenumbruch, wie in Claude. Mit Hardware-Tastatur
      oder am Desktop sendet Enter; ⌘+Enter und Strg+Enter senden immer, Umschalt+Enter macht immer einen Umbruch. */
   input.addEventListener("keydown", (e) => {

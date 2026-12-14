@@ -39,6 +39,17 @@ function sourceList(sources) {
 export function botHtml(m) {
   return stepsHtml(m) + thinkBox(m.think, m.thinkSec) + render(m.content) + sourceList(m.sources) + metaHtml(m);
 }
+/* Fertige Antwort zeichnen. Steht schon ein Widget da, bleibt sein Rahmen stehen: neu einsetzen würde es
+   neu laden (es flackert, Eingaben darin wären weg). Nur der Rest ringsum wird ersetzt. */
+function finishBot(bot, m) {
+  const box = bot._rb, s = box?._s; delete bot._rb;
+  if (!s || !box.contains(s.head) || !s.head.querySelector("iframe.wdg") || m.content.length < s.cut) { bot.innerHTML = botHtml(m); return; }
+  s.k.innerHTML = ""; s.tail.innerHTML = render(m.content.slice(s.cut));
+  for (const n of [...bot.childNodes]) if (n !== box) n.remove();
+  box.className = "sx";
+  box.insertAdjacentHTML("beforebegin", stepsHtml(m) + thinkBox(m.think, m.thinkSec));
+  box.insertAdjacentHTML("afterend", sourceList(m.sources) + metaHtml(m));
+}
 /* Infozeile: kurz Modell und Kosten (plus Warnungen), alles Weitere beim Antippen */
 function metaHtml(m) {
   if (!m.meta) return "";
@@ -452,7 +463,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (!c.temp && !c.named && c.messages.length === 2 && c.title === q.slice(0, 48) && !stopped && !broken) { c.named = true; autoTitle(c, q, out); }
   const tail = () => {
     persist(c); renderList();
-    if (visible && S.cur === c) { delete bot._rb; bot.innerHTML = botHtml(answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
+    if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
   };
   filed.length ? Promise.allSettled(filed).then(tail) : tail();
 }
