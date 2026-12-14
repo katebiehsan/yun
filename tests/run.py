@@ -470,6 +470,8 @@ async def main():
             st = await pg.evaluate("[document.querySelectorAll('#files .att').length, document.querySelectorAll('.msg.user:last-of-type .matt .att img, .msg.user.has-att .matt .att img').length > 0, [...document.querySelectorAll('.msg.user .utext')].pop()?.textContent, window.__calls.at(-1).messages[0].content.includes('<datei name='), window.__calls.at(-1).messages.some(m => 'files' in m)]")
             t.ok(st == [0, True, "Was steht auf dem Blatt?", True, False], f"Nach dem Senden: Eingabe leer, Bild in der Nachricht, Datei geht mit ({st})")
             t.ok(await pg.get_attribute("#send", "aria-label") == "Diktieren", "Leerer Knopf diktiert wieder")
+            form = await pg.evaluate("(()=>{const i=[...document.querySelectorAll('.msg.user .matt .att img')].pop();return [i.naturalWidth/i.naturalHeight, i.offsetWidth/i.offsetHeight, i.offsetWidth]})()")
+            t.ok(abs(form[0] - form[1]) < 0.02 and form[2] <= 240, f"Vorschau in der Nachricht behält das Seitenverhältnis ({form})")
             await pg.screenshot(path="/tmp/shots/29d-gesendet.png")
             await pg.evaluate("window.__plan.push({chunks:[{content:'Immer noch da.'}]})")
             await send(pg, "Und jetzt?"); await idle(pg)

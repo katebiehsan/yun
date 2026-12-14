@@ -54,7 +54,7 @@ async function makeThumb(rec) {
   let open = null;
   try {
     open = await openPdf(src);
-    rec.thumb = await renderPage(open.pdf, 1, 320, 0.7);
+    rec.thumb = await renderPage(open.pdf, 1, 720, 0.7);   /* reicht für die Vorschau in der Nachricht */
     if (await getFile(rec.id)) await putFile(rec);        /* inzwischen gelöscht: nicht wieder anlegen */
     renderFiles();
   } catch {} finally { open?.task.destroy(); }
@@ -168,9 +168,9 @@ export async function renderFiles() {
   if (run !== drawRun) return;
   const els = list.map(([id, r]) => fileTile(`c:${id}`, id, r, () => { ocr.get(id)?.ctrl.abort(); detach(ctx(), [id]); if (S.cur?.files === own) persist(S.cur); renderFiles(); }));
   for (const j of reading.filter((x) => x.files === own).sort((a, b) => !!a.error - !!b.error)) {
-    const drop = () => { j.ctrl.abort(); reading.splice(reading.indexOf(j), 1); renderFiles(); };
+    const drop = () => { j.ctrl.abort(); reading.splice(reading.indexOf(j), 1); unpreview(j); renderFiles(); };
     if (j.error) els.unshift(errorChip(j, drop));        /* Fehler vorn, damit du sie siehst */
-    else els.push(paint(tile(j.key), { name: j.name, busy: true, step: short(j.step), onX: drop }));
+    else els.push(paint(tile(j.key), { name: j.name, src: j.src, busy: true, step: short(j.step), onX: drop }));
   }
   fill($("files"), els);
   syncSend();
@@ -230,6 +230,7 @@ function projectPicker() {
 }
 let importQueue = Promise.resolve(), jobNo = 0;
 const AUTO_PAGES = 4;                /* bis dahin liest Yún von selbst (höchstens ca. 5 ct) */
+const unpreview = (job) => { if (job.src) { const url = job.src; job.src = ""; setTimeout(() => URL.revokeObjectURL(url), 1000); } };
 const takeFiles = (e) => {
   const picked = [...e.target.files]; e.target.value = "";
   attach(picked);
@@ -238,6 +239,7 @@ function attach(picked) {
   const files = ctx().files;
   for (const file of picked) {
     const job = { key: `job${++jobNo}`, name: file.name, files, step: "…", ctrl: new AbortController(), error: "" };
+    if (isImage(file)) job.src = URL.createObjectURL(file);
     reading.push(job);
     importQueue = importQueue.then(async () => {
       if (isImage(file)) { try { job.step = "Foto"; renderFiles(); return await runImport(await photoToJpeg(file), job); } catch (x) { job.error = String(x?.message || "Foto lässt sich nicht lesen."); renderFiles(); return; } }
@@ -248,7 +250,7 @@ function attach(picked) {
 }
 async function runImport(file, job) {
   if (job.ctrl.signal.aborted) return;
-  const drop = () => { const i = reading.indexOf(job); if (i >= 0) reading.splice(i, 1); };
+  const drop = () => { const i = reading.indexOf(job); if (i >= 0) reading.splice(i, 1); unpreview(job); };
   try {
     const rec = await importFile(file, job.ctrl.signal, (step) => { if (job.step !== step) { job.step = step; renderFiles(); } });
     if (job.ctrl.signal.aborted) return;
@@ -256,6 +258,8 @@ async function runImport(file, job) {
     let total = 0;
     for (const id of job.files) if (id !== rec.id) total += tokens((await load(id)) || { docs: [] });
     if (total + tokens(rec) > MAX_CONTEXT) throw new Error(`Zu groß: zusammen über ${num(MAX_CONTEXT)} Tokens. Bitte aufteilen.`);
+    await makeThumb(rec);                        /* Kachel springt nicht erst auf das Symbol zurück */
+    if (job.ctrl.signal.aborted) return;
     drop();
     if (!job.files.includes(rec.id)) job.files.push(rec.id);
     const owner = S.chats.find((c) => c.files === job.files); if (owner) persist(owner);
