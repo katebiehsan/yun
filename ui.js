@@ -116,7 +116,7 @@ export function closePop(now = false) {
   pop = null; document.removeEventListener("keydown", p.key);
   if (now || calm()) { p.layer.remove(); return; }
   p.layer.classList.remove("on");
-  setTimeout(() => p.layer.remove(), 160);
+  setTimeout(() => p.layer.remove(), 200);
 }
 export function anchorMenu(anchor, items) {
   closePop(true);

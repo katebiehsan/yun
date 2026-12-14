@@ -50,5 +50,3 @@ $("hints").prepend(netLine);
 const markNet = () => { netLine.hidden = navigator.onLine !== false; };
 addEventListener("online", markNet); addEventListener("offline", markNet); markNet();
 renderList(); renderFiles();
-
-setTimeout(() => document.documentElement.classList.remove("boot"), 2000);
