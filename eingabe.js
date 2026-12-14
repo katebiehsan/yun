@@ -6,7 +6,7 @@ import { $, chat, input, send, store, calm, toBottom, S } from "./state.js";
 import { persist, isTemp, modelOf, newChat, isDrawer, setDrawer } from "./seitenleiste.js";
 import { markThink } from "./einstellungen.js";
 import { jobs, keepAwake, onSubmit } from "./stream.js";
-import { ctx, isOpen } from "./anhaenge.js";
+import { ctx, isOpen, pending } from "./anhaenge.js";
 import { skills } from "./dienste.js";
 
 /* Eingabefeld an den Text anpassen */
@@ -149,7 +149,7 @@ export function setInput(v) { input.value = v; fit(); saveText(); markSend(); }
 
 /* Sendeknopf: läuft eine Antwort und steht Text im Feld, reiht der Pfeil ein; sonst stoppt er */
 export function markHas() {
-  const has = !!input.value.trim() || S.busy || ctx().files.length > 0;
+  const has = !!input.value.trim() || S.busy || pending().length > 0;
   box.classList.toggle("has", has);
   const rec = box.classList.contains("rec");
   $("send").inert = rec && box.classList.contains("sending");
@@ -158,7 +158,7 @@ export function markSend() {
   markHas();
   const stop = S.busy && !input.value.trim();
   send.classList.toggle("stop", stop);
-  const dictate = !S.busy && !input.value.trim() && !ctx().files.length;   /* leerer Kreis startet das Diktieren (siehe onSubmit) */
+  const dictate = !S.busy && !input.value.trim() && !pending().length;   /* leerer Kreis startet das Diktieren (siehe onSubmit) */
   send.setAttribute("aria-label", stop ? "Stopp" : S.busy ? "In die Warteschlange" : dictate ? "Diktieren" : "Senden");
 }
 /* "/" im leeren Feld: Skill-Liste wie bei Claude. Tippen filtert, ein Tipp (oder Enter) setzt den Skill für diesen Chat. */
@@ -265,7 +265,7 @@ export function startEingabe() {
     if (!m || String(getSelection()) || e.target.closest("a,button")) return;
     const users = chat.querySelectorAll(".msg.user"), pair = lastPair(S.cur);
     const last = m === users[users.length - 1] && pair && !jobs.has(S.cur);
-    popMenu(m, [...(last ? [["pencil", "Bearbeiten", () => startEdit(S.cur)]] : []), ["document-on-document", "Kopieren", () => copyText(m.textContent)]]);
+    popMenu(m, [...(last ? [["pencil", "Bearbeiten", () => startEdit(S.cur)]] : []), ["document-on-document", "Kopieren", () => copyText((m.querySelector(".utext") || m).textContent)]]);
   });
   input.addEventListener("input", () => { fit(); markSend(); });
   input.addEventListener("input", renderSlash);

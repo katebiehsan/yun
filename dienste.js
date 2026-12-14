@@ -40,13 +40,13 @@ export function startDienste() {
     skills: () => skills.all(), num, tokens, load, cents,
     price: (t) => `mit ${MODELS[S.choice].short} ca. ${cents(t * MODELS[S.choice].inUsd / 1e4)}`,
     info: (r) => { const open = openPages(r).length; return `${sizeOf(r)} · ${num(tokens(r))} Tokens${open ? ` · ${open} nicht gelesen` : ""}`; },
-    changed: () => { S.coach?.render(); S.tabs?.refresh(); },
+    changed: () => { S.coach?.render(); S.tabs?.refresh(); renderList(); },
     showTab: () => S.tabs.show("projects"),
     showUni: () => S.tabs.show("uni"),
     chats: (id) => S.chats.filter((c) => c.project === id),
     openChat,
     start: (id, skill) => {
-      newChat(); S.draft.project = id; S.draft.fromProject = true; S.draft.include = { sums: null, files: [] }; if (skill) S.draft.skill = skill;
+      newChat(); S.draft.project = id; S.draft.fromProject = true; if (skill) S.draft.skill = skill;
       setSheet(false); setDrawer(false); S.coach.render(); markThink();
     },
     importFile: async (file, step) => {

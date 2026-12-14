@@ -16,7 +16,7 @@ import { fcKey, fcSet, fcValid } from "./firecrawl.js";
 import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
-import { ctx, recs, load, cents, renderFiles, setFileSheet } from "./anhaenge.js";
+import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, cmenu, kal, kartei } from "./dienste.js";
 
 /* Menü */
@@ -164,7 +164,7 @@ async function prepareBackup() {
   await Promise.all([projects.ready, memory.ready]);
   const ids = [...new Set([...S.chats.flatMap((c) => c.files || []), ...projects.usedFiles()])];
   const list = await Promise.all(ids.map((id) => load(id)));
-  backupFiles = list.filter(Boolean).map((r) => ({ ...r, docs: r.docs.map(({ data, ...d }) => d) }));
+  backupFiles = list.filter(Boolean).map(({ orig, ...r }) => ({ ...r, docs: r.docs.map(({ data, ...d }) => d) }));
 }
 function bkState() {
   prepareBackup().catch(() => {});
@@ -347,12 +347,12 @@ async function importSecondBrain(daten) {
 /* Dateien auf dem Gerät: bleiben, bis du sie löschst (Vorlesungs-PDFs löscht die Nachbereitung selbst) */
 async function showFiles() {
   const list = await listFiles().catch(() => []);
-  const bytes = (r) => r.docs.reduce((n, d) => n + (d.data?.byteLength || d.data?.length || 0), 0) + r.docs.reduce((n, d) => n + d.pages.reduce((m, p) => m + p.text.length, 0), 0);
+  const bytes = (r) => (r.orig?.byteLength || 0) + r.docs.reduce((n, d) => n + (d.data?.byteLength || d.data?.length || 0), 0) + r.docs.reduce((n, d) => n + d.pages.reduce((m, p) => m + p.text.length, 0), 0);
   const mb = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
   const where = (id) => [...S.chats.filter((c) => (c.files || []).includes(id)).map((c) => c.title), ...projects.list().filter((p) => p.files.includes(id)).map((p) => `Projekt ${p.name}`)];
   const total = list.reduce((n, r) => n + bytes(r), 0);
   const drop = async (id) => {
-    for (const c of S.chats) if ((c.files || []).includes(id)) { c.files = c.files.filter((x) => x !== id); persist(c); }
+    for (const c of S.chats) if ((c.files || []).includes(id)) { detach(c, [id]); persist(c); }
     let touched = false;
     for (const p of projects.list()) if (p.files.includes(id)) { p.files = p.files.filter((x) => x !== id); touched = true; }
     if (touched) await projects.save();

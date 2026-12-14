@@ -7,13 +7,14 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MIN = 1, MAX = 3;
 let open = null;
 
-export async function showPdf(blob, name, title) {
+/* photo: ein Bild, mittig. more: Knopf für das, was zur Datei noch dazugehört (Datei-Sheet). */
+export async function showPdf(blob, name, title, { photo, more } = {}) {
   open?.close(true);
   const view = document.createElement("div");
-  view.className = "pv"; view.setAttribute("role", "dialog"); view.setAttribute("aria-label", `Vorschau ${title || name}`);
+  view.className = photo ? "pv photo" : "pv"; view.setAttribute("role", "dialog"); view.setAttribute("aria-label", `Vorschau ${title || name}`);
   view.innerHTML = `<div class="pv-scroll"><div class="pv-pages"></div></div>
     <div class="pv-head"><button type="button" class="circle pv-x" aria-label="Schließen"><svg class="ic"><use href="#sf-xmark"/></svg></button>
-    <span class="pv-title"></span><button type="button" class="circle pv-share" aria-label="Teilen oder speichern"><svg class="ic"><use href="#sf-square-and-arrow-up"/></svg></button></div>`;
+    <span class="pv-title"></span>${more ? '<button type="button" class="circle pv-more" aria-label="Details zur Datei"><svg class="ic"><use href="#sf-ellipsis"/></svg></button>' : ""}<button type="button" class="circle pv-share" aria-label="Teilen oder speichern"><svg class="ic"><use href="#sf-square-and-arrow-up"/></svg></button></div>`;
   view.querySelector(".pv-title").textContent = title || name.replace(/\.pdf$/, "");
   const scroll = view.querySelector(".pv-scroll"), pages = view.querySelector(".pv-pages");
   document.body.append(view);
@@ -34,6 +35,7 @@ export async function showPdf(blob, name, title) {
   open = { close };
   view.querySelector(".pv-x").addEventListener("click", () => close());
   view.querySelector(".pv-share").addEventListener("click", () => deliver(blob, name, true));
+  view.querySelector(".pv-more")?.addEventListener("click", () => { close(); more(); });
 
   /* Seiten in Bildschirmauflösung zeichnen; nach dem Zoomen schärfer nachzeichnen */
   const draw = async () => {

@@ -138,7 +138,7 @@ async function buildPdf(title, text, imgs = {}) {
 
 /* Teilen-Blatt (Dateien, Mail, AirDrop), sonst Download. "tap" = iOS verlangt dafür einen frischen Tipp. */
 export async function deliver(blob, name, second = false) {
-  const file = new File([blob], name, { type: "application/pdf" });
+  const file = new File([blob], name, { type: blob.type || "application/pdf" });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return "ok"; }
     catch (e) { if (e?.name === "AbortError") return "ok"; if (e?.name === "NotAllowedError" && !second) return "tap"; }
