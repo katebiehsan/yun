@@ -219,7 +219,6 @@ export function startEingabe() {
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
       if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
-      if (open) root.style.setProperty("--vvo", vv.offsetTop + "px"); else root.style.removeProperty("--vvo");   /* für feste Ebenen (Seitenleiste) */
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
     /* iOS meldet das Fenster beim ersten Antippen oft erst nach über einer Sekunde neu: bis dahin steckte das Feld hinter der Tastatur und die Seite sprang.
