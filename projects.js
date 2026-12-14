@@ -62,7 +62,7 @@ export function createProjects(app) {
   }
 
   /* Die Liste steht im Tab "Projekte" */
-  function showList() { viewing = null; closePage(); app.showTab(); }
+  function showList() { viewing = null; fromChat = null; closePage(); app.showTab(); }
   function toUni() { viewing = null; closePage(); app.showUni(); }
   const createNew = () => showNew((p) => showProject(p.id));
   /* Module (p.uni) stehen nur im Uni-Tab, hier nur freie Projekte */
@@ -161,8 +161,10 @@ export function createProjects(app) {
     out.push(more);
     return out;
   }
-  async function showProject(id, { still } = {}) {
+  let fromChat = null;   /* über den Kopfknopf im Chat geöffnet: Zurück führt wieder in den Chat */
+  async function showProject(id, { still, from } = {}) {
     const p = get(id); if (!p) return showList();
+    if (from === "chat") fromChat = id;
     viewing = null;
     const chats = app.chats(id).filter((c) => !c.archived).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const recap = p.uni ? app.skills().find((s) => s.id === "nachbereitung") : null;
@@ -174,7 +176,7 @@ export function createProjects(app) {
       chats.length ? heading("Chats") : null,
       chats.length ? group(...chats.map((c) => { const b = row({ lead: "message", title: c.title, cls: "prow", onClick: () => { closePage(); app.openChat(c.id); } }); if (c.ts) b.append(el("em.when", { text: ago(c.ts) })); return b; })) : null,
       chats.length ? null : emptyState("bubble-left-and-bubble-right", "Frag Yún alles", `Chats in diesem ${wordOf(p)} stehen hier.`),
-    ], { inline: true, back: homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
+    ], { inline: true, back: fromChat === p.id ? () => { fromChat = null; } : homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
   }
 
   /* Beim Tippen und beim Verlassen sichern */
@@ -368,7 +370,7 @@ export function createProjects(app) {
   function label(chat) {
     const x = picked(chat); if (!x) return null;
     const parts = [x.p.sums.length ? `${x.p.sums.length} ${x.p.sums.length === 1 ? "Eintrag" : "Einträge"}` : "", x.files.length ? `${x.files.length} ${x.files.length === 1 ? "Datei" : "Dateien"}` : ""].filter(Boolean);
-    return { name: x.p.name, sub: parts.join(", ") || "nur Anweisung" };
+    return { name: x.p.name, uni: !!x.p.uni, sub: parts.join(", ") || "nur Anweisung" };
   }
   async function showSelect(chat, changed) {
     const x = picked(chat); if (!x) return;

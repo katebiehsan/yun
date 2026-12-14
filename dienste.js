@@ -46,7 +46,7 @@ export function startDienste() {
     chats: (id) => S.chats.filter((c) => c.project === id),
     openChat,
     start: (id, skill) => {
-      newChat(); S.draft.project = id; S.draft.include = { sums: null, files: [] }; if (skill) S.draft.skill = skill;
+      newChat(); S.draft.project = id; S.draft.fromProject = true; S.draft.include = { sums: null, files: [] }; if (skill) S.draft.skill = skill;
       setSheet(false); setDrawer(false); S.coach.render(); markThink();
     },
     importFile: async (file, step) => {
@@ -100,14 +100,10 @@ export function startDienste() {
   });
   /* „Reparieren lassen“ unter einem kaputten Widget: Bitte steht fertig im Eingabefeld */
   addEventListener("yun:repair", (e) => { S.tabs.show("chat"); setInput(e.detail); input.focus(); });
-  S.coach = createCoach($("above"), {
-    project: () => projects.label(ctx()),
-    openProject: () => projects.showSelect(ctx(), () => { S.coach.render(); if (S.cur) persist(S.cur); }),
-    dropProject: () => {
-      if (S.busy) return;
-      const c = ctx(); delete c.project; delete c.include;
-      if (S.cur === c) persist(S.cur);
-    },
+  S.coach = createCoach($("above"), $("phead"), {
+    project: () => { const l = projects.label(ctx()); return l && { name: l.name, uni: l.uni, back: !S.cur && !!S.draft.fromProject }; },
+    openProject: () => projects.showProject(ctx().project, { from: "chat" }),
+    backToProject: () => projects.showProject(S.draft.project),
     chat: ctx,
     skill: (id) => skills.get(id),
     dropSkill: () => {
