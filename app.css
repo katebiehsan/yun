@@ -44,7 +44,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 @media (prefers-reduced-motion:reduce){.d-fold,.d-label.fold .ic{transition:none}}
 /* Chat gedrückt halten: Vorschau und Menü */
 .cm{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.75rem;padding:calc(env(safe-area-inset-top,0px) + 1rem) 1rem calc(env(safe-area-inset-bottom,0px) + 1rem);background:rgba(0,0,0,.56);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity 200ms var(--ease-out)}
-.cm-card{display:flex;flex:0 1 auto;max-height:28rem;min-height:0;width:min(100%,26rem);padding:1.25rem;border-radius:var(--r-group);background:var(--page);box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 12px 40px rgba(0,0,0,.4);transform-origin:left bottom;transition:transform 200ms var(--ease-out)}
+.cm-card{display:flex;flex-direction:column;flex:0 1 auto;max-height:28rem;min-height:0;width:min(100%,26rem);padding:1.25rem;border-radius:var(--r-group);background:var(--page);box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 12px 40px rgba(0,0,0,.4);transform-origin:left bottom;transition:transform 200ms var(--ease-out)}
 .cm-card strong{flex:none;font-size:1.0625rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cm-talk{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.75rem;margin-top:.75rem;overflow:hidden}
 .cm-talk.clipped{-webkit-mask-image:linear-gradient(transparent,#000 2rem);mask-image:linear-gradient(transparent,#000 2rem)}
