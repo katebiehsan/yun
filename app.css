@@ -552,7 +552,7 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .box.tall #input{padding:.5rem .625rem .25rem}
 .d-top{justify-content:flex-start;padding:0 .5rem}
 .d-name{color:var(--ink)}
-.d-name svg{display:block;width:3.875rem;height:auto}
+.d-name svg{display:block;width:2.5rem;height:auto}
 .d-bottom{gap:.75rem;padding:.75rem .5rem 0}
 .d-search{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;padding:0 1rem}
 .d-search .ic{flex:none;width:1rem;height:1rem;color:var(--text-2);--ic-b:1}
@@ -653,9 +653,9 @@ body.temp:not(.flying) #ghostBtn .x{opacity:1}
 #form .box.rec.sending .wavetxt{display:block;align-self:center;justify-self:center;font-size:.8125rem;color:rgba(227,227,227,.6);animation:chipIn 200ms var(--ease-out) both}
 .cwrap:has(.box.rec) #dict{display:none}
 .think2{position:relative;width:1.875rem;height:1.5rem;flex:none;margin:-.125rem 0 -.125rem -.125rem}
-.think2 b{position:absolute;height:2.5px;border-radius:1.25px;background:var(--mark);animation:think2 1.5s cubic-bezier(.45,0,.55,1) infinite}
-.think2 b:nth-child(1){top:5px;left:4px;width:22px}
-.think2 b:nth-child(2){top:16px;left:0;width:30px;animation-direction:reverse}
+.think2 b{position:absolute;height:3.4px;clip-path:polygon(0 0,25% 6%,75% 6%,100% 0,100% 100%,75% 94%,25% 94%,0 100%);background:var(--mark);animation:think2 1.5s cubic-bezier(.45,0,.55,1) infinite}
+.think2 b:nth-child(1){top:4.8px;left:6.4px;width:17.2px}
+.think2 b:nth-child(2){top:15.6px;left:-.3px;width:30.6px;animation-direction:reverse}
 @keyframes think2{0%,100%{transform:translateX(-4px);opacity:.35}50%{transform:translateX(4px);opacity:1}}
 @media (prefers-reduced-motion:reduce){.think2 b{animation:none;opacity:.7}}
 .steps summary .think2{width:30px;height:21px;margin:0;zoom:.45}
