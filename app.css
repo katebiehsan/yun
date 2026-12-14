@@ -74,7 +74,7 @@ body.drawer-open .main::after{opacity:1;background:rgba(0,0,0,.6);pointer-events
 .hb{position:absolute;top:var(--top);left:1rem;z-index:6}
 .hbar{position:absolute;top:var(--top);right:1rem;z-index:7;display:flex;gap:.5rem;align-items:flex-start}
 .hp{position:relative;display:flex;height:2.75rem;border-radius:var(--r-pill);box-shadow:var(--rim);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
-.hp button{width:2.75rem;height:2.75rem;display:grid;place-items:center;border-radius:50%;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
+.hp button{width:2.625rem;height:2.625rem;padding:0;display:grid;place-items:center;border-radius:50%;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .hp button:active{transform:scale(.97);opacity:.6}
 .hp button:disabled{opacity:.3}
 .menu{position:absolute;top:var(--top);right:1rem;z-index:7;width:15.625rem;max-width:calc(100% - 2rem);padding:.5rem 0;border-radius:var(--r-group);overflow:hidden;background:rgba(57,57,57,.8);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);opacity:0;transform:scale(.95);transform-origin:top right;pointer-events:none;visibility:hidden;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out),visibility 0s 160ms}
