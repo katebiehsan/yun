@@ -1,31 +1,14 @@
 /* Uni-Tab: der Lernort (aus der Startseite von Second Brain). Keine eigenen Daten: er zeigt die Projekte, die als
-   Uni-Modul markiert sind, mit Kalender, Fristen und Kartei. Von oben nach unten: was gerade läuft, jetzt lernen
-   (Fach wählen, 50/10-Timer), die nächste Frist, fällige Karten, diese Woche, Module. */
+   Uni-Modul markiert sind, mit Kalender, Fristen und Kartei. Von oben nach unten: was gerade läuft,
+   die nächste Frist, fällige Karten, diese Woche, Module. */
 import { el, row, group, heading, foot, emptyState, icon } from "./ui.js";
-import { store } from "./state.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
 
-const FZ = "yun.fokus", WORK = 50, PAUSE = 10;
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-
-/* Timer: gespeichert wird nur der Start; die Restzeit ergibt sich daraus, auch wenn Yún zu war (je Gerät) */
-function fokus() {
-  let f; try { f = JSON.parse(store.get(FZ) || "null"); } catch { f = null; }
-  if (!f?.start) return null;
-  const min = (Date.now() - f.start) / 60000;
-  if (min > 180 || min < 0) { store.del(FZ); return null; }
-  const phase = min < WORK ? "work" : min < WORK + PAUSE ? "pause" : "done";
-  const left = phase === "work" ? WORK - min : phase === "pause" ? WORK + PAUSE - min : 0;
-  const part = phase === "work" ? min / WORK : phase === "pause" ? (min - WORK) / PAUSE : 1;
-  return { mod: f.mod, round: f.round || 1, phase, left: Math.max(1, Math.ceil(left)), part: Math.min(1, Math.max(0, part)) };
-}
-const setFokus = (o) => { if (o) store.set(FZ, JSON.stringify(o)); else store.del(FZ); };
 
 /* app: { mods() → [{ id, kz, name, sem, aktiv }], kal, kartei, project(id) → Projekt, openProject(id), newProject(), refresh() } */
 export function createUni(app) {
   const { kal, kartei } = app;
-  const kzOf = (id) => app.mods().find((m) => m.id === id)?.kz || "";
-
   function statusSec() {
     const st = kal.status();
     if (!st) return null;
@@ -36,34 +19,6 @@ export function createUni(app) {
       return el("section.u-sec", {}, title, el("p.u-sub", { text: `noch ${minutesText(st.left)} · ${after}` }));
     }
     return el("section.u-sec", {}, el("div.u-st.dim", {}, el("span", { text: st.next.title })), el("p.u-sub", { text: `um ${st.next.start} · in ${minutesText(st.wait)}` }));
-  }
-
-  function startSec(mods) {
-    const f = fokus();
-    const chips = el("div.u-chips", { role: "group", "aria-label": "Fach wählen" }, ...mods.map((m) => {
-      const due = kartei.stats(m.id).due, on = f && f.phase !== "done" && f.mod === m.id;
-      return el(`button.u-chip${on ? ".on" : ""}`, { type: "button", "aria-pressed": String(!!on), onclick: () => {
-        const cur = fokus();
-        setFokus({ mod: m.id, start: Date.now(), round: cur && cur.mod === m.id && cur.phase === "done" ? cur.round + 1 : 1 });
-        app.refresh();
-      } }, m.kz, due ? el("small", { text: String(due), "aria-label": `${due} Karten fällig` }) : null);
-    }));
-    let info = null;
-    if (f) {
-      const n = Math.round((f.phase === "pause" ? PAUSE : WORK) / 5), x = f.part * n;
-      const segs = el("div.u-segs", { role: "progressbar", "aria-valuenow": String(Math.round(f.part * 100)) },
-        ...Array.from({ length: n }, (_, i) => el("span", {}, el("i", { style: `transform:scaleX(${Math.min(1, Math.max(0, x - i)).toFixed(3)})` }))));
-      const head = f.phase === "work" ? `${kzOf(f.mod) || "Lernen"} · Runde ${f.round}` : f.phase === "pause" ? "Pause · aufstehen, nicht aufs Handy" : `Runde ${f.round} geschafft`;
-      const due = kartei.stats(f.mod).due;
-      info = el(`div.u-fz${f.phase === "pause" ? ".pause" : ""}`, {},
-        el("div.u-fzt", {}, el("span", { text: head }), f.phase === "done" ? null : el("b", { text: `${f.left} Min.` })),
-        f.phase === "done" ? null : segs,
-        el("div.u-fza", {},
-          f.phase === "done" ? el("button.u-btn.p", { type: "button", text: "Nächste Runde", onclick: () => { setFokus({ mod: f.mod, start: Date.now(), round: f.round + 1 }); app.refresh(); } }) : null,
-          due && f.phase !== "pause" ? el("button.u-btn", { type: "button", text: `Karten · ${due}`, onclick: () => kartei.practice([f.mod], "due") }) : null,
-          el("button.u-stop", { type: "button", text: "Beenden", onclick: () => { setFokus(null); app.refresh(); } })));
-    }
-    return el("section.u-sec", {}, el("p.u-label", { text: "Jetzt lernen" }), chips, info);
   }
 
   function fristSec() {
@@ -104,7 +59,6 @@ export function createUni(app) {
     const sems = [...new Set(act.map((m) => m.sem).filter(Boolean))];
     return [
       statusSec(),
-      act.length ? startSec(act) : null,
       fristSec(),
       act.length ? el("section.u-sec", {}, el("button.u-big", { type: "button", disabled: !due, onclick: () => kartei.practice(act.map((m) => m.id), "due") }, due ? `Fällige Karten üben · ${due}` : "Keine Karten fällig")) : null,
       weekSec(),
@@ -116,7 +70,7 @@ export function createUni(app) {
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
   }
 
-  /* Solange der Tab offen ist, läuft die Anzeige mit (Timer, Statuszeile) */
+  /* Solange der Tab offen ist, läuft die Statuszeile mit */
   setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "uni") app.refresh(); }, 20_000);
   return { nodes };
 }
