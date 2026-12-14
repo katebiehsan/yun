@@ -16,7 +16,7 @@ import { fcKey, fcSet, fcValid } from "./firecrawl.js";
 import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
-import { ctx, recs, load, cents, renderFiles, setFileSheet, PROJECT_SVG } from "./anhaenge.js";
+import { ctx, recs, load, cents, renderFiles, setFileSheet } from "./anhaenge.js";
 import { skills, projects, artifacts, cmenu, kal, kartei } from "./dienste.js";
 
 /* Menü */
@@ -27,8 +27,8 @@ export function setMenu(on) {
     const pin = $("mPin"), proj = $("mProject");
     pin.querySelector("use").setAttribute("href", S.cur?.pinned ? "#sf-pin-slash" : "#sf-pin");
     pin.lastChild.textContent = S.cur?.pinned ? "Nicht mehr anpinnen" : "Anpinnen";
-    const has = S.cur?.project && projects.list().some((p) => p.id === S.cur.project);
-    proj.innerHTML = `${PROJECT_SVG}<span>${has ? "Projekt ändern" : "Zu Projekt hinzufügen"}</span>`;
+    const now = S.cur?.project && projects.list().find((p) => p.id === S.cur.project);
+    proj.innerHTML = `${icon("square-stack")}<span>${now ? (now.uni ? "Modul ändern" : "Projekt ändern") : "Zu Projekt hinzufügen"}</span>`;
   }
   for (const id of ["mPin", "mFind", "mShare", "mRename", "mProject"]) $(id).disabled = !S.cur;
   $("delChat").disabled = !S.cur;
@@ -53,7 +53,7 @@ export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet
 /* Anzahl rechts in den Zeilen, wie in den Einstellungen der Claude-App */
 function counts() {
   const n = (id, k) => { $(id).textContent = k ? String(k) : ""; };
-  n("projCount", projects.list().length); n("skillCount", skills.all().length); n("archCount", S.chats.filter((c) => c.archived).length);
+  n("projCount", projects.list().filter((p) => !p.uni).length); n("skillCount", skills.all().length); n("archCount", S.chats.filter((c) => c.archived).length);
 }
 /* Guthaben: nur beim Öffnen der Einstellungen abrufen; eine ältere Antwort überschreibt nie eine neuere */
 let creditRun = 0;

@@ -23,13 +23,19 @@ export function el(spec, props = {}, ...kids) {
 /* Zeile wie in den Einstellungen: Symbol, Titel, Unterzeile, rechts ein Haken oder Pfeil */
 export function row({ lead, title, sub, onClick, cls = "", pressed, check, chevron, disabled }) {
   const b = el(`button.opt${cls ? `.${cls}` : ""}`, { type: "button", onclick: onClick, disabled });
-  b.innerHTML = `${lead ? icon(lead, "lead") : ""}<span><strong></strong>${sub ? "<small></small>" : ""}</span>${check ? icon("checkmark") : ""}${chevron ? icon("chevron-right", "go") : ""}`;
+  b.innerHTML = `${lead ? icon(lead === "plus" ? "add" : lead, "lead") : ""}<span><strong></strong>${sub ? "<small></small>" : ""}</span>${check ? icon("checkmark") : ""}${chevron ? icon("chevron-right", "go") : ""}`;
   b.querySelector("strong").textContent = title;
   if (sub) b.querySelector("small").textContent = sub;
   if (pressed !== undefined) b.setAttribute("aria-pressed", String(!!pressed));
   return b;
 }
 export const group = (...rows) => el("div.seg", {}, ...rows);
+/* Auswahl eines Projekts: gibt es Module, stehen sie getrennt darüber */
+export function pickList(all, toRow) {
+  const mods = all.filter((p) => p.uni), rest = all.filter((p) => !p.uni);
+  if (!mods.length) return rest.length ? [group(...rest.map(toRow))] : [];
+  return [heading("Module", true), group(...mods.map(toRow)), rest.length ? heading("Projekte") : null, rest.length ? group(...rest.map(toRow)) : null];
+}
 export const heading = (text, first) => el(first ? "h2" : "h2.h2k", { text });
 export const emptyState = (name, title, text) => { const n = el("div.nil"); n.innerHTML = `${icon(name)}<b></b><p></p>`; n.querySelector("b").textContent = title; n.querySelector("p").textContent = text; return n; };
 export const foot = (text) => el("p.foot", { text });
@@ -123,7 +129,7 @@ export function anchorMenu(anchor, items) {
   const menu = el("div.pop-menu", { role: "menu" });
   for (const it of items) {
     if (it === "-") { menu.append(el("hr")); continue; }
-    const b = el("button", { type: "button", role: "menuitem", disabled: it.disabled, html: `${it.svg || icon(it.lead)}<span></span>` });
+    const b = el("button", { type: "button", role: "menuitem", disabled: it.disabled, html: `${icon(it.lead === "plus" ? "add" : it.lead)}<span></span>` });
     b.lastChild.textContent = it.title;
     b.addEventListener("click", () => { closePop(); it.onClick?.(); });
     menu.append(b);

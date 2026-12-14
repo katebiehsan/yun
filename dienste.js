@@ -41,6 +41,7 @@ export function startDienste() {
     info: (r) => { const open = openPages(r).length; return `${sizeOf(r)} · ${num(tokens(r))} Tokens${open ? ` · ${open} nicht gelesen` : ""}`; },
     changed: () => { S.coach?.render(); S.tabs?.refresh(); },
     showTab: () => S.tabs.show("projects"),
+    showUni: () => S.tabs.show("uni"),
     chats: (id) => S.chats.filter((c) => c.project === id),
     openChat,
     start: (id, skill) => {
@@ -80,7 +81,7 @@ export function startDienste() {
   });
   uni = createUni({
     mods: uniMods, kal, kartei, project: (id) => projects.get(id),
-    openProject: (id) => projects.showProject(id), newProject: () => projects.create(),
+    openProject: (id) => projects.showProject(id), newModule: () => projects.createModule(),
     refresh: () => S.tabs?.refresh(),
   });
   /* Karteikarten im Chat: jeder fertige ```karten-Block wird zu Karten und landet in der Kartei des Projekts */

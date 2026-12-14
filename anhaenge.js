@@ -1,7 +1,7 @@
 /* Yún: Anhänge (Import, Chips, Datei-Sheet, Abschreiben, Vergleich) */
 import { getFile, putFile, importFile, openPdf, renderPage, openPages, canRead, allPages, tokens } from "./files.js";
 import { MODELS, READERS, MAX_CONTEXT } from "./models.js";
-import { openPage, closePage, anchorMenu, el, row, group, foot, confirmRow } from "./ui.js";
+import { openPage, closePage, anchorMenu, el, row, group, pickList, foot, confirmRow } from "./ui.js";
 import { createCompare, comparing, MAX_PAGES } from "./compare.js";
 import { esc } from "./markdown.js";
 import { ask } from "./api.js";
@@ -88,14 +88,13 @@ export function chatProject(c, id) {
   if (S.cur === c) persist(c);
   S.coach.render(); markThink(); S.tabs.refresh();
 }
-export const PROJECT_SVG = '<svg class="pj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 3H16.1M5.6 6.9H18.4"/><path d="M5.4 11.2H18.6A1.5 1.5 0 0 1 20.1 12.8L19.2 19A2.4 2.4 0 0 1 16.8 21.2H7.2A2.4 2.4 0 0 1 4.8 19L3.9 12.8A1.5 1.5 0 0 1 5.4 11.2Z"/></svg>';
 function plusMenu() {
   const pick = (input) => () => input.click();
   anchorMenu($("addBtn"), [
     { lead: "camera", title: "Kamera", onClick: pick($("camIn")) },
     { lead: "photo", title: "Fotos", onClick: pick($("imgIn")) },
     { lead: "document-on-document", title: "Dateien", onClick: pick($("fileIn")) },
-    { svg: PROJECT_SVG, title: "Projekt", onClick: () => projectPicker() },
+    { lead: "square-stack", title: "Projekt", onClick: () => projectPicker() },
     "-",
     { lead: "square-grid-2x2", title: "Konnektoren", onClick: () => { setSheet(true); setTimeout(() => $("fcIn").closest("label")?.scrollIntoView({ block: "center" }), 60); } },
     { lead: "text-document", title: "Skills", onClick: () => skills.showList() },
@@ -119,7 +118,7 @@ function projectPicker() {
   const c = ctx(), all = projects.list(), now = all.find((p) => p.id === c.project);
   const set = (id) => { chatProject(ctx(), id); closePage(); };
   openPage("Projekt", [
-    all.length ? group(...all.map((p) => row({ lead: "folder", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : set(p.id)) }))) : null,
+    ...pickList(all, (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : set(p.id)) })),
     all.length ? foot("Der Chat bekommt ab der nächsten Frage Anweisung und Zusammenfassungen des Projekts mit.") : foot("Noch kein Projekt."),
     group(
       now ? row({ lead: "xmark", title: "Aus dem Projekt nehmen", onClick: () => set(null) }) : null,
