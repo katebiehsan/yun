@@ -139,7 +139,7 @@ body.temp .empty svg{opacity:0}
 .composer{position:absolute;left:0;right:0;bottom:0;z-index:6;transition:opacity 250ms var(--ease-out),bottom 250ms cubic-bezier(.32,.72,0,1);padding:0 max(.75rem,calc((100% - 48rem)/2)) calc(env(safe-area-inset-bottom,0px) + .5rem)}
 .box{display:flex;flex-direction:column;background:var(--card);box-shadow:var(--rim)}
 /* Anhänge */
-.files{display:none;gap:.5rem;align-items:center;overflow-x:auto;overscroll-behavior:contain;padding:.375rem .375rem .5rem;scrollbar-width:none}
+.files{display:none;gap:.375rem;align-items:center;overflow-x:auto;overscroll-behavior:contain;padding:.375rem .375rem .5rem;scrollbar-width:none}
 .files:not(:empty){display:flex}
 .chip{display:flex;align-items:center;flex:none;max-width:min(17rem,82%);border-radius:var(--r-button);opacity:1;transform:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 @starting-style{.chip.new{opacity:0;transform:scale(.95)}}
@@ -1091,7 +1091,7 @@ body.wide[data-tab="artifacts"] #view .seg .opt strong,body.wide[data-tab="artif
 .att-doc b{max-width:100%;font-weight:400;font-size:.6875rem;line-height:1.2;color:var(--text-2);text-align:center;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .att.busy .att-main img{opacity:.35}
 .att.busy .att-doc{opacity:0}
-.att-ring{position:absolute;left:50%;top:50%;width:1.5rem;height:1.5rem;margin:-.75rem 0 0 -.75rem;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;display:none;pointer-events:none;animation:attspin .7s linear infinite}
+.att-ring{position:absolute;left:50%;top:50%;width:1.75rem;height:1.75rem;margin:-.875rem 0 0 -.875rem;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;display:none;pointer-events:none;animation:attspin .7s linear infinite}
 .att.busy .att-ring{display:block}
 @keyframes attspin{to{transform:rotate(1turn)}}
 .att-step,.att-kind{position:absolute;bottom:.25rem;font-size:.6875rem;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
@@ -1100,18 +1100,21 @@ body.wide[data-tab="artifacts"] #view .seg .opt strong,body.wide[data-tab="artif
 .att-step:empty,.att-kind:empty,.att.busy .att-kind{display:none}
 .att-warn{position:absolute;left:.375rem;top:.375rem;width:.5rem;height:.5rem;border-radius:50%;background:#f3cf58;box-shadow:0 0 0 2px #000;display:none;pointer-events:none}
 .att.warn .att-warn{display:block}
-.att-x{position:absolute;top:-.375rem;right:-.375rem;width:2.75rem;height:2.75rem;padding:.625rem;display:flex;align-items:flex-start;justify-content:flex-end}
+.att-x{position:absolute;top:-.375rem;right:-.375rem;width:2.75rem;height:2.75rem;padding:.75rem;display:flex;align-items:flex-start;justify-content:flex-end}
 .att-x[hidden]{display:none}
-.att-x i{display:grid;place-items:center;width:1.375rem;height:1.375rem;border-radius:50%;background:rgba(0,0,0,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform 160ms var(--ease-out)}
+.att-x i{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;transition:transform 160ms var(--ease-out)}
 .att-x:active i{transform:scale(.9)}
-.att-x .ic{width:.625rem;height:.625rem;color:#fff;--ic-b:4}
+.att-x .ic{width:.625rem;height:.625rem;color:#000;--ic-b:4}
 .msg.user.has-att{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;padding:0;border-radius:0;background:none;box-shadow:none}
 .has-att .utext{max-width:100%;padding:.625rem .875rem;border-radius:var(--r-group);background:var(--raised)}
 .has-att .utext:empty{display:none}
 .matt{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;max-width:19rem;white-space:normal}
 .matt[hidden]{display:none}
-.matt .att,.att-more{width:5.75rem;height:5.75rem}
-.matt .att:only-child{width:10rem;height:10rem}
+.matt .att,.att-more{width:6rem;height:8rem}
+/* Ein einzelnes Bild behält sein Seitenverhältnis */
+.matt .att:only-child{width:auto;height:auto}
+.matt .att:only-child .att-main img{width:auto;height:auto;min-width:6rem;min-height:6rem;max-width:15rem;max-height:20rem}
+.matt .att:only-child .att-doc{width:10rem;height:13rem}
 .att-more{border-radius:var(--r-button);background:var(--raised);font-size:1.25rem;font-weight:500;font-variant-numeric:tabular-nums;transition:transform 160ms var(--ease-out)}
 .att-more:active{transform:scale(.97)}
 .pv.photo .pv-scroll{display:flex;flex-direction:column}
