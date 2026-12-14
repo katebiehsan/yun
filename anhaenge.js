@@ -1,16 +1,16 @@
-/* Yún: Anhänge (Import, Chips, Datei-Sheet, Abschreiben, Vergleich) */
-import { getFile, putFile, importFile, openPdf, renderPage, openPages, canRead, allPages, tokens } from "./files.js";
+/* Yún: Anhänge (Import, Kacheln, Großansicht, Datei-Sheet, Abschreiben, Vergleich) */
+import { getFile, putFile, importFile, openPdf, renderPage, openPages, canRead, allPages, tokens, KEEP_ORIG } from "./files.js";
 import { MODELS, READERS, MAX_CONTEXT } from "./models.js";
-import { openPage, closePage, anchorMenu, el, row, group, pickList, foot, confirmRow } from "./ui.js";
+import { openPage, closePage, anchorMenu, el, row, group, pickList, foot } from "./ui.js";
 import { createCompare, comparing, MAX_PAGES } from "./compare.js";
 import { esc } from "./markdown.js";
 import { ask } from "./api.js";
 import { isImage, photoToJpeg } from "./photo.js";
 import { openCamera } from "./camera.js";
-import { $, input, send, store, getReader, reader, S } from "./state.js";
-import { persist, isTemp, markTemp, setDrawer } from "./seitenleiste.js";
+import { $, chat, input, send, store, getReader, reader, S } from "./state.js";
+import { persist, isTemp, markTemp, setDrawer, renderList } from "./seitenleiste.js";
 import { getKey, setSheet, needWorker, draggable, markThink } from "./einstellungen.js";
-import { markHas } from "./eingabe.js";
+import { markSend } from "./eingabe.js";
 import { skills, projects, dictation } from "./dienste.js";
 
 export const ctx = () => { if (S.cur) { S.cur.files ||= []; return S.cur; } return S.draft; };
@@ -26,68 +26,169 @@ export const num = (n) => n.toLocaleString("de-DE");
 const pagesWord = (n) => `${n} ${n === 1 ? "Seite" : "Seiten"}`;
 export const sizeOf = (r) => r.kind === "zip" ? `${r.docs.length} ${r.docs.length === 1 ? "Datei" : "Dateien"}` : pagesWord(r.docs[0].pages.length);
 export const blocked = () => { const own = ctx().files; return reading.some((j) => !j.error && j.files === own) || own.some((id) => ocr.has(id)); };
-export function syncSend() { send.disabled = !S.busy && blocked(); markHas(); }
+export function syncSend() { send.disabled = !S.busy && blocked(); markSend(); }
 
-/* Chips werden wiederverwendet, damit ein Tipp nicht ins Leere geht, während der Fortschritt läuft */
-const chips = new Map();
-function chip(key, title, sub, cls, onTap, onX) {
-  let el = chips.get(key);
-  if (!el) {
-    el = document.createElement("div");
-    el.innerHTML = '<button type="button" class="chip-main"><svg class="ic"><use href="#sf-text-document"/></svg><span><strong></strong><small></small></span></button><button type="button" class="chip-x" aria-label="Entfernen"><svg class="ic"><use href="#sf-xmark"/></svg></button>';
-    el.children[0].addEventListener("click", () => el.tap());
-    el.children[1].addEventListener("click", (e) => { e.stopPropagation(); el.drop(); });
-    el.className = "chip new"; chips.set(key, el);
-    el.addEventListener("transitionend", () => el.classList.remove("new"), { once: true });
-  }
-  el.className = `chip ${cls}${el.classList.contains("new") ? " new" : ""}`;
-  el.querySelector("strong").textContent = title;
-  el.querySelector("small").textContent = sub;
-  el.tap = onTap; el.drop = onX;
-  return el;
+/* Was schon mit einer Frage rausging, steht in deren Nachricht und nicht mehr in der Eingabe. Die Datei bleibt in c.files und geht weiter mit. */
+export const sent = (c) => new Set((c.messages || []).flatMap((m) => m.files || []));
+export const pending = (c = ctx()) => { const s = sent(c); return c.files.filter((id) => !s.has(id)); };
+/* Chats von früher: ihre Dateien gehören zur ersten Frage */
+export function adoptFiles(c) {
+  if (c.att) return;
+  c.att = 1;
+  const first = c.messages.find((m) => m.role === "user");
+  if (first && c.files?.length && !c.messages.some((m) => m.files)) first.files = [...c.files];
 }
+/* Aus dem Chat nehmen: aus den Unterlagen und aus den Nachrichten. c.files bleibt dasselbe Feld, laufende Importe hängen daran. */
+export function detach(c, ids) {
+  for (const id of ids) { const i = c.files?.indexOf(id) ?? -1; if (i >= 0) c.files.splice(i, 1); }
+  for (const m of c.messages || []) if (m.files) { m.files = m.files.filter((id) => !ids.includes(id)); if (!m.files.length) delete m.files; }
+}
+
+/* Großansicht: Fotos und PDFs, solange das Original da ist */
+export const viewable = (r) => (!r || r.kind === "zip" ? null : r.docs[0]?.data || r.orig || null);
+const thumbing = new Set();
+async function makeThumb(rec) {
+  const src = viewable(rec);
+  if (rec.thumb || !src || thumbing.has(rec.id)) return;
+  thumbing.add(rec.id);
+  let open = null;
+  try {
+    open = await openPdf(src);
+    rec.thumb = await renderPage(open.pdf, 1, 320, 0.7);
+    if (await getFile(rec.id)) await putFile(rec);        /* inzwischen gelöscht: nicht wieder anlegen */
+    renderFiles();
+  } catch {} finally { open?.task.destroy(); }
+}
+export async function openFile(id) {
+  const rec = await load(id); if (!rec) return;
+  const src = viewable(rec);
+  /* Ohne Original oder mit ungelesenen Seiten zählt das Datei-Sheet */
+  if (!src || (openPages(rec).length && !ocr.has(id))) return showFile(id);
+  input.blur(); setDrawer(false);
+  const { showPdf } = await import("./pdfview.js");
+  const photo = rec.kind === "foto";
+  showPdf(new Blob([src], { type: photo ? "image/jpeg" : "application/pdf" }), rec.name, rec.name.replace(/\.(pdf|jpe?g)$/i, ""), { photo, more: () => showFile(id) });
+}
+
+/* Kacheln werden wiederverwendet, damit ein Tipp nicht ins Leere geht, während der Fortschritt läuft */
+const tiles = new Map();
+function tile(key) {
+  let t = tiles.get(key);
+  if (!t) {
+    t = el("div.att.new");
+    t.innerHTML = '<button type="button" class="att-main"></button><i class="att-ring" aria-hidden="true"></i><small class="att-step"></small><small class="att-kind"></small><i class="att-warn" aria-hidden="true"></i><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
+    t.firstChild.addEventListener("click", () => t.tap?.());
+    t.lastChild.addEventListener("click", (e) => { e.stopPropagation(); t.drop?.(); });
+    t.addEventListener("transitionend", () => t.classList.remove("new"), { once: true });
+    tiles.set(key, t);
+  }
+  return t;
+}
+function paint(t, { name, src, kind = "", step = "", busy, warn, onTap, onX }) {
+  const [main, , stepEl, kindEl, , x] = t.children;
+  const want = src || `doc:${name}`;
+  if (t.shown !== want) {
+    t.shown = want;
+    if (src) { const img = new Image(); img.src = src; img.alt = ""; main.replaceChildren(img); }
+    else { main.innerHTML = '<span class="att-doc"><svg class="ic" aria-hidden="true"><use href="#sf-text-document"/></svg><b></b></span>'; main.querySelector("b").textContent = name; }
+  }
+  t.classList.toggle("busy", !!busy);
+  t.classList.toggle("warn", !!warn && !busy);
+  stepEl.textContent = busy ? step : "";
+  kindEl.textContent = src ? kind : "";
+  main.setAttribute("aria-label", [name, busy ? "wird gelesen" : warn || "", "ansehen"].filter(Boolean).join(", "));
+  x.hidden = !onX; x.setAttribute("aria-label", `${name} entfernen`);
+  t.tap = onTap; t.drop = onX;
+  return t;
+}
+const short = (step) => { const m = /(\d+) von (\d+)$/.exec(step); return m ? `${m[1]}/${m[2]}` : ""; };
+/* Kachel einer gespeicherten Datei, in der Eingabe (onX) oder in der Nachricht (ohne) */
+function fileTile(key, id, r, onX) {
+  const t = tile(key);
+  if (!r) return paint(t, { name: "Datei fehlt", warn: "bitte neu anhängen", onTap: () => $("fileIn").click(), onX });
+  if (!r.thumb) makeThumb(r);
+  const job = ocr.get(id), cmp = comparing(id), open = openPages(r).length;
+  return paint(t, {
+    name: r.name,
+    src: r.thumb || "",
+    kind: r.kind === "foto" ? "" : r.kind === "zip" ? "ZIP" : "PDF",
+    busy: job || cmp,
+    step: job ? `${job.done}/${job.total}` : cmp ? `${cmp.done}/${cmp.total}` : "",
+    warn: open ? `${open} nicht gelesen` : "",
+    onTap: () => openFile(id), onX,
+  });
+}
+/* Fehler beim Einlesen braucht Text: dafür bleibt die Pille */
+const chips = new Map();
+function errorChip(j, onX) {
+  let c = chips.get(j.key);
+  if (!c) {
+    c = el("div.chip.bad");
+    c.innerHTML = '<div class="chip-main"><svg class="ic"><use href="#sf-text-document"/></svg><span><strong></strong><small></small></span></div><button type="button" class="chip-x" aria-label="Entfernen"><svg class="ic"><use href="#sf-xmark"/></svg></button>';
+    c.lastChild.addEventListener("click", () => c.drop());
+    chips.set(j.key, c);
+  }
+  c.querySelector("strong").textContent = j.name;
+  c.querySelector("small").textContent = j.error;
+  c.drop = onX;
+  return c;
+}
+const fill = (host, els) => { if (host.children.length !== els.length || els.some((e, i) => host.children[i] !== e)) host.replaceChildren(...els); };
+
+/* Nachricht des Nutzers: Anhänge als Kacheln über dem Text. Bis sechs, darüber fünf und „+N“. */
+const SHOW = 6;
+export function showSent(bubble, m) {
+  if (!m.files?.length) return;
+  const grid = el("div.matt"), text = el("div.utext");
+  text.append(...bubble.childNodes);
+  bubble.classList.add("has-att"); bubble.append(grid, text);
+  grid.msg = m;
+  fillSent(grid);
+}
+async function fillSent(grid) {
+  const ids = grid.msg.files || [];
+  if (!ids.length) { grid.hidden = true; grid.replaceChildren(); return; }
+  const list = await Promise.all(ids.map(async (id) => [id, await load(id)]));
+  const cutOff = list.length > SHOW ? SHOW - 1 : list.length;
+  const els = list.slice(0, cutOff).map(([id, r]) => fileTile(`m:${grid.msg.ts}:${id}`, id, r));
+  if (cutOff < list.length) {
+    const more = grid.more ||= el("button.att-more", { type: "button", onclick: () => allFiles(grid.msg.files) });
+    more.textContent = `+${list.length - cutOff}`;
+    more.setAttribute("aria-label", `${list.length - cutOff} weitere Anhänge`);
+    els.push(more);
+  }
+  grid.hidden = false; fill(grid, els);
+}
+
 let drawRun = 0;
 export async function renderFiles() {
   S.coach?.render(); if (S.coach) markThink();
-  const run = ++drawRun, own = ctx().files, list = await Promise.all(own.map(async (id) => [id, await load(id)]));
+  for (const g of chat.querySelectorAll(".matt")) if (g.msg) fillSent(g);
+  const run = ++drawRun, own = ctx().files, list = await Promise.all(pending().map(async (id) => [id, await load(id)]));
   if (run !== drawRun) return;
-  const els = list.map(([id, r]) => {
-    const drop = () => { ocr.get(id)?.ctrl.abort(); const i = own.indexOf(id); if (i >= 0) own.splice(i, 1); if (S.cur?.files === own) persist(S.cur); renderFiles(); };
-    if (!r) return chip(id, "Datei fehlt", "Bitte neu anhängen", "warn", () => $("fileIn").click(), drop);
-    const job = ocr.get(id), open = openPages(r).length;
-    const cmp = comparing(id);
-    const sub = job ? `${job.reader} liest ${job.done} von ${job.total}` : cmp ? `Vergleich ${cmp.done} von ${cmp.total}` : open ? `${open} nicht gelesen` : "";
-    return chip(id, r.name, sub, !job && open ? "warn" : "", () => showFile(id), drop);
-  });
+  const els = list.map(([id, r]) => fileTile(`c:${id}`, id, r, () => { ocr.get(id)?.ctrl.abort(); detach(ctx(), [id]); if (S.cur?.files === own) persist(S.cur); renderFiles(); }));
   for (const j of reading.filter((x) => x.files === own).sort((a, b) => !!a.error - !!b.error)) {
     const drop = () => { j.ctrl.abort(); reading.splice(reading.indexOf(j), 1); renderFiles(); };
-    const el = chip(j.key, j.name, j.error || `Liest ${j.step}`, j.error ? "bad" : "", () => {}, drop);
-    j.error ? els.unshift(el) : els.push(el);           /* Fehler vorn, damit du sie siehst */
+    if (j.error) els.unshift(errorChip(j, drop));        /* Fehler vorn, damit du sie siehst */
+    else els.push(paint(tile(j.key), { name: j.name, busy: true, step: short(j.step), onX: drop }));
   }
-  const host = $("files");
-  const normal = list.length, many = normal > 3 && !reading.some((x) => x.files === own && x.error);
-  if (many) {
-    const unread = list.reduce((n, [, r]) => n + (r && !ocr.get(r.id) ? openPages(r).length : 0), 0);
-    const sum = chip("__all", `${normal} Dateien`, unread ? `${unread} nicht gelesen` : "", unread ? "warn" : "", () => allFiles(own), () => { for (const id of [...own]) ocr.get(id)?.ctrl.abort(); own.splice(0); if (S.cur?.files === own) persist(S.cur); renderFiles(); });
-    els.splice(0, normal, sum);
-  }
-  if (host.children.length !== els.length || els.some((el, i) => host.children[i] !== el)) host.replaceChildren(...els);
+  fill($("files"), els);
   syncSend();
 }
 
-/* Viele Anhänge: eine Sammelpille, die Liste dahinter */
-function allFiles(own) {
+/* Viele Anhänge in einer Nachricht: die Liste hinter „+N“ */
+function allFiles(ids) {
   openPage("Anhänge", [
-    group(...own.map((id) => { const r = recs.get(id); return row({ lead: "text-document", title: r?.name || "Datei", sub: r ? `${sizeOf(r)} · ${openPages(r).length ? `${openPages(r).length} nicht gelesen` : `${num(tokens(r))} Tokens`}` : "Bitte neu anhängen", chevron: true, onClick: () => { closePage(); showFile(id); } }); })),
-    group(confirmRow({ title: "Alle entfernen", again: "Nochmal tippen zum Entfernen", onConfirm: () => { for (const id of [...own]) ocr.get(id)?.ctrl.abort(); own.splice(0); if (S.cur?.files === own) persist(S.cur); closePage(); renderFiles(); } })),
+    group(...ids.map((id) => { const r = recs.get(id); return row({ lead: r?.kind === "foto" ? "photo" : "text-document", title: r?.name || "Datei", sub: r ? `${sizeOf(r)} · ${openPages(r).length ? `${openPages(r).length} nicht gelesen` : `${num(tokens(r))} Tokens`}` : "Bitte neu anhängen", chevron: true, onClick: () => { closePage(); openFile(id); } }); })),
   ]);
 }
 
 /* Plus: Menü „Zum Chat hinzufügen“ */
 export function chatProject(c, id) {
-  if (id) { c.project = id; c.include = { sums: null, files: [] }; } else { delete c.project; delete c.include; }
+  if (id) c.project = id; else delete c.project;
+  delete c.include;
   if (S.cur === c) persist(c);
-  S.coach.render(); markThink(); S.tabs.refresh();
+  S.coach.render(); markThink(); S.tabs.refresh(); renderList();
 }
 function plusMenu() {
   const pick = (input) => () => input.click();
@@ -120,9 +221,8 @@ function projectPicker() {
   const set = (id) => { chatProject(ctx(), id); closePage(); };
   openPage("Projekt", [
     ...pickList(all, (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : set(p.id)) })),
-    all.length ? foot("Der Chat bekommt ab der nächsten Frage Anweisung und Zusammenfassungen des Projekts mit.") : foot("Noch kein Projekt."),
+    all.length ? foot("Der Chat bekommt ab der nächsten Frage Anweisung, Dateien und Zusammenfassungen des Projekts mit.") : foot("Noch kein Projekt."),
     group(
-      now ? row({ lead: "text-document", title: "Was mitgeht", sub: projects.label(c).sub, chevron: true, onClick: () => projects.showSelect(ctx(), () => { S.coach.render(); if (S.cur) persist(S.cur); }) }) : null,
       now ? row({ lead: "xmark", title: "Aus dem Projekt nehmen", onClick: () => set(null) }) : null,
       row({ lead: "plus", title: "Neues Projekt", cls: "act", onClick: () => projects.createFor((p) => set(p.id), projectPicker) }),
     ),
@@ -207,8 +307,10 @@ function drawFile() {
   const m = MODELS[S.choice], t = tokens(r), job = ocr.get(r.id), open = openPages(r), can = canRead(r), rd = reader();
   $("fName").textContent = r.name;
   const done = allPages(r).filter((p) => p.ocr).length;
+  const where = ctx().files.includes(r.id) ? "Geht bei jeder Frage mit" : projects.usedFiles().includes(r.id) ? "Geht in Projektchats bei jeder Frage mit" : "";
+  $("fDrop").hidden = !(ctx().files.includes(r.id) && sent(ctx()).has(r.id));   /* wartende Anhänge haben ihr × an der Kachel */
   $("fInfo").textContent = [
-    `${sizeOf(r)} · ${num(t)} Tokens. ${ctx().files.includes(r.id) ? "Geht bei jeder Frage mit" : "Geht mit, wenn du sie im Chat auswählst"}, mit ${m.short} ca. ${cents(t * m.inUsd / 1e4)} je Frage.`,
+    `${sizeOf(r)} · ${num(t)} Tokens. ${where ? `${where}, mit` : "Mit"} ${m.short} ca. ${cents(t * m.inUsd / 1e4)} je Frage.`,
     done ? `${pagesWord(done)} per Bild abgeschrieben (${cents(r.ocrCost)}).` : "",
     r.skipped?.length ? `Nicht gelesen: ${r.skipped.slice(0, 8).join(", ")}${r.skipped.length > 8 ? ` und ${r.skipped.length - 8} weitere` : ""}.` : "",
   ].filter(Boolean).join(" ");
@@ -329,8 +431,11 @@ async function transcribe(rec, pages) {
 }
 /* Das Original wird erst verworfen, wenn keine Seite mehr offen ist und kein Vergleich mehr läuft */
 function dropOriginals(rec) {
-  if (comparing(rec.id)) return;
-  for (const d of rec.docs) if (!d.pages.some((p) => p.flag && !p.ocr)) delete d.data;
+  if (comparing(rec.id) || rec.kind === "foto") return;   /* Fotos bleiben für die Großansicht */
+  for (const d of rec.docs) if (d.data && !d.pages.some((p) => p.flag && !p.ocr)) {
+    if (rec.kind === "pdf" && d.data.byteLength <= KEEP_ORIG) rec.orig = d.data;
+    delete d.data;
+  }
 }
 const compare = createCompare({
   transcribePage, cents, getReader,
@@ -349,6 +454,11 @@ export function startAnhaenge() {
   $("addBtn").addEventListener("click", () => { if (dictation.recording() || dictation.busy()) { dictation.cancel(); return; } plusMenu(); });
   for (const id of ["fileIn", "camIn", "imgIn"]) $(id).addEventListener("change", takeFiles);
   draggable($("fgrab"), $("fsheet"), () => setFileSheet(false));
+  $("fDrop").addEventListener("click", () => {
+    const id = shownFile, c = ctx(); if (!id) return;
+    ocr.get(id)?.ctrl.abort(); detach(c, [id]); if (S.cur === c) persist(c);
+    setFileSheet(false); renderFiles();
+  });
   $("fKeep").addEventListener("click", () => {
     const r = recs.get(shownFile);
     if (r && !ocr.has(r.id)) { r.asked = true; putFile(r).catch(() => {}); }

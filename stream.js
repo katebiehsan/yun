@@ -21,7 +21,7 @@ import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } fro
 import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
 import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat } from "./seitenleiste.js";
 import { getKey, needWorker, creditSoon } from "./einstellungen.js";
-import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles } from "./anhaenge.js";
+import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles, pending, showSent, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
 import { KARTEN_PROMPT } from "./kartei.js";
 
@@ -229,7 +229,7 @@ export async function onSubmit(e, item = null) {
   e?.preventDefault();
   if (!item) {
     if (dictation.recording()) { dictation.finish(true); return; }
-    if (!S.busy && !input.value.trim() && !ctx().files.length) { dictation.start(); return; }   /* leerer Kreis mit Wellen-Symbol: diktieren */   /* der Pfeil beendet die Aufnahme und sendet das Abgeschriebene */
+    if (!S.busy && !input.value.trim() && !pending().length) { dictation.start(); return; }   /* leerer Kreis mit Wellen-Symbol: diktieren */   /* der Pfeil beendet die Aufnahme und sendet das Abgeschriebene */
     if (S.busy) {
       const t = input.value.trim();
       if (t) enqueue(t);
@@ -256,13 +256,17 @@ export async function onSubmit(e, item = null) {
   const used = (await Promise.all([...new Set([...ctx().files, ...(project?.files || [])])].map((id) => load(id)))).filter(Boolean);
   if (S.busy) return;
   const size = used.reduce((n, r) => n + tokens(r), project?.tokens || 0);
-  if (size > MAX_CONTEXT) { add("error", `Zu viel auf einmal: ${num(size)} Tokens, möglich sind ${num(MAX_CONTEXT)}. Wähle weniger Dateien oder Zusammenfassungen aus.`); toBottom(true); return; }
+  if (size > MAX_CONTEXT) {
+    const from = projects.label(ctx());
+    add("error", esc(`Zu viel auf einmal: ${num(size)} Tokens, möglich sind ${num(MAX_CONTEXT)}. ${from ? `Nimm Dateien oder Zusammenfassungen aus ${from.uni ? "dem Modul" : "dem Projekt"} „${from.name}“ oder entferne einen Anhang.` : "Entferne einen Anhang."}`));
+    toBottom(true); return;
+  }
   /* Ab hier gehört die Antwort diesem Chat, auch wenn du ihn gleich verlässt */
   let here = S.cur;
   if (!here) {
     const d = S.draft, sk = skills.get(d.skill), fname = recs.get(d.files[0])?.name;
     const title = sk && q === (sk.opener || `Starte den Skill „${sk.name}“.`) ? [sk.name, fname].filter(Boolean).join(": ") : q;
-    here = S.cur = { id: Date.now().toString(36), title: title.slice(0, 48), ts: Date.now(), messages: [], files: d.files, ...(d.noMem ? { noMem: true } : {}), ...(d.skill ? { skill: d.skill } : {}), ...(d.loaded ? { loaded: d.loaded } : {}), ...(d.dismissed ? { dismissed: d.dismissed } : {}), ...(d.project ? { project: d.project, include: d.include } : {}), ...(S.temp ? { temp: true } : {}) };
+    here = S.cur = { id: Date.now().toString(36), title: title.slice(0, 48), ts: Date.now(), messages: [], files: d.files, att: 1, ...(d.noMem ? { noMem: true } : {}), ...(d.skill ? { skill: d.skill } : {}), ...(d.loaded ? { loaded: d.loaded } : {}), ...(d.dismissed ? { dismissed: d.dismissed } : {}), ...(d.project ? { project: d.project } : {}), ...(S.temp ? { temp: true } : {}) };
     if (!S.temp) S.chats.unshift(here);
     S.draft = { files: [] };
   }
@@ -281,13 +285,17 @@ export async function onSubmit(e, item = null) {
     if (mine) { if (mine.previousElementSibling?.classList.contains("swl")) mine.previousElementSibling.remove(); while (mine.nextSibling) mine.nextSibling.remove(); mine.remove(); }
   }
   const lastBot = [...here.messages].reverse().find((m) => m.role === "assistant" && !m.pending);
+  /* Neue Anhänge gehen mit dieser Frage in die Nachricht; die Eingabe ist danach leer */
+  const files = pending(here), asked = { role: "user", content: q, ts: Date.now(), ...(files.length ? { files } : {}) };
   const userEl = add("user", esc(q));
+  showSent(userEl, asked);
   if (lastBot && modelOf(lastBot) && modelOf(lastBot) !== cfg.choice) userEl.before(switchLine(cfg.choice, modelOf(lastBot)));
   const bot = add("bot", ""), run = runStatus(bot, "Denkt nach");
   S.stick = true; toBottom(true);
   const answer = { role: "assistant", content: "", pending: true, ts: Date.now() };
   const view = { summary: here.summary, messages: here.messages.slice() };   /* Verlauf ohne die neue Frage */
-  here.messages.push({ role: "user", content: q, ts: Date.now() }, answer);
+  here.messages.push(asked, answer);
+  renderFiles(); markSend();
   /* Über den Worker als Hintergrund-Auftrag (nicht im Inkognito-Chat: der Auftrag läge sonst zwei Tage beim Worker) */
   const bg = bgOn() && !incog, bgIds = [];
   const job = { chat: here, bot, run, abort: new AbortController(), hidden: false, old, bg };
@@ -398,12 +406,12 @@ function giveUp(job, answer, q) {
     input.value = q; fit();
     if (!c.messages.length && !c.temp && S.chats.includes(c)) {      /* leerer Chat nach Fehler: gar nicht erst anlegen */
       S.chats = S.chats.filter((x) => x !== c); S.vault.remove(c.id, S.chats).catch(() => {});
-      S.cur = null; S.draft = { files: c.files, ...(c.skill ? { skill: c.skill } : {}), ...(c.loaded ? { loaded: c.loaded } : {}), ...(c.dismissed ? { dismissed: c.dismissed } : {}), ...(c.project ? { project: c.project, include: c.include } : {}) };
+      S.cur = null; S.draft = { files: c.files, ...(c.skill ? { skill: c.skill } : {}), ...(c.loaded ? { loaded: c.loaded } : {}), ...(c.dismissed ? { dismissed: c.dismissed } : {}), ...(c.project ? { project: c.project } : {}) };
       delete S.texts[c.id]; S.texts.new = q; keepTexts(); markTemp(); S.coach.render(); renderFiles(); renderList();
       return;
     }
   } else c.unread = true;
-  persist(c); renderList();
+  persist(c); renderList(); if (S.cur === c) renderFiles();
 }
 function fail(job, answer, q, err) {
   if (job.dead) return;
@@ -476,7 +484,7 @@ async function dropMaterial(c, pid) {
     ids.push(id); if (r?.name) names.push(r.name);
   }
   if (!ids.length) return [];
-  c.files = (c.files || []).filter((id) => !ids.includes(id));
+  detach(c, ids);
   const p = projects.get(pid);
   if (p?.files?.some((f) => ids.includes(f))) { p.files = p.files.filter((f) => !ids.includes(f)); await projects.save?.().catch(() => {}); }
   persist(c);

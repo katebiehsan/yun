@@ -10,7 +10,7 @@ import { $, chat, main, store, emptyEl, toBottom, S } from "./state.js";
 import { setMenu, toSettings, markThink } from "./einstellungen.js";
 import { botHtml, decorate, add, jobs, setBusy } from "./stream.js";
 import { keepTexts, saveText, loadText } from "./eingabe.js";
-import { recs, reading, ocr, renderFiles } from "./anhaenge.js";
+import { recs, reading, ocr, renderFiles, adoptFiles, showSent } from "./anhaenge.js";
 import { projects } from "./dienste.js";
 import { isWide, openSide } from "./breit.js";
 
@@ -138,7 +138,8 @@ export function renderList() {
     const b = document.createElement("button");
     b.className = "d-row"; b.dataset.id = c.id;
     if (S.cur && S.cur.id === c.id) b.setAttribute("aria-current", "true");
-    b.innerHTML = `<span>${esc(c.title)}</span>${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
+    const home = c.project && projects.get(c.project);
+    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`${home.uni ? "Modul" : "Projekt"} ${home.name}`)}"><use href="#sf-${home.uni ? "graduationcap" : "square-stack"}"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
     b.addEventListener("click", () => openChat(c.id));
     (c.pinned ? fold.firstChild : list).appendChild(b);
   }
@@ -177,6 +178,7 @@ export function openChat(id) {
   S.draft = { files: [] };
   chat.classList.add("still");
   chat.innerHTML = "";
+  adoptFiles(c);
   let lastModel = "", lastUser = null;
   for (const m of c.messages) {
     if (m.role === "assistant" && !m.pending) {
@@ -185,7 +187,7 @@ export function openChat(id) {
         if (m.squeezed && lastUser) lastUser.before(squeezeLine());
       if (k) lastModel = k;
     }
-    if (m.role === "user") lastUser = add("user", esc(m.content));
+    if (m.role === "user") { lastUser = add("user", esc(m.content)); showSent(lastUser, m); }
     else if (m.pending && jobs.get(c)?.bot) chat.appendChild(jobs.get(c).bot);   /* läuft noch: live weiter zeigen */
     else decorate(add("bot", botHtml(m)), m, c);
   }

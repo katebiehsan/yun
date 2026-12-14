@@ -2,6 +2,8 @@
 
 const MB = 1024 * 1024;
 const MAX_FILE = 80 * MB, MAX_ENTRY = 60 * MB, MAX_UNZIPPED = 200 * MB;
+/* Bis hierher bleibt ein PDF im Original auf dem Gerät, damit die Großansicht es zeigen kann */
+export const KEEP_ORIG = 20 * MB;
 const TEXT_EXT = /\.(txt|md|csv|tsv|json|xml|html?|css|tex|java|kt|py|hs|c|h|cpp|hpp|js|ts|sql|sh|ya?ml|properties|gradle)$/i;
 
 /* ---------- Speicher ---------- */
@@ -176,6 +178,11 @@ export async function importFile(file, signal, progress) {
     for (const d of old.docs) {
       if (!d.data && d.pages.some((p) => p.flag && !p.ocr)) d.data = entries.find(([n]) => n === d.name || !zip)?.[1];
     }
+    const only = !zip && old.docs[0];
+    if (only && !only.data && !old.orig) {
+      if (old.kind === "foto") only.data = bytes;
+      else if (bytes.length <= KEEP_ORIG) old.orig = bytes;
+    }
     old.name = file.name; await putFile(old); return old;
   }
   for (let i = 0; i < entries.length; i++) {
@@ -196,7 +203,7 @@ export async function importFile(file, signal, progress) {
     }
   }
   if (!docs.length) throw new Error("Keine lesbare Datei darin.");
-  const rec = { id, name: file.name, kind: zip ? "zip" : "pdf", ts: Date.now(), docs, skipped, ocrCost: 0 };
+  const rec = { id, name: file.name, kind: zip ? "zip" : "pdf", ts: Date.now(), docs, skipped, ocrCost: 0, ...(!zip && !docs[0].data && bytes.length <= KEEP_ORIG ? { orig: bytes } : {}) };
   await putFile(rec);
   return rec;
 }
