@@ -1,7 +1,7 @@
 /* Yún: Einstellungen (Menü, Cloudflare, Modell- und Aufwandsauswahl, Guthaben, Schalter, Backup) */
 import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv } from "./db.js";
-import { MODELS, SHOWN, params, HELPER, EFFORTS, RECOMMENDED, extras, addExtra, dropExtra, lookupModel } from "./models.js";
+import { MODELS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
@@ -89,7 +89,7 @@ function markChoice() {
   const m = MODELS[S.choice];
   if (m) { $("modelSub").textContent = `${m.short} · ${effortLabel()}`; $("chipName").textContent = m.short; $("chipVer").textContent = m.ver || ""; $("chipEff").textContent = effortLabel(); $("modelChip").setAttribute("aria-label", `${m.short}${m.ver ? " " + m.ver : ""}, Aufwand ${effortLabel()}, Modell wechseln`); }
 }
-export function setModel(key) { S.choice = key; store.set("aql.model", S.choice); markChoice(); S.coach?.render(); }
+export function setModel(key) { S.choice = key; store.set("aql.model", S.choice); markChoice(); }
 function setEffort(k) {
   S.think = k !== "off" && !(MODELS[S.choice]?.always && k === "low");
   if (k !== "off") { S.effort = k; store.set("aql.effort", k); }
@@ -101,8 +101,7 @@ const choose = (key) => { setModel(key); closePage(); };
 const cost = (k) => `${MODELS[k].inUsd.toLocaleString("de-DE")} $ je Mio. Tokens`;
 function modelPage() {
   const main = SHOWN.filter((k) => MODELS[k]), more = extras(), hidden = Object.keys(MODELS).filter((k) => !MODELS[k].extra && !SHOWN.includes(k));
-  const val = el("em.vr", {}, el("b.pill", { text: "Empfohlen" }), el("span", { text: effortLabel() }));
-  val.firstChild.hidden = effortKey() !== RECOMMENDED(S.choice);
+  const val = el("em.vr", {}, el("span", { text: effortLabel() }));
   const aufwand = el("button.opt", { type: "button", onclick: effortPage }, el("span", {}, el("strong", { text: "Aufwand" })), val);
   aufwand.insertAdjacentHTML("beforeend", icon("chevron-right", "go"));
   const weitere = row({ title: "Weitere Modelle", sub: S.choice && !main.includes(S.choice) && MODELS[S.choice] ? `Aktiv: ${MODELS[S.choice].short}` : undefined, chevron: true, onClick: morePage });
@@ -115,7 +114,7 @@ function effortPage() {
   const always = MODELS[S.choice]?.always;
   openPage("Aufwand", [
     group(...EFFORTS.filter((e) => !(always && e.key === "off")).map((e) => row({
-      title: e.label, sub: e.key === RECOMMENDED(S.choice) ? "Empfohlen" : undefined, check: true, pressed: e.key === effortKey(),
+      title: e.label, check: true, pressed: e.key === effortKey(),
       onClick: () => { setEffort(e.key); modelPage(); },
     }))),
     foot("Mehr Aufwand kostet mehr und dauert länger."),
@@ -206,13 +205,13 @@ export function startEinstellungen() {
     function effortMenu() {
       const box = chip.closest(".box"), crow = box.querySelector(".crow");
       if (crow.querySelector(".effseg")) return;
-      const always = MODELS[S.choice]?.always, now = effortKey(), rec = RECOMMENDED(S.choice);
+      const always = MODELS[S.choice]?.always, now = effortKey();
       const seg = el("div.effseg", { role: "radiogroup", "aria-label": "Denkstufe" });
       const shut = () => { seg.classList.add("out"); document.removeEventListener("pointerdown", away, true); setTimeout(() => { seg.remove(); box.classList.remove("eff"); }, calm() ? 0 : 160); };
       const away = (ev) => { if (!seg.contains(ev.target)) shut(); };
       seg.append(...EFFORTS.filter((e) => !(always && e.key === "off")).map((e) => {
         const b = el("button", { type: "button", role: "radio", "aria-checked": String(e.key === now) });
-        b.textContent = e.label; if (e.key === rec) b.dataset.rec = "1";
+        b.textContent = e.label;
         b.addEventListener("click", () => { setEffort(e.key); shut(); });
         return b;
       }));

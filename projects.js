@@ -3,11 +3,6 @@
 import { el, icon, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList, anchorMenu } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
 
-const RECS = [
-  { id: "Wie im Skill", sub: "Erinnerung so, wie der Skill sie vorgibt" },
-  { id: "Kimi zum Start", sub: "Beim Skill erst Kimi, danach DeepSeek" },
-  { id: "Nur DeepSeek", sub: "Yún erinnert an DeepSeek" },
-];
 const textTokens = (t) => Math.ceil(t.length / 3.5);
 const newId = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const clean = (s) => s.replace(/["<>]/g, "'");
@@ -40,7 +35,7 @@ export function createProjects(app) {
   const complain = (e) => { const f = document.querySelector("#pBody .state"); if (f) f.textContent = `Nicht gespeichert: ${e.message}`; };
 
   async function create(name) {
-    const p = { id: newId("p"), name, instruction: "", rec: RECS[0].id, files: [], sums: [], ts: Date.now() };
+    const p = { id: newId("p"), name, instruction: "", files: [], sums: [], ts: Date.now() };
     await commit([...all, p]);
     return p;
   }
@@ -245,11 +240,6 @@ export function createProjects(app) {
         p.uni ? field({ value: p.uni.kz, placeholder: "Kürzel, z. B. PG", label: "Kürzel", max: 8, onInput: (v) => { p.uni.kz = v.trim().slice(0, 8); save.later(); } }) : null,
         p.uni ? field({ value: p.uni.sem || "", placeholder: "Semester, z. B. WiSe 26/27", label: "Semester", max: 20, onInput: (v) => { p.uni.sem = v.trim(); save.later(); } }) : null,
       ),
-      heading("Empfohlenes Modell"),
-      group(...RECS.map((r) => row({ title: r.id, sub: r.sub, pressed: p.rec === r.id, check: true, onClick: (e) => {
-        p.rec = r.id; commit().catch(complain);
-        for (const b of e.currentTarget.parentElement.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
-      } }))),
       group(row({ lead: p.uni ? "square-stack" : "graduationcap", title: p.uni ? "In ein Projekt umwandeln" : "In ein Modul umwandeln", onClick: convert })),
       state,
     ], { close: save.flush, back: () => showProject(id) });
@@ -420,7 +410,7 @@ export function createProjects(app) {
       await ready;
       const low = (x) => String(x || "").toLowerCase();
       let p = all.find((x) => x.uni && low(x.uni.kz) === low(kz)) || all.find((x) => low(x.name) === low(name) || low(x.name) === low(kz));
-      if (!p) { p = { id: newId("p"), name: String(name || kz).slice(0, 40), instruction: "", rec: RECS[0].id, files: [], sums: [], ts: Date.now() }; all.push(p); }
+      if (!p) { p = { id: newId("p"), name: String(name || kz).slice(0, 40), instruction: "", files: [], sums: [], ts: Date.now() }; all.push(p); }
       if (!p.uni) p.uni = { kz: String(kz || "").slice(0, 8), sem: sem || "", aktiv: aktiv !== false };
       await commit();
       return p.id;

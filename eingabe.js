@@ -199,8 +199,6 @@ export function loadText() {
 }
 let textTimer = 0;
 const flush = () => { saveText(); for (const j of jobs.values()) { j.hidden = true; if (!j.squeeze) persist(j.chat); } };
-/* Modell-Weiche erst nach einer kurzen Tipppause; das Senden wartet nie darauf */
-let weighTimer = 0;
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startEingabe() {
   /* Druck-Feder der Pille (Stil in index.html): beim Berühren klein, beim Loslassen federt sie zurück */
@@ -280,7 +278,6 @@ export function startEingabe() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else keepAwake(); });
   addEventListener("pagehide", flush);
   loadText();
-  input.addEventListener("input", () => { clearTimeout(weighTimer); weighTimer = setTimeout(() => S.coach?.render(), 400); });
   input.addEventListener("focus", () => { const end = S.stick; setTimeout(() => { if (end) toBottom(true); }, 300); });   /* wer oben liest, bleibt oben */
   /* Return: Mit Bildschirmtastatur (iPhone, iPad ohne Tastatur) macht es einen Zeilenumbruch, wie in Claude. Mit Hardware-Tastatur
      oder am Desktop sendet Enter; ⌘+Enter und Strg+Enter senden immer, Umschalt+Enter macht immer einen Umbruch. */

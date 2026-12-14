@@ -4,7 +4,6 @@ export const NACHBEREITUNG = {
   name: "Nachbereitung",
   desc: "Vorlesung durcharbeiten: erst abrufen, dann Block für Block, am Ende eine Zusammenfassung",
   pause: true,          /* 50 Minuten lernen, 10 Minuten Pause */
-  startModel: "kimi",   /* Empfehlung für die ersten beiden Nachrichten, danach DeepSeek */
   opener: "Starte die Nachbereitung.",
   body: `Ziel: Der Nutzer versteht die ganze Vorlesung ohne Vorlesung und Tutorium.
 

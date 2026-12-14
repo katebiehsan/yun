@@ -1,5 +1,5 @@
 /* Alle Modelle an einer Stelle. Preise: OpenRouter, Stand Dez. 2026, je nach Anbieter verschieden.
-   est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst, nur für die Schätzung der Modell-Weiche. */
+   est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst, für die Preisanzeige beim Hinzufügen. */
 export const MODELS = {
   ds:   { name: "DeepSeek V4.1 Flash 1017", slug: "deepseek/deepseek-v4.1-flash-1017", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6] },
   max:  { name: "Qwen4 Max",                slug: "qwen/qwen4-max",                    short: "Qwen", use: "Lange Texte und genaue Struktur", ver: "4 Max",     inUsd: 1.43, est: [1.43, 4.3] },
@@ -12,7 +12,6 @@ export const MODELS = {
 export const SHOWN = ["ds", "sonnet", "max", "kimi"];
 /* Aufwand = wie lange das Modell nachdenkt (reasoning.effort bei OpenRouter). "off" = nicht nachdenken. */
 export const EFFORTS = [{ key: "off", label: "Aus" }, { key: "low", label: "Niedrig" }, { key: "medium", label: "Mittel" }, { key: "high", label: "Hoch" }];
-export const RECOMMENDED = (key) => (MODELS[key]?.always ? "low" : "medium");
 /* Kimi denkt immer: ohne Nachdenken ausdrücklich "low" (Standard wäre "max"), Temperatur weglassen. */
 export function params(key, think, level = "high") {
   const m = MODELS[key];

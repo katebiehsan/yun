@@ -3,7 +3,7 @@
    lädt der Hintergrund sie komplett vor, meldet "aql-update" und schaltet erst beim nächsten Öffnen um.
    Bibliotheken ändern sich nie und liegen in einem eigenen, dauerhaften Speicher. */
 const META = "aql-meta", VENDOR = "aql-vendor";
-const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "compare.js", "camera.js", "breit.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "memory.js", "models.js", "pdf.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "weiche.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "kalender.js", "kartei.js", "uni.js"];
+const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "compare.js", "camera.js", "breit.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "memory.js", "models.js", "pdf.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "kalender.js", "kartei.js", "uni.js"];
 let active = null;
 
 const scope = (p) => new URL(p, self.registration.scope).href;
