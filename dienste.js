@@ -16,7 +16,8 @@ import { createUni } from "./uni.js";
 import { openPage, row, group, foot, el } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer } from "./seitenleiste.js";
-import { getKey, setSheet, needWorker, toSettings, setModel, markThink } from "./einstellungen.js";
+import { startBreit, redirect, refreshSide } from "./breit.js";
+import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
 import { box, setInput, markHas } from "./eingabe.js";
 import { jobs } from "./stream.js";
 import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile } from "./anhaenge.js";
@@ -101,7 +102,6 @@ export function startDienste() {
   addEventListener("yun:repair", (e) => { S.tabs.show("chat"); setInput(e.detail); input.focus(); });
   S.coach = createCoach($("above"), {
     project: () => projects.label(ctx()),
-    rec: () => projects.get(ctx().project)?.rec,
     openProject: () => projects.showSelect(ctx(), () => { S.coach.render(); if (S.cur) persist(S.cur); }),
     dropProject: () => {
       if (S.busy) return;
@@ -110,15 +110,6 @@ export function startDienste() {
     },
     chat: ctx,
     skill: (id) => skills.get(id),
-    model: () => S.choice, setModel,
-    /* Für die Modell-Weiche: getippter Text und ungefähre Menge, die mitgeschickt würde */
-    draft: () => {
-      const c = ctx(), p = projects.context(c), ids = [...new Set([...(c.files || []), ...(p?.files || [])])];
-      const material = ids.reduce((n, id) => n + (recs.has(id) ? tokens(recs.get(id)) : 0), p?.tokens || 0);
-      const history = (c.messages || []).reduce((n, m) => n + String(m.content || "").length, 0);
-      return { text: input.value, chars: input.value.length + history + material * 3.5, hasFiles: ids.length > 0 };
-    },
-    names: Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.short])),
     dropSkill: () => {
       if (S.busy) return;
       const c = ctx(); c.skill = c.loaded?.shift();
@@ -167,5 +158,6 @@ export function startDienste() {
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
     artifacts: { title: "Artefakte", nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
-  });
+  }, { redirect, refreshed: refreshSide });
+  startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }

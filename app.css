@@ -87,7 +87,7 @@ body.drawer-open .main::after{opacity:1;visibility:visible;pointer-events:auto;t
 .chat{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 4.5rem) var(--pad) calc(var(--ch,4.5rem) + env(safe-area-inset-bottom,0px) + 1.5rem);display:flex;flex-direction:column;gap:1.5rem}
 .chat:has(.msg){-webkit-mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem))}
 /* display:none statt nur unsichtbar: iOS zeichnet den Weichzeichner sonst trotzdem über Knöpfe und 云 (war schon einmal so gelöst, PR #30; PR #31 hatte es nur wegen des Layoutversatzes zurückgenommen, der aber eine andere Ursache hatte) */
-.main:not(:has(.msg)) .fade{display:none}
+body[data-tab="chat"] .main:not(:has(.msg)) .fade{display:none}
 @media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#1c1c1c;--g-circle:#1c1c1c;--g-btn:#262626;--g-bubble:#1f1f1f}}
 .empty{flex-direction:column;align-items:center;gap:.5rem}
 .empty svg{position:fixed;left:50%;top:calc(var(--top,.5rem) + 1.375rem - 2.25rem);margin-left:-2.25rem;width:4.5rem;height:4.5rem;fill:var(--mark);overflow:visible;pointer-events:none}
@@ -213,7 +213,6 @@ textarea::placeholder{color:var(--hint);white-space:nowrap;overflow:hidden;text-
 .effseg button{position:relative;flex:1;min-height:2.25rem;border-radius:var(--r-pill);font:500 .9375rem/1 var(--sans);color:var(--text-2);transition:background-color 160ms ease,color 160ms ease}
 .effseg button[aria-checked="true"]{background:var(--g-circle);color:var(--label)}
 .effseg button:active{transform:scale(.97)}
-.effseg button[data-rec]:not([aria-checked="true"])::after{content:"";position:absolute;left:50%;bottom:.3125rem;width:.1875rem;height:.1875rem;margin-left:-.09375rem;border-radius:50%;background:var(--hint)}
 @media (max-width:359px){.crow{gap:.125rem}#input{padding-inline:.125rem;font-size:1.0625rem}}
 .send{position:relative;width:2.25rem;height:2.25rem;flex:none;border-radius:50%;background:var(--mark);color:#000;display:grid;place-items:center;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out),filter 160ms ease}
 .send:active{transform:scale(.97)}
@@ -289,34 +288,34 @@ body.sheet-open #sheet,body.fsheet-open #fsheet,body.psheet-open #psheet{transfo
 :is(#sheet,#psheet){top:max(env(safe-area-inset-top,0px),.75rem);max-height:none;border-radius:2.375rem 2.375rem 0 0;background:var(--page);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 .5px 0 rgba(255,255,255,.14)}
 .shead{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:2.75rem 1fr 2.75rem;align-items:center;padding:1rem 0 1.5rem;touch-action:none}
 .shead::before{content:"";position:absolute;inset:0 -1rem;z-index:-1;pointer-events:none;background:rgb(var(--page-rgb) / .6);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
-:is(#sheet,#psheet,.view) .shead h2{padding:0;text-align:center;font-size:1.0625rem;font-weight:600;color:var(--ink)}
-:is(#sheet,#psheet,.view) h2{font-weight:400;font-size:.9375rem;letter-spacing:0;color:var(--label);padding:0 1.25rem .5rem}
-:is(#sheet,#psheet,.view) .h2k{padding-top:2rem!important}
-:is(#sheet,#psheet,.view) .seg{background:var(--card);border-radius:var(--r-group);padding:0;box-shadow:none;overflow:hidden}
-:is(#sheet,#psheet,.view) .seg+.seg{margin-top:.75rem}
-:is(#sheet,#psheet,.view) .opt{justify-content:flex-start;gap:.625rem;min-height:3.125rem;padding:.625rem 1.25rem .625rem 1rem;border-radius:0}
-:is(#sheet,#psheet,.view) .opt>span{flex:1;min-width:0}
-:is(#sheet,#psheet,.view) .opt strong{font-weight:400}
-:is(#sheet,#psheet,.view) .opt small{color:var(--label)}
-:is(#sheet,#psheet,.view) .opt .lead{flex:none;width:1.25rem;height:1.25rem;color:var(--label);--ic-b:.5}
-:is(#sheet,#psheet,.view) .opt:has(>.lead){gap:1rem;padding-left:1.25rem}
-:is(#sheet,#psheet,.view) .opt.act .lead{padding:.125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .shead h2{padding:0;text-align:center;font-size:1.0625rem;font-weight:600;color:var(--ink)}
+:is(#sheet,#psheet,.view,.d-sub-body) h2{font-weight:400;font-size:.9375rem;letter-spacing:0;color:var(--label);padding:0 1.25rem .5rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .h2k{padding-top:2rem!important}
+:is(#sheet,#psheet,.view,.d-sub-body) .seg{background:var(--card);border-radius:var(--r-group);padding:0;box-shadow:none;overflow:hidden}
+:is(#sheet,#psheet,.view,.d-sub-body) .seg+.seg{margin-top:.75rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt{justify-content:flex-start;gap:.625rem;min-height:3.125rem;padding:.625rem 1.25rem .625rem 1rem;border-radius:0}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt>span{flex:1;min-width:0}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt strong{font-weight:400}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt small{color:var(--label)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt .lead{flex:none;width:1.25rem;height:1.25rem;color:var(--label);--ic-b:.5}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead){gap:1rem;padding-left:1.25rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.act .lead{padding:.125rem}
 #sheetX .ic{--ic-b:0}
-:is(#sheet,#psheet,.view) .opt:not(:last-child)::after{left:3.625rem;right:1.25rem;background:var(--sep)}
-:is(#sheet,#psheet,.view) .opt:disabled{opacity:.3}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:not(:last-child)::after{left:3.625rem;right:1.25rem;background:var(--sep)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:disabled{opacity:.3}
 #modelRow[hidden],#projectsBtn[hidden],#skillsBtn[hidden]{display:none!important}
-:is(#sheet,#psheet,.view) .opt.field{cursor:text}
-:is(#sheet,#psheet,.view) .opt.field:active{background:none}
-:is(#sheet,#psheet,.view) .opt.field:has(+ .opt:active)::after,:is(#sheet,#psheet,.view) .opt.field:active::after{opacity:1}
-:is(#sheet,#psheet,.view) .opt.field input{flex:1;min-width:0;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.25rem 0;outline:none}
-:is(#sheet,#psheet,.view) .opt.field input::placeholder{color:var(--hint)}
-:is(#sheet,#psheet,.view) .opt.act,:is(#sheet,#psheet,.view) .opt.act .lead{color:var(--blue)}
-:is(#sheet,#psheet,.view) .opt.danger,:is(#sheet,#psheet,.view) .opt.danger .lead{color:var(--red)}
-:is(#sheet,#psheet,.view) .foot{padding:.5rem 1.25rem 0}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field{cursor:text}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field:active{background:none}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field:has(+ .opt:active)::after,:is(#sheet,#psheet,.view,.d-sub-body) .opt.field:active::after{opacity:1}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field input{flex:1;min-width:0;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.25rem 0;outline:none}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field input::placeholder{color:var(--hint)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.act,:is(#sheet,#psheet,.view,.d-sub-body) .opt.act .lead{color:var(--blue)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger,:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger .lead{color:var(--red)}
+:is(#sheet,#psheet,.view,.d-sub-body) .foot{padding:.5rem 1.25rem 0}
 .opt.stat{cursor:default}
 .opt.stat span{flex:1;min-width:0}
 .opt small.when{color:var(--hint);margin-top:.125rem}
-:is(#sheet,#psheet,.view) .opt>.val,.opt .val{flex:none;margin-left:.5rem;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt>.val,.opt .val{flex:none;margin-left:.5rem;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .opt.stat b{flex:none;font-weight:400;color:var(--label);font-variant-numeric:tabular-nums;padding-right:.5rem}
 a.opt{color:inherit;text-decoration:none}
 a.opt span{flex:1;min-width:0}
@@ -330,9 +329,6 @@ a.opt span{flex:1;min-width:0}
 .tip{display:flex;align-items:center;gap:.625rem;max-width:100%;min-height:2.75rem;padding:0 .25rem 0 1rem;border-radius:var(--r-pill);background:var(--g-field);box-shadow:var(--rim);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);font-size:.9375rem;line-height:1.3;opacity:1;transform:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 @starting-style{.tip{opacity:0;transform:scale(.97)}}
 .tip:not(:has(button)){padding-right:1rem}
-.tip.two{min-height:3.25rem;padding-block:.5rem;border-radius:var(--r-group)}
-.tip.two span{white-space:normal}
-.tip.two small{display:block;font-size:.8125rem;color:var(--text-2)}
 .tip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tip i{display:grid;place-items:center;color:var(--label);margin-right:-.25rem}
 .tip i .ic{width:1.0625rem;height:1.0625rem}
@@ -403,9 +399,9 @@ img,svg{-webkit-user-drag:none}
 .memo.auto .act-btn{margin-top:.25rem}
 .act-btn.primary-act{background:var(--ink);color:var(--page)}
 /* Textfelder im Seiten-Sheet */
-:is(#sheet,#psheet,.view) .opt.area{padding:.75rem 1.25rem .75rem 1rem}
-:is(#sheet,#psheet,.view) .opt.field textarea{display:block;width:100%;max-height:none;min-height:0;resize:none;padding:0;font:400 1.0625rem/1.45 var(--sans)}
-:is(#sheet,#psheet,.view) .opt.field textarea::placeholder{color:var(--hint)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.area{padding:.75rem 1.25rem .75rem 1rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field textarea{display:block;width:100%;max-height:none;min-height:0;resize:none;padding:0;font:400 1.0625rem/1.45 var(--sans)}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.field textarea::placeholder{color:var(--hint)}
 #pBody .foot+.seg{margin-top:1rem}
 :is(.msg,.cm-msg) :is(p,ul,ol,blockquote,.tbl,hr){margin:.75em 0 0}
 :is(.msg,.cm-msg) :is(p,ul,ol,blockquote,.tbl,hr,pre,.h):first-child{margin-top:0}
@@ -858,7 +854,7 @@ body:not(.typing) .composer{padding-bottom:0}
 .u-day.now b,.u-day.now small{color:var(--mark)}
 .u-mod{gap:.75rem;justify-content:flex-start}
 .u-mod>span:nth-child(2){flex:1;min-width:0}
-:is(#sheet,#psheet,.view) .u-mod>.u-kz,:is(#sheet,#psheet,.view) .u-mod>span:last-child{flex:none}
+:is(#sheet,#psheet,.view,.d-sub-body) .u-mod>.u-kz,:is(#sheet,#psheet,.view,.d-sub-body) .u-mod>span:last-child{flex:none}
 .u-mod strong,.u-mod small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .u-kz{flex:none;width:2.5rem;font:600 .9375rem/1 var(--sans);color:var(--ink)}
 .u-fold summary{padding:.75rem .5rem;font-size:.8125rem;color:var(--text-2);list-style:none;cursor:pointer}
@@ -889,7 +885,7 @@ body:not(.typing) .composer{padding-bottom:0}
 #psheet .opt:has(.k-bar)>span{flex:1;min-width:0}
 .k-f{flex-direction:column;align-items:stretch;gap:.125rem}
 .k-fl{font-size:.8125rem;line-height:1.2;color:var(--text-2)}
-:is(#psheet,.view) .k-f input,:is(#psheet,.view) .k-f textarea{width:100%;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.25rem 0;outline:none;color-scheme:dark;resize:vertical}
+:is(#psheet,.view,.d-sub-body) .k-f input,:is(#psheet,.view,.d-sub-body) .k-f textarea{width:100%;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.25rem 0;outline:none;color-scheme:dark;resize:vertical}
 .k-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
 .k-two[hidden]{display:none}
 .k-two .k-f{border-radius:var(--r-button);background:var(--card);box-shadow:var(--rim-in)}
@@ -954,7 +950,10 @@ body:not(.typing) .composer{padding-bottom:0}
 /* Streifen gegen den Weichzeichner von iOS 26/27 oben (siehe HTML). Regeln laut Tests (iOS 27): fest, mindestens 6 px hoch (WebKit liest
    die Farbe direkt ab 10 px), mindestens 80–90 % breit, höchstens 4 px vom oberen Rand, mit Hintergrundfarbe. background-clip:text macht ihn
    unsichtbar (kein Text darin), WebKit liest die Farbe trotzdem. Ganz oben, damit nichts ihn verdeckt; Klicks gehen durch. */
-.topedge{position:fixed;top:0;left:0;right:0;z-index:2147483000;height:.75rem;background-color:var(--page);-webkit-background-clip:text;background-clip:text;color:transparent;pointer-events:none}
+.topedge,.botedge{position:fixed;left:0;right:0;z-index:2147483000;height:.75rem;background-color:var(--page);-webkit-background-clip:text;background-clip:text;color:transparent;pointer-events:none}
+.topedge{top:0}
+/* Derselbe Streifen unten: sonst färbt Safari seine Leiste nach der Fläche, die gerade dahinter liegt (grau statt schwarz) */
+.botedge{bottom:0}
 /* ---------- Trefferflächen: sichtbar gleich, antippbar mindestens 44 px ---------- */
 .u-chip{position:relative}
 .u-chip::after{content:"";position:absolute;inset:-.25rem 0}
@@ -962,3 +961,114 @@ body:not(.typing) .composer{padding-bottom:0}
 .msg .meta.more{position:relative}
 .msg .meta.more::after{content:"";position:absolute;inset:-.5rem 0 -1.25rem}
 #form .box:not(.rec) .crow>.send{overflow:visible}
+/* ---------- Projektseite wie in Claude ---------- */
+#psheet.acts .shead{grid-template-columns:5.5rem minmax(0,1fr) 5.5rem}
+#psheet.acts .shead .circle{justify-self:start}
+.pacts:empty{display:none}
+.pacts{grid-column:3;justify-self:end;display:flex;border-radius:var(--r-pill);background:var(--surface);border:1px solid rgba(255,255,255,.12)}
+.pact{width:2.625rem;height:2.625rem;display:grid;place-items:center;transition:transform 160ms var(--ease-out)}
+.pact:active{transform:scale(.97)}
+.pact .ic{width:1.25rem;height:1.25rem;--ic-b:.6}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-bottom:1rem}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-height:6rem;padding:.75rem .25rem;border-radius:var(--r-button);background:var(--card);font-size:.9375rem;line-height:1.3;transition:transform 160ms var(--ease-out)}
+.tile:active{transform:scale(.97)}
+.tile .ic{width:1.375rem;height:1.375rem;--ic-b:.6}
+#pBody .tiles~.nil{padding-top:4rem}
+#psheet.acts #pBody{padding-bottom:5rem}
+:is(#psheet,.view,.d-sub-body) .opt.prow>span strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{flex:none;margin-left:auto;font-style:normal;font-size:.8125rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.pfab{position:fixed;z-index:12;right:max(1.5rem,calc((100% - 48rem)/2 + 1.5rem));bottom:calc(var(--nav) + .5rem);width:3.5rem;height:3.5rem;border-radius:50%;display:grid;place-items:center;background:var(--bar-white);color:var(--bar-ink);opacity:0;transform:scale(.95);pointer-events:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.pfab[hidden]{display:none}
+body.psheet-open .pfab{opacity:1;transform:none;pointer-events:auto}
+body.psheet-open .pfab:active{transform:scale(.97)}
+.pfab .ic{width:1.375rem;height:1.375rem;--ic-b:1.5}
+html.voll .pfab{bottom:calc(100% - 100vh + var(--nav) + .5rem)}
+.pop.below .pop-menu{transform-origin:right top}
+.pop-menu button.danger,.pop-menu button.danger .ic{color:var(--red)}
+/* Seite offen: Knöpfe dahinter lugen weder oben noch auf dem iPad seitlich hervor */
+body.psheet-open:has(#psheet:not(.compact)) :is(.hb,.hbar,.vadd){opacity:0}
+/* ---------- Kamera unter dem Eingabefeld ---------- */
+body.cam-on .composer{bottom:var(--nav)}
+body.cam-on .tabbar{visibility:hidden}
+.cam{position:relative;height:min(20rem,45dvh);margin-top:.5rem;border-radius:2.5rem;overflow:hidden;background:var(--card);transition:opacity 200ms var(--ease-out),transform 250ms var(--ease-out)}
+@starting-style{.cam{opacity:0;transform:translateY(1rem)}}
+.cam video{display:block;width:100%;height:100%;object-fit:cover}
+.cam video.mirror{transform:scaleX(-1)}
+.cam-grab{position:absolute;top:0;left:50%;width:7rem;height:2.75rem;margin-left:-3.5rem;display:flex;justify-content:center;align-items:flex-start;padding-top:.5rem;touch-action:none}
+.cam-grab i{width:3.5rem;height:.25rem;border-radius:var(--r-pill);background:var(--bar-white)}
+.cam-btn{position:absolute;top:.75rem;width:2.75rem;height:2.75rem;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.6);color:var(--ink);transition:transform 160ms var(--ease-out)}
+.cam-x{left:.75rem}
+.cam-more{right:.75rem}
+.cam-btn .ic{width:1.25rem;height:1.25rem;--ic-b:.6}
+.cam-shot{position:absolute;bottom:1rem;left:50%;width:4.75rem;height:4.75rem;margin-left:-2.375rem;border-radius:50%;border:.375rem solid rgba(58,58,60,.9);background:var(--bar-white);background-clip:padding-box;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
+.cam-btn:active,.cam-shot:active{transform:scale(.97)}
+.cam-shot:disabled{opacity:.3}
+.cam-note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:4rem 1.5rem 7rem;text-align:center;color:var(--text-2)}
+.cam-note[hidden]{display:none}
+.cam-note button{min-height:2.75rem;padding:.625rem 1rem;border-radius:var(--r-button);background:var(--raised);color:var(--ink);font-weight:500;transition:transform 160ms var(--ease-out)}
+.cam-note button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){@starting-style{.cam{transform:none}}}
+
+/* iPad wie in Claude (ab 744 × 600 px, Klasse „wide“ aus breit.js): feste Seitenleiste, Inhalt rechts daneben */
+.d-nav,.d-side,.d-sub{display:none}
+body.wide{--side:17.5rem;--tb:0rem}
+body.wide.side-off{--side:0rem}
+body.wide .drawer{left:0;top:0;bottom:0;width:17.5rem;padding:max(.75rem,env(safe-area-inset-top,0px)) .75rem max(.75rem,env(safe-area-inset-bottom,0px));border-radius:0;border-right:1px solid var(--line);background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;visibility:visible;transition:transform 250ms cubic-bezier(.32,.72,0,1),visibility 0s}
+body.wide.side-off .drawer{transform:translateX(-100%);visibility:hidden;transition:transform 250ms cubic-bezier(.32,.72,0,1),visibility 0s 250ms}
+html.voll body.wide .drawer{bottom:auto;height:100vh}
+html.kb body.wide .drawer{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%);padding-bottom:.75rem}
+body.wide .main{left:var(--side)}
+body.wide .tabbar,body.wide .edge,body.wide:not(.side-off) #menuBtn{display:none}
+body.wide .d-top{justify-content:space-between;gap:.5rem;padding-left:.5rem}
+body.wide .d-side{display:grid;flex:none}
+body.wide .d-side .ic{width:1.375rem;height:1.375rem;color:var(--label);--ic-b:1}
+body.wide .d-nav{display:block;padding-top:.75rem}
+.s-row{display:flex;align-items:center;gap:1rem;width:100%;min-height:2.75rem;padding:.375rem .5rem;border-radius:var(--r-button);text-align:left;transition:background-color 160ms ease}
+.s-row .ic{flex:none;width:1.25rem;height:1.25rem;color:var(--text-2);--ic-b:1}
+.s-row:active,body[data-tab="uni"] .s-row[data-nav="uni"],body[data-tab="artifacts"]:not(.psheet-open) .s-row[data-nav="artifacts"]{background:rgba(255,255,255,.1)}
+body.wide .drawer .d-label{padding-top:1.5rem}
+/* Nur ein Bereich ist markiert: der Chat in der Liste nur, solange er auch rechts steht */
+body.wide:is(:not([data-tab="chat"]),.psheet-open) .drawer .d-list .d-row[aria-current="true"]:not(:active){background-color:transparent}
+body.wide .d-bottom{gap:.5rem;padding-top:.5rem}
+/* Unterseite der Leiste: Projekte */
+body.wide .d-sub{display:flex;flex-direction:column;flex:1;min-height:0}
+body.wide .d-sub[hidden]{display:none}
+body.wide .drawer.sub>:not(.d-sub){display:none}
+.s-head{display:grid;grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;align-items:center;gap:.5rem}
+.s-head p{text-align:center;font-size:1.0625rem;font-weight:600}
+#dSubBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1rem 0;margin:0 -.25rem}
+#dSubBody h2{padding:0 .75rem .5rem;font-weight:500;color:var(--text-2)}
+#dSubBody .seg{background:none;border-radius:0}
+#dSubBody .opt{padding:.5rem .75rem;gap:.75rem;min-height:2.75rem;border-radius:var(--r-button)}
+#dSubBody .opt::after{display:none}
+#dSubBody .opt[aria-current="true"],#dSubBody .opt:active{background:rgba(255,255,255,.1)}
+#dSubBody .opt>.go{display:none}
+#dSubBody .nil{padding:2rem .75rem}
+.s-new{align-self:flex-end;display:flex;align-items:center;gap:.5rem;flex:none;height:3rem;padding:0 1.25rem;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);transition:transform 160ms var(--ease-out)}
+.s-new:active{transform:scale(.97)}
+.s-new .ic{width:1rem;height:1rem;--ic-b:2}
+/* Inhalt neben der Leiste: Projektseiten füllen die Fläche statt als Sheet darüber zu liegen */
+body.wide #psheet.inline{left:var(--side);right:0;top:0;bottom:0;max-width:none;max-height:none;margin:0;border-radius:0;box-shadow:none;padding-left:max(1rem,calc((100vw - var(--side) - 48rem)/2));padding-right:max(1rem,calc((100vw - var(--side) - 48rem)/2));padding-top:env(safe-area-inset-top,0px);transform:none;opacity:0;transition:opacity 160ms var(--ease-out),visibility 0s 160ms}
+body.wide.psheet-open #psheet.inline{opacity:1;transition:opacity 160ms var(--ease-out),visibility 0s}
+body.wide.psheet-open:has(#psheet.inline) .scrim{opacity:0;pointer-events:none}
+body.wide #psheet.inline .shead{padding-top:var(--top);cursor:default}
+body.wide .pfab{right:max(1.5rem,calc((100vw - var(--side) - 48rem)/2 + 1.5rem))}
+body.wide .empty svg{left:calc(50% + var(--side)/2)}
+/* Uni und Artefakte: Titel mittig wie in Claude */
+body.wide .view{padding-top:var(--top)}
+/* Titel steht oben in Ruhe frei: Verlauf und Kurztitel erst beim Scrollen */
+body.wide:not([data-tab="chat"],.vscrolled) .fade{opacity:0}
+body.wide .vmini{left:4.5rem;right:4.5rem}
+body.wide .vtitle{display:flex;align-items:center;justify-content:center;min-height:2.75rem;padding:0 0 1rem;box-sizing:content-box;font-size:1.0625rem}
+body.wide[data-tab="chat"] .vtitle{display:none}
+body.wide .vadd{left:calc(50% - 10rem);right:auto;width:20rem}
+/* Artefakte als zweispaltige Karten */
+body.wide[data-tab="artifacts"] #view .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;background:none;border-radius:0;overflow:visible}
+body.wide[data-tab="artifacts"] #view .seg+.seg{margin-top:.75rem}
+body.wide[data-tab="artifacts"] #view .seg .opt{flex-direction:column;align-items:stretch;gap:.75rem;padding:.5rem .5rem .75rem;border:1px solid var(--line);border-radius:var(--r-group);background:var(--surface);transition:transform 160ms var(--ease-out)}
+body.wide[data-tab="artifacts"] #view .seg .opt:active{transform:scale(.97)}
+body.wide[data-tab="artifacts"] #view .seg .opt::after,body.wide[data-tab="artifacts"] #view .seg .opt>.go{display:none}
+body.wide[data-tab="artifacts"] #view .seg .opt>.lead{width:100%;height:8rem;padding:3rem 0;border-radius:var(--r-button);background:var(--raised);color:var(--text-2)}
+body.wide[data-tab="artifacts"] #view .seg .opt>span{flex:none;padding:0 .5rem;text-align:left}
+body.wide[data-tab="artifacts"] #view .seg .opt strong,body.wide[data-tab="artifacts"] #view .seg .opt small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){body.wide .drawer,body.wide.side-off .drawer{transition:visibility 0s}}

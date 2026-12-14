@@ -20,9 +20,11 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `state.js` | Gemeinsamer Zustand `S` (aktueller Chat, Modell, Entwurf …), DOM-Anker, `store` |
 | `stream.js` | Antworten: Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss |
 | `eingabe.js` | Eingabefeld: Größe, Tastatur, Entwürfe, Warteschlange, Slash-Liste, Kürzel |
+| `breit.js` | iPad-Ansicht: feste Seitenleiste, Projekte darin |
 | `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito |
 | `einstellungen.js` | Menü, Schlüssel, Modell und Aufwand, Guthaben, Schalter, Backup |
 | `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben, Vergleich |
+| `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera |
 | `dienste.js` | Verdrahtet Skills, Projekte, Artefakte, Coach, Chat-Menü, Diktat, Tabs |
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |
 | `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (über den Worker oder direkt) |

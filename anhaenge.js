@@ -6,6 +6,7 @@ import { createCompare, comparing, MAX_PAGES } from "./compare.js";
 import { esc } from "./markdown.js";
 import { ask } from "./api.js";
 import { isImage, photoToJpeg } from "./photo.js";
+import { openCamera } from "./camera.js";
 import { $, input, send, store, getReader, reader, S } from "./state.js";
 import { persist, isTemp, markTemp, setDrawer } from "./seitenleiste.js";
 import { getKey, setSheet, needWorker, draggable, markThink } from "./einstellungen.js";
@@ -91,7 +92,7 @@ export function chatProject(c, id) {
 function plusMenu() {
   const pick = (input) => () => input.click();
   anchorMenu($("addBtn"), [
-    { lead: "camera", title: "Kamera", onClick: pick($("camIn")) },
+    { lead: "camera", title: "Kamera", onClick: () => openCamera({ take: attach, system: pick($("camIn")), photos: pick($("imgIn")) }) },
     { lead: "photo", title: "Fotos", onClick: pick($("imgIn")) },
     { lead: "document-on-document", title: "Dateien", onClick: pick($("fileIn")) },
     { lead: "square-stack", title: "Projekt", onClick: () => projectPicker() },
@@ -115,7 +116,7 @@ function morePlus() {
   openPage("Mehr", [group(web1, mem1, incog1)], { compact: true });
 }
 function projectPicker() {
-  const c = ctx(), all = projects.list(), now = all.find((p) => p.id === c.project);
+  const c = ctx(), all = projects.list().filter((p) => !p.archived || p.id === c.project), now = all.find((p) => p.id === c.project);
   const set = (id) => { chatProject(ctx(), id); closePage(); };
   openPage("Projekt", [
     ...pickList(all, (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : set(p.id)) })),
@@ -130,6 +131,9 @@ let importQueue = Promise.resolve(), jobNo = 0;
 const AUTO_PAGES = 4;                /* bis dahin liest Yún von selbst (höchstens ca. 5 ct) */
 const takeFiles = (e) => {
   const picked = [...e.target.files]; e.target.value = "";
+  attach(picked);
+};
+function attach(picked) {
   const files = ctx().files;
   for (const file of picked) {
     const job = { key: `job${++jobNo}`, name: file.name, files, step: "…", ctrl: new AbortController(), error: "" };
@@ -140,7 +144,7 @@ const takeFiles = (e) => {
     });
   }
   renderFiles();
-};
+}
 async function runImport(file, job) {
   if (job.ctrl.signal.aborted) return;
   const drop = () => { const i = reading.indexOf(job); if (i >= 0) reading.splice(i, 1); };

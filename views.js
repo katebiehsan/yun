@@ -4,10 +4,11 @@ import { $ } from "./ui.js";
 
 /* views: { name: { title, nodes() → Elemente, add() | undefined, addLabel } } */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export function createTabs(views) {
+export function createTabs(views, { redirect, refreshed } = {}) {
   let tab = "chat", run = 0, fade = null;
   const view = $("view"), add = $("vAdd"), bar = $("tabs");
   async function refresh() {
+    refreshed?.();
     const v = views[tab], turn = ++run;
     if (!v) return;
     const nodes = await v.nodes();
@@ -45,6 +46,7 @@ export function createTabs(views) {
     }
   }
   function show(name) {
+    if (redirect?.(name)) return;   /* iPad: Projekte stehen in der Seitenleiste */
     const v = views[name], next = v ? name : "chat", changed = next !== tab;
     tab = next;
     document.body.dataset.tab = tab;
