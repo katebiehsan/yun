@@ -1,12 +1,12 @@
-/* Uni-Tab: der Lernort (aus der Startseite von Second Brain). Keine eigenen Daten: er zeigt die Projekte, die als
-   Uni-Modul markiert sind, mit Kalender, Fristen und Kartei. Von oben nach unten: was gerade läuft,
+/* Uni-Tab: der Lernort (aus der Startseite von Second Brain). Keine eigenen Daten: er zeigt die Module (technisch
+   Projekte mit p.uni, deshalb gleicher Abgleich und gleiches Backup), mit Kalender, Fristen und Kartei. Von oben nach unten: was gerade läuft,
    die nächste Frist, fällige Karten, diese Woche, Module. */
 import { el, row, group, heading, foot, emptyState, icon } from "./ui.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
-/* app: { mods() → [{ id, kz, name, sem, aktiv }], kal, kartei, project(id) → Projekt, openProject(id), newProject(), refresh() } */
+/* app: { mods() → [{ id, kz, name, sem, aktiv }], kal, kartei, project(id) → Projekt, openProject(id), newModule(), refresh() } */
 export function createUni(app) {
   const { kal, kartei } = app;
   function statusSec() {
@@ -62,10 +62,12 @@ export function createUni(app) {
       fristSec(),
       act.length ? el("section.u-sec", {}, el("button.u-big", { type: "button", disabled: !due, onclick: () => kartei.practice(act.map((m) => m.id), "due") }, due ? `Fällige Karten üben · ${due}` : "Keine Karten fällig")) : null,
       weekSec(),
-      act.length ? el("section.u-sec", {}, el("p.u-label", { text: sems.length === 1 ? `Module · ${sems[0]}` : "Module" }), group(...act.map(modRow))) : null,
+      all.length ? el("section.u-sec", {},
+        el("p.u-label", { text: sems.length === 1 ? `Module · ${sems[0]}` : "Module" }),
+        group(...act.map(modRow), row({ lead: "plus", title: "Modul anlegen", cls: "act", onClick: app.newModule }))) : null,
       done.length ? el("details.u-fold", {}, el("summary", { text: `Abgeschlossen · ${done.length}` }), group(...done.map(modRow))) : null,
-      all.length ? null : emptyState("graduationcap", "Noch kein Uni-Modul", "Lege je Vorlesung ein Projekt an und schalte darin „Uni-Modul“ ein. Termine und Fristen gehen auch ohne."),
-      all.length ? null : group(row({ lead: "plus", title: "Projekt anlegen", cls: "act", onClick: app.newProject })),
+      all.length ? null : emptyState("graduationcap", "Noch kein Modul", "Lege je Vorlesung eins an. Darin liegen Nachbereitung, Zusammenfassungen, Karten und Fristen."),
+      all.length ? null : group(row({ lead: "plus", title: "Modul anlegen", cls: "act", onClick: app.newModule })),
       foot(`${kal.fristen().length || kal.termine().length ? "" : "Termine und Fristen aus Second Brain holst du über Einstellungen › Backup laden. "}`.trim() || null),
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
   }
