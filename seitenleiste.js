@@ -12,6 +12,7 @@ import { botHtml, decorate, add, jobs, setBusy } from "./stream.js";
 import { keepTexts, saveText, loadText } from "./eingabe.js";
 import { recs, reading, ocr, renderFiles } from "./anhaenge.js";
 import { projects } from "./dienste.js";
+import { isWide, openSide } from "./breit.js";
 
 /* Alles, was Chats liest oder schreibt, wartet auf "ready" */
 export const ready = openChats().then((v) => {
@@ -189,6 +190,7 @@ export function openChat(id) {
     else decorate(add("bot", botHtml(m)), m, c);
   }
   if (c.error) { add("error", esc(c.error)); delete c.error; }
+  if (isWide()) closePage();
   setDrawer(false); renderList(); renderFiles();
   leave(prev); markTemp(); setBusy(); loadText();
   toBottom(true);
@@ -201,6 +203,7 @@ export function newChat() {
   stopSpeaking();
   S.tabs?.show("chat");
   chat.innerHTML = ""; chat.appendChild(emptyEl);
+  if (isWide()) closePage();
   setDrawer(false); renderList(); renderFiles();
   leave(prev); markTemp(); setBusy(); loadText();
 }
@@ -268,7 +271,10 @@ export async function dropUnused(ids) {
 
 /* Seitenleiste */
 export const isDrawer = () => document.body.classList.contains("drawer-open");
-export function setDrawer(on) { document.body.classList.toggle("drawer-open", on); if (on) renderList(); }
+export function setDrawer(on) {
+  if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
+  document.body.classList.toggle("drawer-open", on); if (on) renderList();
+}
 let md = null;
 const drawer = document.getElementById("drawer");
 const endMd = () => {
@@ -306,7 +312,7 @@ export function startSeitenleiste() {
       || document.querySelector(".qm, .pv.on");
     const modeNow = () => {
       if (pageOpen()) return hasBack() ? "page" : null;
-      if (blocked()) return null;
+      if (blocked() || isWide()) return null;
       return "drawer";
     };
     const target = (m) => (m === "page" ? $("pBody") : drawer);

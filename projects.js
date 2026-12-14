@@ -74,6 +74,7 @@ export function createProjects(app) {
   const touched = (p) => Math.max(p.ts || 0, ...p.sums.map((s) => s.ts || 0), ...app.chats(p.id).map((c) => c.ts || 0));
   function listRow(p) {
     const b = row({ lead: "square-stack", title: p.name, cls: "prow", onClick: () => showProject(p.id) });
+    b.dataset.pid = p.id;
     b.append(el("em.when", { text: ago(touched(p)) }));
     return b;
   }
@@ -170,6 +171,7 @@ export function createProjects(app) {
     viewing = null;
     const chats = app.chats(id).filter((c) => !c.archived).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const recap = p.uni ? app.skills().find((s) => s.id === "nachbereitung") : null;
+    document.body.dataset.pid = p.id;
     openPage(p.name, [
       tiles(p),
       recap ? group(row({ lead: "puzzlepiece-extension", title: "Nachbereiten", cls: "act", onClick: () => { closePage(); app.start(id, recap.id); } })) : null,
@@ -177,7 +179,7 @@ export function createProjects(app) {
       chats.length ? heading("Chats") : null,
       chats.length ? group(...chats.map((c) => { const b = row({ lead: "message", title: c.title, cls: "prow", onClick: () => { closePage(); app.openChat(c.id); } }); if (c.ts) b.append(el("em.when", { text: ago(c.ts) })); return b; })) : null,
       chats.length ? null : emptyState("bubble-left-and-bubble-right", "Frag Yún alles", `Chats in diesem ${wordOf(p)} stehen hier.`),
-    ], { back: homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
+    ], { inline: true, back: homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
   }
 
   /* Beim Tippen und beim Verlassen sichern */

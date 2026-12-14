@@ -16,6 +16,7 @@ import { createUni } from "./uni.js";
 import { openPage, row, group, foot, el } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer } from "./seitenleiste.js";
+import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, setModel, markThink } from "./einstellungen.js";
 import { box, setInput, markHas } from "./eingabe.js";
 import { jobs } from "./stream.js";
@@ -167,5 +168,6 @@ export function startDienste() {
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
     artifacts: { title: "Artefakte", nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
-  });
+  }, { redirect, refreshed: refreshSide });
+  startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }

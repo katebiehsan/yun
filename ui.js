@@ -61,13 +61,16 @@ function ghostOf() {
   return g;
 }
 export const pageOpen = () => document.body.classList.contains("psheet-open");
-export function openPage(title, nodes, { close, back, compact, actions, fab, still } = {}) {
+export function openPage(title, nodes, { close, back, compact, actions, fab, still, inline } = {}) {
+  /* inline: im Breiten neben der Seitenleiste statt als Sheet; Unterseiten erben das */
+  const beside = !compact && (inline ?? (!!back && (pageOpen() || !!backing) && $("psheet").classList.contains("inline")));
   const dir = backing ? -1 : pageOpen() && back && !still ? 1 : 0;   /* still: dieselbe Seite neu zeichnen */
   const ghost = dir === 1 && !calm() ? ghostOf() : backing?.ghost || null;
   const prev = onShut; onShut = null; prev?.();
   onShut = close || null;
   onBack = back || null;
   $("psheet").classList.toggle("compact", !!compact);   /* Halbhohes Sheet wie in Claude: so hoch wie der Inhalt */
+  $("psheet").classList.toggle("inline", !!beside);
   $("pX").setAttribute("aria-label", back ? "Zurück" : "Schließen");
   $("pX").querySelector("use").setAttribute("href", back ? "#sf-chevron-left" : "#sf-xmark");
   $("pTitle").textContent = title;

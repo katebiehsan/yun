@@ -72,7 +72,7 @@ export const creditSoon = (ms = 5000) => { clearTimeout(creditTimer); creditTime
 export const toSettings = () => setSheet(true);
 export function draggable(grab, el, shut) {
   let drag = null;
-  grab.addEventListener("pointerdown", (e) => { if (drag || e.target.closest("button")) return; grab.setPointerCapture(e.pointerId); drag = { y: e.clientY, t: performance.now(), dy: 0 }; el.style.transition = "none"; });
+  grab.addEventListener("pointerdown", (e) => { if (drag || e.target.closest("button") || el.matches("body.wide .inline")) return; grab.setPointerCapture(e.pointerId); drag = { y: e.clientY, t: performance.now(), dy: 0 }; el.style.transition = "none"; });
   grab.addEventListener("pointermove", (e) => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); el.style.transform = `translateY(${drag.dy}px)`; });
   const end = () => {
     if (!drag) return;
