@@ -53,7 +53,7 @@ export function createChatMenu(app) {
     del.disabled = busy;
     const arch = app.busy(c);
     const now = c.project && app.projects().find((p) => p.id === c.project);
-    const proj = item("square-stack", now ? (now.uni ? "Modul ändern" : "Projekt ändern") : "Zu Projekt hinzufügen", () => { close(); assign(c); });
+    const proj = item("square-stack", now ? "Projekt ändern" : "Zu Projekt hinzufügen", () => { close(); assign(c); });
     proj.disabled = busy;
     const menu = el("div.cm-menu", { role: "menu" },
       item(c.pinned ? "pin-slash" : "pin", c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", () => { close(); app.pin(c); }),
@@ -89,7 +89,7 @@ export function createChatMenu(app) {
     const all = app.projects(), now = all.find((p) => p.id === c.project);
     const pick = (id) => { app.setProject(c, id); closePage(); };
     openPage("Projekt", [
-      ...pickList(all, (p) => row({ lead: p.uni ? "graduationcap" : "folder", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : pick(p.id)) })),
+      ...pickList(all, (p) => row({ lead: "square-stack", title: p.name, check: p === now, pressed: p === now, onClick: () => (p === now ? closePage() : pick(p.id)) })),
       all.length ? foot("Der Chat bekommt ab der nächsten Frage Anweisung und Zusammenfassungen des Projekts mit.") : foot("Noch kein Projekt."),
       group(
         now ? row({ lead: "xmark", title: "Aus dem Projekt nehmen", onClick: () => pick(null) }) : null,

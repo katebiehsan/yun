@@ -258,7 +258,7 @@ export async function onSubmit(e, item = null) {
   const size = used.reduce((n, r) => n + tokens(r), project?.tokens || 0);
   if (size > MAX_CONTEXT) {
     const from = projects.label(ctx());
-    add("error", esc(`Zu viel auf einmal: ${num(size)} Tokens, möglich sind ${num(MAX_CONTEXT)}. ${from ? `Nimm Dateien oder Zusammenfassungen aus ${from.uni ? "dem Modul" : "dem Projekt"} „${from.name}“ oder entferne einen Anhang.` : "Entferne einen Anhang."}`));
+    add("error", esc(`Zu viel auf einmal: ${num(size)} Tokens, möglich sind ${num(MAX_CONTEXT)}. ${from ? `Nimm Dateien oder Zusammenfassungen aus dem Projekt „${from.name}“ oder entferne einen Anhang.` : "Entferne einen Anhang."}`));
     toBottom(true); return;
   }
   /* Ab hier gehört die Antwort diesem Chat, auch wenn du ihn gleich verlässt */

@@ -13,7 +13,7 @@ import { createDictation } from "./voice.js";
 import { createChatMenu } from "./chatmenu.js";
 import { createKalender } from "./kalender.js";
 import { createKartei } from "./kartei.js";
-import { createUni } from "./uni.js";
+import { createTag, startTimer } from "./tag.js";
 import { openPage, row, group, foot, el } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer } from "./seitenleiste.js";
@@ -24,7 +24,7 @@ import { jobs } from "./stream.js";
 import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile } from "./anhaenge.js";
 
 /* Wird einmal von app.js aufgerufen, wenn alle Module geladen sind (vorher wäre vieles noch nicht da) */
-export let skills, projects, artifacts, dictation, cmenu, kal, kartei, uni;
+export let skills, projects, artifacts, dictation, cmenu, kal, kartei, tag;
 export function startDienste() {
   /* ---------- Skills ---------- */
   skills = createSkills({
@@ -43,7 +43,7 @@ export function startDienste() {
     info: (r) => { const open = openPages(r).length; return `${sizeOf(r)} · ${num(tokens(r))} Tokens${open ? ` · ${open} nicht gelesen` : ""}`; },
     changed: () => { S.coach?.render(); S.tabs?.refresh(); renderList(); },
     showTab: () => S.tabs.show("projects"),
-    showUni: () => S.tabs.show("uni"),
+    showUni: () => S.tabs.show("projects"),
     chats: (id) => S.chats.filter((c) => c.project === id),
     openChat,
     start: (id, skill) => {
@@ -81,9 +81,8 @@ export function startDienste() {
       return t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim() || "Keine Rückmeldung.";
     },
   });
-  uni = createUni({
-    mods: uniMods, kal, kartei, project: (id) => projects.get(id),
-    openProject: (id) => projects.showProject(id), newModule: () => projects.createModule(),
+  tag = createTag({
+    kal, kartei, mods: () => projects.list().map((p) => p.id),
     refresh: () => S.tabs?.refresh(),
   });
   /* Karteikarten im Chat: jeder fertige ```karten-Block wird zu Karten und landet in der Kartei des Projekts */
@@ -159,20 +158,23 @@ export function startDienste() {
       const chats = S.chats.filter((c) => !c.archived && c !== S.cur && c.messages.length).sort((a, b) => (b.ts || 0) - (a.ts || 0));
       return [...newest(chats, 4).map((c) => {
         const p = c.project && projects.get(c.project);
-        return { icon: p ? (p.uni ? "graduationcap" : "square-stack") : "message", title: c.title, run: () => openChat(c.id) };
+        return { icon: p ? "square-stack" : "message", title: c.title, run: () => openChat(c.id) };
       }), { add: true, title: "Neuer Chat", run: newChat }];
     }
     if (tab === "artifacts") {
       const list = newest(artifacts.recent(5), 5).map((a) => ({ icon: "square-on-square", title: a.title, run: go(tab, () => artifacts.show(a)) }));
       return list.length ? list : [{ add: true, title: "Artefakt erstellen", run: go("chat", () => { setInput("Erstelle ein Artefakt: "); input.focus(); }) }];
     }
-    const uni = tab === "uni";
-    return [...newest(projects.recent(uni), 4).map((p) => ({ icon: uni ? "graduationcap" : "square-stack", title: p.name, run: go(tab, () => projects.showProject(p.id)) })),
-      { add: true, title: uni ? "Neues Modul" : "Neues Projekt", run: go(tab, uni ? projects.createModule : projects.create) }];
+    if (tab === "tag") return [
+      { icon: "timer", title: "Pause 60 s", run: go(tab, startTimer) },
+      { icon: "checkmark-circle", title: "Notiz oder To-do", run: go(tab, () => setTimeout(() => document.querySelector("#vBody .field input")?.focus(), 350)) },
+      { add: true, title: "Neuer Termin", run: go(tab, () => kal.openEvent(null)) }];
+    return [...newest(projects.recent(), 4).map((p) => ({ icon: "square-stack", title: p.name, run: go(tab, () => projects.showProject(p.id)) })),
+      { add: true, title: "Neues Projekt", run: go(tab, projects.create) }];
   };
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
-    uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
+    tag: { title: "Tag", nodes: () => tag.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
     artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide });
   createTableiste($("tabs"), tabMenu);

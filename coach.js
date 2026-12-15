@@ -36,8 +36,8 @@ export function createCoach(host, head, app) {
   function headRow(p) {
     head.replaceChildren(...(p ? [
       p.back ? el("button.circle.pback", { type: "button", "aria-label": `Zurück zu ${p.name}`, html: icon("chevron-left"), onclick: () => app.backToProject() }) : null,
-      el("button.ppill", { type: "button", "aria-label": `${p.uni ? "Modul" : "Projekt"} ${p.name} öffnen`, onclick: () => app.openProject() },
-        el("i", { html: icon(p.uni ? "graduationcap" : "square-stack") }), el("span", { text: p.name })),
+      el("button.ppill", { type: "button", "aria-label": `Projekt ${p.name} öffnen`, onclick: () => app.openProject() },
+        el("i", { html: icon("square-stack") }), el("span", { text: p.name })),
     ].filter(Boolean) : []));
   }
   let shown = "";

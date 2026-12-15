@@ -139,7 +139,7 @@ export function renderList() {
     b.className = "d-row"; b.dataset.id = c.id;
     if (S.cur && S.cur.id === c.id) b.setAttribute("aria-current", "true");
     const home = c.project && projects.get(c.project);
-    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`${home.uni ? "Modul" : "Projekt"} ${home.name}`)}"><use href="#sf-${home.uni ? "graduationcap" : "square-stack"}"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
+    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`Projekt ${home.name}`)}"><use href="#sf-square-stack"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
     b.addEventListener("click", () => openChat(c.id));
     (c.pinned ? fold.firstChild : list).appendChild(b);
   }

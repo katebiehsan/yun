@@ -28,7 +28,7 @@ export function setMenu(on) {
     pin.querySelector("use").setAttribute("href", S.cur?.pinned ? "#sf-pin-slash" : "#sf-pin");
     pin.lastChild.textContent = S.cur?.pinned ? "Nicht mehr anpinnen" : "Anpinnen";
     const now = S.cur?.project && projects.list().find((p) => p.id === S.cur.project);
-    proj.innerHTML = `${icon("square-stack")}<span>${now ? (now.uni ? "Modul ändern" : "Projekt ändern") : "Zu Projekt hinzufügen"}</span>`;
+    proj.innerHTML = `${icon("square-stack")}<span>${now ? "Projekt ändern" : "Zu Projekt hinzufügen"}</span>`;
   }
   for (const id of ["mPin", "mFind", "mShare", "mRename", "mProject"]) $(id).disabled = !S.cur;
   $("delChat").disabled = !S.cur;
