@@ -125,6 +125,12 @@ export function createTag(app) {
     add.prepend(plus); add.append(send);
     const sync = () => add.classList.toggle("has", !!inp.value.trim());
     inp.addEventListener("input", sync); send.addEventListener("click", () => { put(); inp.focus(); });
+    /* Tastatur kommt: die Notizen rücken unter den Kopf, damit Feld und Liste darüber Platz haben */
+    inp.addEventListener("focus", () => setTimeout(() => {
+      if (document.activeElement !== inp || !document.documentElement.classList.contains("kb")) return;
+      const view = inp.closest(".view"), head = view?.querySelector(".tg-notes")?.previousElementSibling;
+      if (head) view.scrollBy({ top: head.getBoundingClientRect().top - view.getBoundingClientRect().top - 64, behavior: calm() ? "auto" : "smooth" });
+    }, 400));
     inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("autocapitalize", "sentences");
     const idle = () => { editing = null; inp.value = ""; sync(); inp.placeholder = "Notiz schreiben"; add.classList.remove("edit"); };
     const put = async () => {

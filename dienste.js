@@ -174,7 +174,7 @@ export function startDienste() {
   };
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
-    tag: { title: "Tag", nodes: () => tag.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
+    tag: { title: "Tag", nodes: () => tag.nodes() },
     artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide });
   createTableiste($("tabs"), tabMenu);

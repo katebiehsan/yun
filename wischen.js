@@ -1,6 +1,7 @@
 /* Wischen an Zeilen wie in der Claude-App (Aufnahme vom 15.12.2026): Die Zeile gleitet mit dem Finger nach links, rechts dahinter
    wachsen runde Knöpfe nacheinander ein, der rechte zuerst, jeder aus kleiner, blasser Gestalt. Loslassen rastet offen oder zu ein
    (Schwelle oder Tempo über 0,11 px/ms, Emil-Weg: Transition 250 ms ease-out, hinter dem Anschlag nur Widerstand).
+   Ganz durchziehen: der rechte Knopf wird mit dem Finger zur breiten Pille, die anderen weichen; Loslassen führt ihn aus.
    Ein Tipp auf die offene Zeile schließt sie, ein Tipp daneben auch; es ist immer nur eine Zeile offen.
    swipeRows(host, { rowSel, actions(row) → [{ icon, title, run(), danger? }] | null }), von rechts nach links gezählt: der erste Knopf sitzt ganz rechts. */
 import { el, icon } from "./ui.js";
@@ -17,16 +18,20 @@ export function swipeRows(host, { rowSel, actions }) {
   let g = null;
   host.style.touchAction = "pan-y";   /* sonst nimmt iOS das seitliche Wischen für sich */
 
+  /* Ab hier löst Loslassen den rechten Knopf aus */
+  const armedAt = (S) => Math.max(S.w + 64, S.row.offsetWidth * .6);
   /* Zeile und Knöpfe für den Stand p (0 zu, 1 offen): Knopf i erscheint ab 15 % mal i, voll bei 70 % später */
   function paint(S, x, animate) {
     const p = clamp(-x / S.w, 0, 1.15);
+    const over = Math.max(0, -x - S.w), away = clamp(over / 56, 0, 1);   /* over: Strecke hinter dem Anschlag */
     S.row.style.transition = animate ? `transform ${calm() ? 0 : 250}ms ${EASE}` : "none";
     S.row.style.transform = `translateX(${x}px)`;
     S.btns.forEach((b, i) => {
       const t = clamp((p - .15 * i) / .7, 0, 1);
-      b.style.transition = animate ? `opacity 200ms ease-out ${i * 30}ms, transform 250ms ${EASE} ${i * 30}ms` : "none";
-      b.style.opacity = String(t);
-      b.style.transform = calm() ? "none" : `scale(${.5 + .5 * t})`;
+      b.style.transition = animate ? `opacity 200ms ease-out ${i * 30}ms, transform 250ms ${EASE} ${i * 30}ms, width 250ms ${EASE}, background-color 160ms ease` : "background-color 160ms ease";
+      b.style.opacity = String(i ? t * (1 - away) : t);
+      b.style.transform = calm() ? "none" : `scale(${(.5 + .5 * t) * (i ? 1 - .4 * away : 1)})`;
+      b.style.width = i ? "" : `${SIZE + over}px`;
     });
   }
   function build(row) {
@@ -46,7 +51,7 @@ export function swipeRows(host, { rowSel, actions }) {
     parent.append(bar);
     parent.classList.add("swp");
     row.classList.add("swr");
-    const S = { row, bar, btns, w: list.length * SIZE + (list.length - 1) * GAP + PAD * 2, x: 0,
+    const S = { row, bar, btns, first: list[0], w: list.length * SIZE + (list.length - 1) * GAP + PAD * 2, x: 0,
       close() { if (openRow === S) openRow = null; S.open = false; bar.style.pointerEvents = "none"; paint(S, 0, true); S.done = setTimeout(() => S.drop(), calm() ? 0 : 320); },
       drop() { clearTimeout(S.done); bar.remove(); row.classList.remove("swr"); row.style.transform = row.style.transition = ""; } };
     btns.forEach((b) => { b.style.opacity = "0"; });
@@ -78,9 +83,11 @@ export function swipeRows(host, { rowSel, actions }) {
       return;
     }
     const S = g.S, raw = g.from + (e.clientX - g.x);
-    /* Über den Anschlag hinaus und nach rechts über Zu hinaus nur mit Widerstand */
-    const x = raw > 0 ? raw * .25 : raw < -S.w ? -S.w + (raw + S.w) * .35 : raw;
+    /* Nach links folgt die Zeile 1:1 (ganz durchziehen), nach rechts über Zu hinaus nur mit Widerstand */
+    const x = raw > 0 ? raw * .25 : Math.max(raw, -S.row.offsetWidth);
     S.x = x; paint(S, x, false);
+    const full = -x > armedAt(S);
+    if (full !== !!S.full) { S.full = full; S.btns[0].classList.toggle("armed", full); if (full) try { navigator.vibrate?.(8); } catch {} }
   });
   const end = (e, cancel) => {
     if (!g || e.pointerId !== g.id) return;
@@ -88,6 +95,13 @@ export function swipeRows(host, { rowSel, actions }) {
     if (!drag) return;
     try { host.releasePointerCapture(e.pointerId); } catch {}
     host.dataset.swiped = "1"; setTimeout(() => delete host.dataset.swiped, 350);
+    const full = !cancel && S.full; S.full = false;
+    if (full) {   /* Zeile ganz hinaus, die Pille füllt sie, dann läuft die Aktion */
+      S.open = false; openRow = null; S.bar.style.pointerEvents = "none"; paint(S, -S.row.offsetWidth, true);
+      setTimeout(() => { S.first.run(); S.done = setTimeout(() => S.drop(), 450); }, calm() ? 0 : 200);
+      return;
+    }
+    S.btns[0].classList.remove("armed");
     const moved = S.x, v = (S.x - from) / Math.max(1, performance.now() - t);
     const open = cancel ? S.open : (v < -FLICK ? true : v > FLICK ? false : moved < -S.w * .4);
     if (open) { S.open = true; openRow = S; S.bar.style.pointerEvents = "auto"; paint(S, -S.w, true); } else S.close();
