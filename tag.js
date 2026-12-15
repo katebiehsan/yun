@@ -30,7 +30,6 @@ function beep() {
     o.start(); g.gain.setTargetAtTime(0, ctx.currentTime + .25, .05); o.stop(ctx.currentTime + .5);
   } catch {}
   try { navigator.vibrate?.([200, 100, 200]); } catch {}
-  for (const b of document.querySelectorAll(".tg-fit, .tg-timer")) b.animate({ backgroundColor: ["rgba(255,255,255,.22)", "rgba(255,255,255,0)"] }, { duration: 900, easing: "ease-out" });
 }
 export function startTimer() { timer = { end: Date.now() + TIMER_S * 1000 }; tick(); }
 export function stopTimer() { timer = null; tick(); }
