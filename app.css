@@ -1337,3 +1337,29 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .tg-ex span{flex:1;min-width:0}
 .tg-ex .ic{order:-1;flex:none;width:1.5rem;height:1.5rem;padding:.3125rem;border-radius:50%;box-sizing:border-box;visibility:visible;color:transparent;box-shadow:inset 0 0 0 1.5px var(--hint);transition:background-color 160ms var(--ease-out),box-shadow 160ms var(--ease-out),color 160ms var(--ease-out);--ic-b:3}
 .tg-ex[aria-pressed="true"] .ic{color:#000;background:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+
+/* ---------- Tag: Feinschliff nach der Design-Durchsicht ---------- */
+.tg-notes .opt.field{gap:.75rem}
+.tg-plus{flex:none;display:grid;place-items:center;color:var(--text-2)}
+.tg-plus .ic{width:1.25rem;height:1.25rem;--ic-b:2}
+.tg-send{flex:none;display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--ink);color:#000;opacity:0;transform:scale(.9);pointer-events:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.tg-send .ic{width:.875rem;height:.875rem;--ic-b:3}
+.tg-notes .field.has .tg-send{opacity:1;transform:none;pointer-events:auto}
+.tg-send:active{transform:scale(.95)}
+.tg-todo .ic,.tg-ex .ic{box-shadow:inset 0 0 0 1.5px rgba(235,235,245,.55)}
+.tg-todo[aria-pressed="true"] .ic,.tg-ex[aria-pressed="true"] .ic{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tg-notes .opt.field input::placeholder{color:rgba(235,235,245,.45)}
+.tg-todo .ic,.tg-ex .ic{padding:.25rem}
+.tg-fitbox{margin-top:0}
+body[data-tab="tag"] .vadd{left:auto;right:1rem;width:3.25rem;height:3.25rem;padding:0;background:var(--raised,#2c2c2e);color:var(--ink);border:1px solid var(--ring,#424242)}
+body[data-tab="tag"] .vadd #vAddTxt{display:none}
+body[data-tab="tag"] .vadd .ic{width:1.375rem;height:1.375rem}
+body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
+.tg-notes .opt.field .tg-plus{flex:0 0 1.5rem;width:1.5rem;display:grid}
+.tg-notes .opt.field input{flex:1;text-align:left;min-width:0;width:auto}
+:is(#sheet,#psheet,.view,.d-sub-body) .tg-notes .opt.field>.tg-plus{flex:0 0 1.5rem;width:1.5rem}
+.tg-plus .ic,.tg-send .ic{visibility:visible}
+.opt.tg-todo .ic:not(.lead),.opt.tg-ex .ic:not(.lead){visibility:visible;width:1.5rem;height:1.5rem}
+.opt .tg-plus .ic:not(.lead){visibility:visible;width:1.25rem;height:1.25rem}
+.opt .tg-send .ic:not(.lead){visibility:visible;width:.875rem;height:.875rem}
+.tg-list .opt.act,.tg-list .opt.act .ic{color:var(--text-2)}

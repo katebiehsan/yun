@@ -1,6 +1,6 @@
 /* Projekte (zum Beispiel je Vorlesung): Name, Anweisung, Dateien, Zusammenfassungen und PDFs. Zusammenfassungen und erstellte PDFs landen von selbst hier.
    Ein Projektchat bekommt Anweisung, Zusammenfassungen und Dateien bei jeder Frage mit. Yún legt keine Projekte an. */
-import { el, icon, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList, anchorMenu } from "./ui.js";
+import { el, icon, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList, anchorMenu, toast } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
 import { swipeRows } from "./wischen.js";
 import { MAX_CONTEXT } from "./models.js";
@@ -79,7 +79,7 @@ export function createProjects(app) {
   /* Wischen an Projektzeilen: Archivieren (oder Wiederherstellen) und Anpinnen */
   const swipeList = (g) => { swipeRows(g, { rowSel: ".prow", actions: (r) => {
     const p = get(r.dataset.pid); if (!p) return null;
-    const arch = isArchived(p), out = [{ icon: "archivebox", title: arch ? "Wiederherstellen" : "Archivieren", run: () => setArchived(p.id, !arch) }];
+    const arch = isArchived(p), out = [{ icon: "archivebox", title: arch ? "Wiederherstellen" : "Archivieren", run: async () => { await setArchived(p.id, !arch); toast(arch ? "Projekt wiederhergestellt" : "Projekt archiviert", { action: "Rückgängig", onAction: () => setArchived(p.id, arch) }); } }];
     if (!arch && !p.uni) out.push({ icon: p.pinned ? "pin-slash" : "pin", title: p.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (p.pinned) delete p.pinned; else p.pinned = true; commit().catch(complain); } });
     return out;
   } }); return g; };
