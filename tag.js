@@ -3,29 +3,14 @@
    ohne Abgleich: Quicknote und Second Brain werden nicht mehr gebraucht, Yún ist der eine Ort. */
 import { getKv, setKv } from "./db.js";
 import { el, row, group, heading, field, icon } from "./ui.js";
+import { stoaOf, stoaRandom } from "./stoa.js";
+import { swipeRows, closeSwipe } from "./wischen.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Stoa, kurz und in eigenen Worten (Mark Aurel, Seneca, Epiktet; gemeinfrei), je Tag eines */
-export const STOA = [
-  ["Mark Aurel", "Du hast Macht über deinen Geist, nicht über die Ereignisse. Erkenne das, und du findest Kraft."],
-  ["Seneca", "Wir leiden öfter in der Vorstellung als in der Wirklichkeit."],
-  ["Epiktet", "Nicht die Dinge beunruhigen die Menschen, sondern ihre Urteile über die Dinge."],
-  ["Mark Aurel", "Was den Weg hemmt, wird zum Weg."],
-  ["Seneca", "Nicht weil es schwierig ist, wagen wir es nicht, sondern weil wir es nicht wagen, ist es schwierig."],
-  ["Epiktet", "Verlange nicht, dass es geschieht, wie du willst. Wolle, dass es geschieht, wie es geschieht."],
-  ["Mark Aurel", "Beginne den Tag mit dem Gedanken: Heute begegne ich Neugierigen, Undankbaren und Launischen. Es ist ihre Art, nicht deine."],
-  ["Seneca", "Es ist nicht wenig Zeit, die wir haben, sondern viel, die wir nicht nutzen."],
-  ["Epiktet", "Zuerst sag dir, wer du sein willst. Dann tu, was dazu nötig ist."],
-  ["Mark Aurel", "Der beste Weg, sich zu rächen, ist, nicht zu werden wie der andere."],
-  ["Seneca", "Jeder Tag ist ein kleines Leben. Beende ihn, als wäre er dein letzter, und beginne ihn, als wäre er dein erster."],
-  ["Epiktet", "Wer sich selbst genügt, dem fehlt nichts."],
-  ["Mark Aurel", "Tu jetzt, was vor dir liegt, mit voller Aufmerksamkeit, schlicht und gerecht."],
-  ["Seneca", "Wer sich Mühe macht, zeigt sich im Handeln und nicht im Reden."],
-];
-export const quoteOf = (d = new Date()) => STOA[Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5) % STOA.length];
+export { STOA, stoaOf as quoteOf } from "./stoa.js";
 
 /* Zwei Ganzkörper-Einheiten pro Woche, nur Körpergewicht und Bänder. Beginn mit Einheit A. */
 export const PLAN = {
@@ -52,6 +37,13 @@ function tick() {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
   if (timer && left === 0) { timer = null; beep(); }
   for (const b of document.querySelectorAll(".tg-timer")) paintTimer(b);
+  for (const b of document.querySelectorAll(".tg-fit")) paintFit(b);
+}
+let fitSub = "";
+function paintFit(b) {
+  const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
+  b.querySelector("small").textContent = timer ? `Pause · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : fitSub;
+  b.classList.toggle("on", !!timer);
 }
 function paintTimer(b) {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
@@ -83,8 +75,18 @@ export function createTag(app) {
   }
 
   function quoteSec() {
-    const [who, text] = quoteOf();
-    return el("section.u-sec", {}, el("p.tg-q", { text: `„${text}“` }), el("p.u-sub", { text: who }));
+    let q = stoaOf();
+    const t = el("p.tg-q"), who = el("p.u-sub"), box = el("button.tg-quote", { type: "button", "aria-label": "Anderer Spruch" }, t, who);
+    const set = () => { t.textContent = `„${q[1]}“`; who.textContent = `frei nach ${q[0]}`; };
+    set();
+    box.addEventListener("click", () => {
+      q = stoaRandom(q);
+      if (calm()) return set();
+      box.animate({ opacity: [1, 0] }, { duration: 120, easing: "ease-out", fill: "forwards" }).finished.then(() => {
+        set(); box.animate({ opacity: [0, 1], transform: ["translateY(4px)", "none"] }, { duration: 200, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" });
+      });
+    });
+    return el("section.u-sec.tg-end", {}, box);
   }
 
   function fristSec() {
@@ -112,30 +114,62 @@ export function createTag(app) {
 
   /* Haken setzen: nur die Zeile ändert sich, die Ansicht wird nicht neu gezeichnet */
   const toggle = (b, on) => b.setAttribute("aria-pressed", String(on));
+  const tick8 = () => { try { navigator.vibrate?.(8); } catch {} };
+  const ENTER = { duration: 250, easing: "cubic-bezier(.23,1,.32,1)" };
 
-  function todoRows() {
-    const rows = data.todos.map((t) => {
-      const b = row({ title: t.t, check: true, pressed: !!t.done, cls: "tg-todo", onClick: () => { t.done = !t.done; toggle(b, t.done); save(); } });
-      return b;
-    });
-    return rows;
-  }
   function notesSec() {
-    const add = field({ placeholder: "Neue Notiz oder To-do", label: "Neue Notiz oder To-do", max: 200, onInput: () => {} });
+    let editing = null, sortT = 0;
+    const add = field({ placeholder: "Notiz oder To-do schreiben", label: "Neue Notiz oder To-do", max: 200 });
+    const inp = add.input, list = el("div.tg-list");
+    inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("autocapitalize", "sentences");
+    const idle = () => { editing = null; inp.value = ""; inp.placeholder = "Notiz oder To-do schreiben"; add.classList.remove("edit"); };
     const put = async () => {
-      const v = add.input.value.trim();
-      if (!v) return;
-      data.todos.unshift({ id: newId(), t: v, done: false, ts: Date.now() });
-      await save(); app.refresh();
+      const v = inp.value.trim();
+      if (!v) { if (editing) { idle(); paint(); } return; }
+      if (editing) {
+        const t = data.todos.find((x) => x.id === editing); if (t) t.t = v;
+        const id = editing; idle(); await save(); paint(id, false); return;
+      }
+      const t = { id: newId(), t: v, done: false, ts: Date.now() };
+      data.todos.unshift(t); inp.value = ""; await save(); paint(t.id, true);
     };
-    add.input.setAttribute("enterkeyhint", "done");
-    add.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); put(); } });
-    const open = data.todos.filter((t) => !t.done).length, doneN = data.todos.length - open;
-    return [
-      heading("Notizen und To-dos"),
-      group(add, ...todoRows()),
-      doneN ? group(row({ lead: "trash", title: `Erledigte entfernen · ${doneN}`, cls: "act", onClick: async () => { data.todos = data.todos.filter((t) => !t.done); await save(); app.refresh(); } })) : null,
-    ];
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); put(); }
+      if (e.key === "Escape" && editing) { idle(); }
+    });
+    const order = () => [...data.todos.filter((t) => !t.done), ...data.todos.filter((t) => t.done)];
+    function paint(fresh, grow) {
+      const rows = order().map((t) => {
+        const b = row({ title: t.t, check: true, pressed: !!t.done, cls: "tg-todo", onClick: () => {
+          t.done = !t.done; toggle(b, t.done); save(); tick8();
+          clearTimeout(sortT); sortT = setTimeout(() => { if (!list.querySelector(".swr")) paint(); }, 650);
+        } });
+        b.dataset.id = t.id;
+        if (t.id === fresh && !calm()) b.animate(grow ? { opacity: [0, 1], transform: ["translateY(-8px)", "none"] } : { opacity: [.4, 1] }, ENTER);
+        return b;
+      });
+      const doneN = data.todos.length - data.todos.filter((t) => !t.done).length;
+      list.replaceChildren(...rows);
+      if (!rows.length) list.append(el("p.tg-empty", { text: "Noch nichts da. Schreib oben die erste Zeile, ein Tipp auf den Ring hakt sie ab." }));
+      if (doneN) list.append(row({ lead: "trash", title: `Erledigte entfernen · ${doneN}`, cls: "act", onClick: async () => { data.todos = data.todos.filter((t) => !t.done); await save(); paint(); } }));
+    }
+    paint();
+    swipeRows(list, { rowSel: ".tg-todo", actions: (r) => {
+      const id = r.dataset.id;
+      return [
+        { icon: "trash", title: "Löschen", danger: true, run: async () => {
+          const el0 = list.querySelector(`[data-id="${id}"]`);
+          data.todos = data.todos.filter((t) => t.id !== id); await save();
+          if (el0 && !calm()) await el0.animate({ opacity: [1, 0] }, { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
+          paint();
+        } },
+        { icon: "pencil", title: "Bearbeiten", run: () => {
+          const t = data.todos.find((x) => x.id === id); if (!t) return;
+          editing = id; inp.value = t.t; inp.placeholder = "Ändern, mit Enter speichern"; add.classList.add("edit"); inp.focus();
+        } },
+      ];
+    } });
+    return [heading("Notizen und To-dos"), el("div.seg.tg-notes", {}, add, list)];
   }
 
   /* Welche Einheit heute dran ist: eine heute begonnene bleibt, sonst die andere als die zuletzt trainierte */
@@ -148,8 +182,14 @@ export function createTag(app) {
   function fitSec() {
     const k = todayKey();
     let s = sessionToday();
-    const week = Object.keys(data.fit).filter((d) => { const dt = parse(d), now = new Date(); const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0); return dt >= mon && data.fit[d].d?.length === PLAN[data.fit[d].s]?.ex.length; }).length;
-    const body = el("div");
+    const head = row({ lead: "timer", title: "Fitness", sub: " ", cls: "tg-fit", chevron: true, onClick: () => {
+      data.fitOpen = !data.fitOpen; save(); setOpen();
+    } });
+    const inner = el("div.tg-fold-in"), fold = el("div.tg-fold", {}, inner);
+    const setOpen = () => {
+      const on = !!data.fitOpen;
+      head.setAttribute("aria-expanded", String(on)); fold.classList.toggle("open", on); fold.inert = !on; fold.setAttribute("aria-hidden", String(!on));
+    };
     const paint = () => {
       const plan = PLAN[s], day = (data.fit[k] ||= { s, d: [] });
       if (day.s !== s) { day.s = s; day.d = []; }
@@ -157,21 +197,28 @@ export function createTag(app) {
         const b = row({ title: n, sub, check: true, pressed: day.d.includes(i), cls: "tg-ex", onClick: () => {
           const on = !day.d.includes(i);
           day.d = on ? [...day.d, i] : day.d.filter((x) => x !== i);
-          toggle(b, on); save();
-          if (on) startTimer();
+          toggle(b, on); save(); tick8(); sum();
+          if (on && day.d.length < plan.ex.length) startTimer();
         } });
         return b;
       });
       const tm = row({ lead: "timer", title: "Pause", sub: " ", cls: "tg-timer", onClick: () => (timer ? stopTimer() : startTimer()) });
       paintTimer(tm);
       const other = s === "A" ? "B" : "A";
-      body.replaceChildren(
-        group(row({ title: `${plan.name} · heute`, sub: `Ganzkörper mit Körpergewicht und Bändern${week ? ` · ${plural(week, "Einheit", "Einheiten")} diese Woche` : ""}`, onClick: () => { s = other; if (data.fit[k] && !data.fit[k].d?.length) delete data.fit[k]; paint(); } })),
-        group(...rows),
-        group(tm));
+      inner.replaceChildren(
+        row({ title: `${plan.name} · heute`, sub: "Tippen für die andere Einheit", cls: "tg-sw", onClick: () => { s = other; if (data.fit[k] && !data.fit[k].d?.length) delete data.fit[k]; paint(); } }),
+        ...rows, tm,
+        el("p.foot", { text: "Der Timer meldet sich nur, solange Yún geöffnet ist." }));
+      sum();
     };
-    paint();
-    return [heading("Fitness"), body, el("p.foot", { text: "Zwei Einheiten pro Woche. Tippe oben auf die Einheit, um zur anderen zu wechseln. Ein Haken startet die Pause; der Timer meldet sich nur, solange Yún geöffnet ist." })];
+    /* Kopfzeile: Einheit und Fortschritt, damit man zugeklappt sieht, wo man steht */
+    const sum = () => {
+      const plan = PLAN[s], n = data.fit[k]?.d?.length || 0;
+      fitSub = n === plan.ex.length ? `${plan.name} · geschafft` : `${plan.name} · ${n} von ${plan.ex.length}`;
+      paintFit(head);
+    };
+    paint(); setOpen();
+    return [el("div.seg.tg-fitbox", {}, head, fold)];
   }
 
   async function nodes() {
@@ -179,12 +226,12 @@ export function createTag(app) {
     const ids = app.mods(), due = kartei.dueAll(ids);
     return [
       statusSec(),
-      quoteSec(),
       fristSec(),
       due ? el("section.u-sec", {}, el("button.u-big", { type: "button", onclick: () => kartei.practice(ids, "due") }, `Fällige Karten üben · ${due}`)) : null,
       weekSec(),
       ...notesSec(),
       ...fitSec(),
+      quoteSec(),
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
   }
 
