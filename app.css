@@ -1262,3 +1262,27 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 /* Antwort läuft, Text im Feld: Mikrofon-Kreis zeigt Stopp */
 #form .box.qstop .crow .mic .mic-ln{opacity:0;transform:scale(.6)}
 #form .box.qstop .crow .mic .mic-stop{opacity:1;transform:none}
+/* ---------- Einstellungen und Listen im Look der ChatGPT-Screenshots (3x gemessen: Karte #212121 mit 1 pt Rand #424242, Radius 27 pt, Zeile 54 pt, Text 21 pt eingerückt, Abstand zwischen Karten 32 pt) ---------- */
+:root{--r-group:1.6875rem;--card:#212121;--ring:#424242}
+:is(#sheet,#psheet,.view,.d-sub-body) .seg{background:var(--card);border:1px solid var(--ring);border-radius:var(--r-group);box-shadow:none}
+:is(#sheet,#psheet,.view,.d-sub-body) .seg+.seg{margin-top:2rem}
+:is(#sheet,#psheet,.view,.d-sub-body) h2{font-size:1.0625rem;font-weight:600;color:#afafaf;padding:0 1.3125rem .125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .h2k{padding-top:2rem!important}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt{min-height:3.25rem;padding:.625rem 1.3125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead){padding-left:1.3125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.area{padding:.75rem 1.3125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt strong{color:#fff}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt small{color:#8d8d92}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt>.val,.opt .val{color:#9a9a9f}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:not(:last-child)::after{left:1.3125rem;right:0;height:.5px;background:#3f3f42}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead):not(:last-child)::after{left:3.5625rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .foot{font-size:.8125rem;line-height:1.1;color:#8d8d92;padding:.5rem 1.3125rem 0}
+:is(#sheet,#psheet,.view,.d-sub-body) .foot a{color:#3f8ef7}
+:is(#sheet,#psheet,.view,.d-sub-body) .foot+.seg{margin-top:2.5rem}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger,:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger .lead{color:#ef8883}
+:is(#sheet,#psheet) .shead .circle{background:#1f1f1f;box-shadow:inset 0 0 0 1px #313131;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Schalter wie iOS 26 in den Screenshots: 61 × 28 pt, Knopf als Kapsel, grün */
+.sw{width:3.8125rem;height:1.75rem;background:#5d5d60;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.sw::after{top:.0625rem;left:.0625rem;width:2.125rem;height:1.625rem;border-radius:var(--r-pill);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.opt[aria-checked="true"] .sw{background:#67ce67;box-shadow:none}
+.opt[aria-checked="true"] .sw::after{transform:translateX(1.5625rem)}
