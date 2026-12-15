@@ -30,11 +30,9 @@ export function row({ lead, title, sub, onClick, cls = "", pressed, check, chevr
   return b;
 }
 export const group = (...rows) => el("div.seg", {}, ...rows);
-/* Auswahl eines Projekts: gibt es Module, stehen sie getrennt darüber */
+/* Auswahl eines Projekts */
 export function pickList(all, toRow) {
-  const mods = all.filter((p) => p.uni), rest = all.filter((p) => !p.uni);
-  if (!mods.length) return rest.length ? [group(...rest.map(toRow))] : [];
-  return [heading("Module", true), group(...mods.map(toRow)), rest.length ? heading("Projekte") : null, rest.length ? group(...rest.map(toRow)) : null];
+  return all.length ? [group(...all.map(toRow))] : [];
 }
 export const heading = (text, first) => el(first ? "h2" : "h2.h2k", { text });
 export const emptyState = (name, title, text) => { const n = el("div.nil"); n.innerHTML = `${icon(name)}<b></b><p></p>`; n.querySelector("b").textContent = title; n.querySelector("p").textContent = text; return n; };
