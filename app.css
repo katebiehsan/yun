@@ -1243,7 +1243,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .att-x .ic{width:.75rem;height:.75rem;--ic-b:2}
 .files.sorting{overflow:visible;touch-action:none}
 .files.sorting .att:not(.drag){opacity:.5}
-.files.sorting .att:not(.drag) .att-x i{background:#8e8e8e}
+.files.sorting .att:not(.drag) .att-x i{background-color:#8e8e8e}
 .att.drag{z-index:3;transition:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:reduce){.att{transition:opacity 160ms linear}}
 /* Foto-Ansicht: Titel als Knopf in der Mitte */
@@ -1252,6 +1252,12 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .att-x{width:1.75rem;height:1.75rem;padding:0;top:-.375rem;right:-.375rem;pointer-events:none}
 .att-x i{position:relative;pointer-events:auto}
 .att-x i::after{content:"";position:absolute;inset:-.25rem}
+
+/* X am Anhang: 1:1 wie Claude, aus Screenshots gemessen (Kreis 24 pt, Fläche #eee, 7 pt Abstand nach innen oben und rechts, Kreuz 11,7 pt breit mit ca. 1,25 pt Strich) */
+.att-x{width:1.5rem;height:1.5rem;top:.4375rem;right:.4375rem}
+.att-x i{width:1.5rem;height:1.5rem;background-color:#eee;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.8 6.8 17.2 17.2M17.2 6.8 6.8 17.2' stroke='%23212121' stroke-width='1.25' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");background-position:center;background-size:100% 100%;background-repeat:no-repeat}
+.att-x .ic{display:none}
+.att-x i::after{inset:-.5rem}
 
 /* Antwort läuft, Text im Feld: Mikrofon-Kreis zeigt Stopp */
 #form .box.qstop .crow .mic .mic-ln{opacity:0;transform:scale(.6)}
