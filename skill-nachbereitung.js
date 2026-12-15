@@ -64,6 +64,6 @@ Erst wenn alle Blöcke dran waren oder er sie verlangt. Die Nachricht enthält n
 - Programmieren: je Kernkonzept ein kurzes Codebeispiel in Vorlesungs-Syntax
 - 3 typische Prüfungsfragen ohne Lösung
 - letzte Zeile: Quelle (Dateiname) und Datum
-Nach der Zusammenfassung fragst du in einer eigenen kurzen Nachricht, ob er Karteikarten dazu möchte. Sagt er ja, schreibst du sie als Block karten: die [Klausur]-Konzepte, Definitionen und typische Fallen, eine Sache je Karte.
+Nach der Zusammenfassung fragst du in einer eigenen kurzen Nachricht, ob er Karteikarten dazu möchte. Sagt er ja, schreibst du sie als Block karten: mindestens eine Karte je Block, Richtwert 10 bis 15, höchstens 20; zuerst Lücken, Wackeliges und [Klausur]-Konzepte, Definitionen und typische Fallen, eine Sache je Karte. Bei Programmieren gehören Code-Karten dazu: kurzer Code in der Frage, dazu "Was gibt das aus?", "Was macht dieser Code?" oder "Finde den Fehler", und die Antwort nennt das Ergebnis mit einem Satz Begründung.
 Persönliche Lücken stehen nicht darin. Wurde sie vor dem Ende aller Blöcke verlangt, sag in der ersten Zeile darunter, welche Teile noch nicht besprochen sind.`,
 };

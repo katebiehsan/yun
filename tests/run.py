@@ -294,6 +294,20 @@ async def main():
             t.ok(c0.get("box") == 1 and c0.get("due"), f"Gewusst: Fach 1, Wiedervorlage ({c0.get('box')}, {c0.get('due')})")
             await pg.eval_on_selector(".kdeck .kt-opt >> nth=1", "e => e.click()"); await pg.eval_on_selector(".kdeck .kt-link", "e => e.click()"); await pg.wait_for_timeout(300)
             t.ok(await pg.evaluate("!!document.querySelector('.kdeck .kt-opt.ok') && !document.querySelector('.kdeck .kt-btn.p').disabled"), "Multiple Choice: richtige Wahl markiert, Gewusst frei")
+            t.ok(await pg.evaluate("document.querySelectorAll('.kdeck .kt-acts .kt-btn').length") == 4, "Vier Noten: Nochmal, Schwer, Gut, Leicht")
+            t.ok("Tage" in await pg.evaluate("document.querySelector('.kdeck .kt-acts')?.innerText || ''") or "Tag" in await pg.evaluate("document.querySelector('.kdeck .kt-acts')?.innerText || ''"), "Wiedervorlage steht auf den Knöpfen")
+            cards = await pg.evaluate(kv, "karten")
+            c0 = [c for c in cards if c["f"].startswith("Was ist")][0]
+            t.ok(c0.get("rv") and c0["rv"][0][1] == 3, f"Protokoll: Note Gut steht im Verlauf ({c0.get('rv')})")
+            await pg.eval_on_selector(".kdeck .kt-opt >> nth=1", "e => e.click()") if False else None
+            await pg.eval_on_selector(".kdeck .kt-acts .kt-btn >> nth=3", "e => e.click()"); await pg.wait_for_timeout(400)
+            cards = await pg.evaluate(kv, "karten")
+            c1 = [c for c in cards if c["f"].startswith("Welche Ausgabe")][0]
+            t.ok(c1.get("box") == 2, f"Leicht: zwei Fächer weiter ({c1.get('box')})")
+            await pg.eval_on_selector(".kdeck .kt-ic[aria-label^='Letzte'], .kdeck .kt-link", "e => e.click()"); await pg.wait_for_timeout(400)
+            cards = await pg.evaluate(kv, "karten")
+            c1 = [c for c in cards if c["f"].startswith("Welche Ausgabe")][0]
+            t.ok(not c1.get("box") and not c1.get("rv"), f"Zurück nimmt die Note samt Protokoll zurück ({c1.get('box')}, {c1.get('rv')})")
             await pg.evaluate("window.__plan.push({chunks:[{content:'Gern.'}]})"); await send(pg, "Danke"); await idle(pg)
             calls = await pg.evaluate("window.__calls.slice(-1)[0].messages[0].content")
             t.ok("Codeblock mit der Sprache karten" in calls, "Anleitung für Karten steht im System-Prompt")
