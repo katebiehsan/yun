@@ -48,7 +48,7 @@ export function createArtifacts(app) {
   watchKv("saved", (v) => { saved = Array.isArray(v) ? v : []; loaded = true; app.changed(); });
   async function commit(next) {
     await ready;
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     await setKv("saved", next);
     saved = next; app.changed();
   }
@@ -116,7 +116,7 @@ export function createArtifacts(app) {
   const newId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const failed = (e) => toast(e?.message || "Das ging nicht.");
   async function saveFolders(next) {
-    await ready; if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     await setKv("artFolders", next); folders = next; app.changed();
   }
   /* Nicht gesicherte Funde (aus Chats) werden gesichert, sobald man etwas mit ihnen macht */

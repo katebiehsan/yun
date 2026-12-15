@@ -1391,3 +1391,21 @@ body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
 /* Kartei: Kopf bündig */
 .kt-sum{padding:0}
 #view .art-items .opt>.tn{justify-items:stretch!important;align-items:center!important}
+/* Üben: Karte in der Mitte, dicker Balken, beschriftete Werkzeuge */
+.kt-bar{height:.25rem;margin:.5rem 0 .75rem;border-radius:.125rem}
+.kt-bar i{background:var(--ink)}
+.kt-top span:first-child{color:var(--ink);font-weight:500}
+.kt-face{background:var(--card);border-radius:var(--r-group);padding:1.5rem 1rem;min-height:14rem;justify-content:center}
+.kt-face .kt-q,.kt-hintline{text-align:center}
+.kt-tools{justify-content:center;gap:.5rem}
+.kt-ic{width:auto;padding:0 .75rem;display:flex;gap:.375rem;font-size:.8125rem}
+/* Schalter: Schwarz-Weiß */
+.opt[aria-checked="true"] .sw,#psheet.compact .opt[aria-checked="true"] .sw{background:#efefef;box-shadow:none}
+.opt .sw::after{background:#fff}
+.opt[aria-checked="true"] .sw::after{background:#000;box-shadow:none}
+/* Blau nur für Starten */
+:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]),:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]) .lead,:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-puzzlepiece-extension"]) .lead{color:var(--text-2)}
+.opt.dim{opacity:.5}
+/* Suche: Treffer markiert */
+.opt mark{background:rgba(243,207,88,.3);color:inherit;border-radius:.25rem;padding:0}
+.kt-tools{width:100%;margin-top:.75rem}

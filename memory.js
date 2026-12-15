@@ -66,7 +66,7 @@ export function createMemory() {
   }
   async function write(keys) {
     await ready;
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     if (keys.has("wuensche")) await setKv("prefs", data.wuensche);
     if (keys.has("profil") || keys.has("notizen")) await setKv("memory", { profil: data.profil, notizen: data.notizen });
   }
@@ -253,7 +253,7 @@ export function createMemory() {
   const legacy = (memo) => { if (memo.ziel === "notizen") { memo.ziel = "datei"; memo.datei = "Allgemein"; } };
   async function apply(memo, project) {
     await ready; legacy(memo);
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     const { ziel } = memo, have = read(ziel, project, memo.datei);
     if (have.includes(memo.text)) return;
     const next = merged(have, memo);
@@ -263,7 +263,7 @@ export function createMemory() {
   /* Rückgängig: neue Zeile entfernen oder den ersetzten Text zurückholen */
   async function undo(memo, project) {
     await ready; legacy(memo);
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     const have = read(memo.ziel, project, memo.datei);
     if (!have.includes(memo.text)) return;
     const lines = have.split("\n"), k = lines.findIndex((l) => l.trim() === memo.text);
