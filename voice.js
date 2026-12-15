@@ -247,7 +247,7 @@ export function createDictation(app) {
       host.replaceChildren();
       showWave();                                   /* ohne Mikrofon-Pegel: nur die ruhige Punktreihe */
       ticker = setInterval(() => { if ((Date.now() - started) / 1000 >= MAX_SECONDS) finish(); }, 500);
-      if (stopWhenReady) { stopWhenReady = false; finish(); }
+      if (stopWhenReady) { const c = stopWhenReady === "cancel"; stopWhenReady = false; c ? cancel() : finish(); }
     };
     r.onresult = (e) => { srText = Array.from(e.results, (x) => x[0]?.transcript || "").join(" ").replace(/\s+/g, " ").trim(); };
     r.onerror = (e) => { srErr = e.error || "error"; };
@@ -349,7 +349,7 @@ export function createDictation(app) {
     showWave();
     voiceAt = Date.now(); segTimer = setInterval(watch, 150);
     ticker = setInterval(() => { if ((Date.now() - started) / 1000 >= MAX_SECONDS) finish(); }, 500);
-    if (stopWhenReady) { stopWhenReady = false; finish(); }
+    if (stopWhenReady) { const c = stopWhenReady === "cancel"; stopWhenReady = false; c ? cancel() : finish(); }
   }
   function cancel() {
     try { abort?.abort(); } catch {} abort = null;
@@ -406,6 +406,6 @@ export function createDictation(app) {
   document.addEventListener("visibilitychange", () => { if (document.hidden) finish(); });
   mark();
   /* Halten zum Sprechen: Loslassen beendet die Aufnahme, auch wenn das Mikrofon noch startet */
-  function release_() { if (state === "recording") finish(); else if (state === "starting") stopWhenReady = true; }
+  function release_(abort) { if (state === "recording") abort ? cancel() : finish(); else if (state === "starting") stopWhenReady = abort ? "cancel" : true; }
   return { start, finish, cancel, releaseHold: release_, recording: () => state === "recording", busy: () => state === "sending" };
 }

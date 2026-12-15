@@ -9,12 +9,12 @@ const HOLD = 380, SLACK = 10;
 
 /* Ein Halten-Erkenner: onHold feuert nach HOLD ms ohne Wegziehen, onEnd beim Loslassen (nur wenn gehalten wurde).
    Der Tipp danach (click) wird verschluckt, sonst öffnet sich zusätzlich das Menü bzw. geht die Nachricht ab. */
-function holdable(btn, { ok = () => true, onHold, onEnd }) {
+function holdable(btn, { ok = () => true, onHold, onEnd, onMove }) {
   let g = null, eat = false;
   const stop = (e) => {
     if (!g || (e && e.pointerId !== g.id)) return;
     const s = g; g = null; clearTimeout(s.timer);
-    if (s.held) { try { btn.releasePointerCapture(s.id); } catch {} onEnd?.(); setTimeout(() => { eat = false; }, 450); }
+    if (s.held) { try { btn.releasePointerCapture(s.id); } catch {} onEnd?.(e); setTimeout(() => { eat = false; }, 450); }
   };
   btn.addEventListener("pointerdown", (e) => {
     if (g || e.button > 0 || !ok()) return;
@@ -23,6 +23,7 @@ function holdable(btn, { ok = () => true, onHold, onEnd }) {
     try { btn.setPointerCapture(e.pointerId); } catch {}
   });
   btn.addEventListener("pointermove", (e) => {
+    if (g?.held && e.pointerId === g.id) { onMove?.(e); return; }
     if (g && !g.held && e.pointerId === g.id && Math.hypot(e.clientX - g.x, e.clientY - g.y) > SLACK) { clearTimeout(g.timer); g = null; }
   });
   btn.addEventListener("pointerup", stop); btn.addEventListener("pointercancel", stop);
@@ -42,10 +43,16 @@ export function startHalten() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) add.classList.remove("held"); });
   /* Eingabefeld halten, solange es leer ist: aufnehmen, solange der Finger bleibt; Loslassen schreibt ab (wie in Claude) */
   const input = $("input");
+  const stopBtn = $("addBtn"), txt = box.querySelector(".holdtxt");
+  let cancel = false;
+  /* Finger nach links auf den Stopp-Knopf ziehen: er wird rot, Loslassen verwirft die Aufnahme */
+  const over = (e) => { const r = stopBtn.getBoundingClientRect(); return e.clientX < r.right + 16 && e.clientY > r.top - 40 && e.clientY < r.bottom + 40; };
+  const setCancel = (on) => { if (on === cancel) return; cancel = on; box.classList.toggle("cancel", on); txt.textContent = on ? "Zum Abbrechen loslassen" : "Zum Beenden loslassen"; };
   holdable(input, {
     ok: () => !S.busy && !input.value.trim() && !pending().length && !dictation.recording() && !dictation.busy(),
-    onHold: () => { input.blur(); box.classList.add("hold"); dictation.start(); },
-    onEnd: () => { dictation.releaseHold(); box.classList.remove("hold"); },
+    onHold: () => { cancel = false; txt.textContent = "Zum Beenden loslassen"; input.blur(); box.classList.add("hold"); dictation.start(); },
+    onMove: (e) => setCancel(over(e)),
+    onEnd: () => { const c = cancel; setCancel(false); dictation.releaseHold(c); box.classList.remove("hold"); },
   });
   startSort();
 }
