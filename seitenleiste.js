@@ -1,4 +1,5 @@
 /* Yún: Seitenleiste und Chat-Verlauf (Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito) */
+import { swipeRows } from "./wischen.js";
 import { delFile } from "./files.js";
 import { MODELS } from "./models.js";
 import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow } from "./ui.js";
@@ -299,6 +300,15 @@ export function startSeitenleiste() {
   });
   $("menuBtn").addEventListener("click", () => setDrawer(!isDrawer()));
   $("dQuery").addEventListener("input", renderList);
+  /* Wischen an Chats in der Leiste: Archivieren und Anpinnen wie in der Claude-App */
+  swipeRows($("dList"), { rowSel: ".d-row", actions: (r) => {
+    const c = S.chats.find((x) => x.id === r.dataset.id);
+    if (!c || c.temp) return null;
+    return [
+      { icon: "archivebox", title: "Archivieren", run: () => archiveChat(c, true) },
+      { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },
+    ];
+  } });
   main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, t: performance.now(), dx: 0 }; main.setPointerCapture(e.pointerId); drawer.style.transition = "none"; });
   main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); drawer.style.transform = `translateX(${md.dx}px)`; });
   main.addEventListener("pointerup", endMd); main.addEventListener("pointercancel", endMd);

@@ -1,0 +1,107 @@
+/* Wischen an Zeilen wie in der Claude-App (Aufnahme vom 15.12.2026): Die Zeile gleitet mit dem Finger nach links, rechts dahinter
+   wachsen runde Knöpfe nacheinander ein, der rechte zuerst, jeder aus kleiner, blasser Gestalt. Loslassen rastet offen oder zu ein
+   (Schwelle oder Tempo über 0,11 px/ms, Emil-Weg: Transition 250 ms ease-out, hinter dem Anschlag nur Widerstand).
+   Ein Tipp auf die offene Zeile schließt sie, ein Tipp daneben auch; es ist immer nur eine Zeile offen.
+   swipeRows(host, { rowSel, actions(row) → [{ icon, title, run(), danger? }] | null }), von rechts nach links gezählt: der erste Knopf sitzt ganz rechts. */
+import { el, icon } from "./ui.js";
+
+const SIZE = 48, GAP = 8, PAD = 12, SLACK = 8, FLICK = .11;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const EASE = "cubic-bezier(.23,1,.32,1)";
+let openRow = null;
+
+export function closeSwipe() { openRow?.close(); }
+
+export function swipeRows(host, { rowSel, actions }) {
+  let g = null;
+  host.style.touchAction = "pan-y";   /* sonst nimmt iOS das seitliche Wischen für sich */
+
+  /* Zeile und Knöpfe für den Stand p (0 zu, 1 offen): Knopf i erscheint ab 15 % mal i, voll bei 70 % später */
+  function paint(S, x, animate) {
+    const p = clamp(-x / S.w, 0, 1.15);
+    S.row.style.transition = animate ? `transform ${calm() ? 0 : 250}ms ${EASE}` : "none";
+    S.row.style.transform = `translateX(${x}px)`;
+    S.btns.forEach((b, i) => {
+      const t = clamp((p - .15 * i) / .7, 0, 1);
+      b.style.transition = animate ? `opacity 200ms ease-out ${i * 30}ms, transform 250ms ${EASE} ${i * 30}ms` : "none";
+      b.style.opacity = String(t);
+      b.style.transform = calm() ? "none" : `scale(${.5 + .5 * t})`;
+    });
+  }
+  function build(row) {
+    const list = actions(row);
+    if (!list?.length) return null;
+    const parent = row.parentElement;
+    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+    const bar = el("div.swa", { role: "group", "aria-label": "Aktionen" });
+    const btns = list.map((a) => {
+      const b = el(`button.swb${a.danger ? ".danger" : ""}`, { type: "button", "aria-label": a.title, html: icon(a.icon) });
+      b.addEventListener("click", (e) => { e.stopPropagation(); S.close(); setTimeout(() => a.run(), 0); });
+      return b;
+    });
+    bar.append(...btns.slice().reverse());   /* der erste Eintrag sitzt ganz rechts */
+    const place = () => { bar.style.top = `${row.offsetTop}px`; bar.style.height = `${row.offsetHeight}px`; };
+    place();
+    parent.append(bar);
+    parent.classList.add("swp");
+    row.classList.add("swr");
+    const S = { row, bar, btns, w: list.length * SIZE + (list.length - 1) * GAP + PAD * 2, x: 0,
+      close() { if (openRow === S) openRow = null; S.open = false; bar.style.pointerEvents = "none"; paint(S, 0, true); S.done = setTimeout(() => S.drop(), calm() ? 0 : 320); },
+      drop() { clearTimeout(S.done); bar.remove(); row.classList.remove("swr"); row.style.transform = row.style.transition = ""; } };
+    btns.forEach((b) => { b.style.opacity = "0"; });
+    return S;
+  }
+
+  host.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest(rowSel);
+    if (g || e.button > 0 || e.pointerType === "mouse" || !row || e.target.closest(".swb, input, textarea")) return;
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), row, S: null, drag: false, from: 0 };
+    if (openRow && openRow.row !== row) openRow.close();
+    if (openRow?.row === row) { g.S = openRow; g.from = -openRow.w; clearTimeout(openRow.done); }
+  });
+  host.addEventListener("pointermove", (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.drag) {
+      if (Math.abs(dx) < SLACK && Math.abs(dy) < SLACK) return;
+      if (Math.abs(dy) > Math.abs(dx)) { g = null; return; }   /* senkrecht: gehört dem Scrollen */
+      if (!g.S) { g.S = build(g.row); if (!g.S) { g = null; return; } }
+      g.drag = true;
+      try { host.setPointerCapture(e.pointerId); } catch {}
+      g.x = e.clientX; g.t = performance.now();   /* ab hier zählt die Strecke ab Start der Geste */
+      return;
+    }
+    const S = g.S, raw = g.from + (e.clientX - g.x);
+    /* Über den Anschlag hinaus und nach rechts über Zu hinaus nur mit Widerstand */
+    const x = raw > 0 ? raw * .25 : raw < -S.w ? -S.w + (raw + S.w) * .35 : raw;
+    S.x = x; paint(S, x, false);
+  });
+  const end = (e, cancel) => {
+    if (!g || e.pointerId !== g.id) return;
+    const { S, drag, t, from } = g; g = null;
+    if (!drag) return;
+    try { host.releasePointerCapture(e.pointerId); } catch {}
+    host.dataset.swiped = "1"; setTimeout(() => delete host.dataset.swiped, 350);
+    const moved = S.x, v = (S.x - from) / Math.max(1, performance.now() - t);
+    const open = cancel ? S.open : (v < -FLICK ? true : v > FLICK ? false : moved < -S.w * .4);
+    if (open) { S.open = true; openRow = S; S.bar.style.pointerEvents = "auto"; paint(S, -S.w, true); } else S.close();
+  };
+  host.addEventListener("pointerup", (e) => end(e, false));
+  host.addEventListener("pointercancel", (e) => end(e, true));
+  /* Nach dem Wischen oder bei offener Zeile löst ein Tipp auf die Zeile nichts aus, sondern schließt */
+  host.addEventListener("click", (e) => {
+    const row = e.target.closest(rowSel);
+    if (host.dataset.swiped) { e.preventDefault(); e.stopPropagation(); return; }
+    if (openRow && !e.target.closest(".swb")) { const was = openRow.row === row; openRow.close(); if (was) { e.preventDefault(); e.stopPropagation(); } }
+  }, true);
+  globals();
+}
+
+/* Nur einmal, egal wie oft swipeRows aufgerufen wird: Tipp daneben und Wegwechseln schließen die offene Zeile */
+let armed = false;
+function globals() {
+  if (armed) return; armed = true;
+  addEventListener("pointerdown", (e) => { if (openRow && !openRow.row.contains(e.target) && !e.target.closest(".swb")) openRow.close(); }, true);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) closeSwipe(); });
+}

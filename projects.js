@@ -2,6 +2,7 @@
    Ein Projektchat bekommt Anweisung, Zusammenfassungen und Dateien bei jeder Frage mit. Yún legt keine Projekte an. */
 import { el, icon, row, group, heading, foot, emptyState, field, openPage, closePage, confirmRow, pickList, anchorMenu } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
+import { swipeRows } from "./wischen.js";
 import { MAX_CONTEXT } from "./models.js";
 
 const textTokens = (t) => Math.ceil(t.length / 3.5);
@@ -75,6 +76,13 @@ export function createProjects(app) {
     b.append(el("em.when", { text: ago(touched(p)) }));
     return b;
   }
+  /* Wischen an Projektzeilen: Archivieren (oder Wiederherstellen) und Anpinnen */
+  const swipeList = (g) => { swipeRows(g, { rowSel: ".prow", actions: (r) => {
+    const p = get(r.dataset.pid); if (!p) return null;
+    const arch = isArchived(p), out = [{ icon: "archivebox", title: arch ? "Wiederherstellen" : "Archivieren", run: () => setArchived(p.id, !arch) }];
+    if (!arch && !p.uni) out.push({ icon: p.pinned ? "pin-slash" : "pin", title: p.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (p.pinned) delete p.pinned; else p.pinned = true; commit().catch(complain); } });
+    return out;
+  } }); return g; };
   /* Die Suche bleibt stehen, wenn die Liste neu gezeichnet wird */
   let query = "";
   async function listNodes() {
@@ -84,10 +92,10 @@ export function createProjects(app) {
     const pinned = live.filter((p) => p.pinned), rest = live.filter((p) => !p.pinned);
     const lists = [
       pinned.length ? heading("Angepinnt", true) : null,
-      pinned.length ? group(...pinned.map(listRow)) : null,
+      pinned.length ? swipeList(group(...pinned.map(listRow))) : null,
       pinned.length && rest.length ? heading("Alle") : null,
-      rest.length ? group(...rest.map(listRow)) : null,
-      old.length ? el("details.u-fold", {}, el("summary", { text: `Archiviert · ${old.length}` }), group(...old.map(listRow))) : null,
+      rest.length ? swipeList(group(...rest.map(listRow))) : null,
+      old.length ? el("details.u-fold", {}, el("summary", { text: `Archiviert · ${old.length}` }), swipeList(group(...old.map(listRow)))) : null,
     ].filter(Boolean);
     if (!own.length) { query = ""; return [emptyState("square-stack", "Noch kein Projekt", "Für Module, Themen und Vorhaben.")]; }
 
@@ -103,7 +111,7 @@ export function createProjects(app) {
       for (const n of lists) n.hidden = !!q;
       hits.hidden = !q;
       const found = q ? own.filter((p) => p.name.toLowerCase().includes(q)) : [];
-      hits.replaceChildren(...(!q ? [] : found.length ? [group(...found.map(listRow))] : [el("p.d-none", { text: "Nichts gefunden" })]));
+      hits.replaceChildren(...(!q ? [] : found.length ? [swipeList(group(...found.map(listRow)))] : [el("p.d-none", { text: "Nichts gefunden" })]));
     };
     input.addEventListener("input", filter);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
