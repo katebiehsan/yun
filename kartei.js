@@ -1,8 +1,11 @@
 /* Kartei (aus Second Brain übernommen): Karten im Chat und je Projekt, Lernkasten mit 6 Fächern.
    Karte: { id, pid (Projekt, leer = ohne), deck, f (Frage), a (Antwort), t (Tipp), o (Optionen), r (richtige Indizes),
-   q (Quelle), ts, box (0 = neu, 1–6), due "JJJJ-MM-TT", ok, no, hint (mit Tipp gewusst), flag, last, del }.
-   Gewusst: ein Fach weiter (mit Tipp höchstens bis Fach 3). Nicht gewusst: zurück in Fach 1, kommt in der Runde
-   noch einmal. Wiedervorlage nach Fach 1: 1 Tag, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 Tage.
+   q (Quelle), ts, box (0 = neu, 1–6), due "JJJJ-MM-TT", ok, no, hint (mit Tipp gewusst), flag, last, del,
+   rv (Protokoll: [[Sekunden, Note 1–4, Fach davor], …], die letzten 200), leech (Hänger) }.
+   Vier Noten: Nochmal (Fach 1, kommt in der Runde noch einmal), Schwer (bleibt im Fach), Gut (ein Fach weiter),
+   Leicht (zwei Fächer weiter). Mit Tipp rückt eine Karte höchstens bis Fach 3 vor.
+   Wiedervorlage nach Fach 1: 1 Tag, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 Tage. Neue Karten: höchstens 20 je Projekt und Tag.
+   Das Protokoll rv ist die Grundlage, um später auf FSRS umzustellen.
    Das Modell schreibt einen Block ```karten mit JSON; Yún speichert ihn von selbst im Projekt des Chats. */
 import { getKv, setKv, watchKv } from "./db.js";
 import { el, row, group, heading, foot, openPage, confirmRow, icon, emptyState, toast } from "./ui.js";
@@ -17,10 +20,22 @@ const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); retur
 export const isNew = (c) => !c.box;
 export const isDue = (c) => !c.del && (isNew(c) || !c.due || c.due <= today());
 const isWeak = (c) => !!c.box && c.box <= 2 && (c.no || 0) > 0;
+const GRADES = [["Nochmal", 1], ["Schwer", 2], ["Gut", 3], ["Leicht", 4]];
+const DAY_NEW = 20, LEECH = 8, KEEP = 200;
+const dayLabel = (n) => (n === 1 ? "1 Tag" : n < 30 ? `${n} Tage` : `${Math.round(n / 30)} Mon.`);
+/* Fach nach einer Note: Nochmal 1, Schwer bleibt, Gut +1, Leicht +2 (mit Tipp wie Gut, höchstens bis Fach 3) */
+export function nextBox(c, grade, hint) {
+  const box = isNew(c) ? 0 : Math.min(Math.max(c.box | 0, 1), 6);
+  if (grade === 1) return 1;
+  if (grade === 2) return Math.max(box, 1);
+  const up = grade === 4 && !hint ? 2 : 1;
+  return hint ? Math.max(box, Math.min(box + up, 3)) : Math.min(box + up, 6);
+}
+const startedToday = (c) => !!c.rv?.length && dkey(new Date(c.rv[0][0] * 1000)) === today();
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const KARTEN_PROMPT = "Karteikarten: Bittet der Nutzer um Karteikarten (oder bietet sich das nach einer Nachbereitung an und er stimmt zu), schreib einen Codeblock mit der Sprache karten. Darin JSON: {\"stapel\": \"kurzer Name, z. B. VL 6 Rekursion\", \"karten\": [{\"frage\": \"…\", \"antwort\": \"…\", \"tipp\": \"Denkanstoß ohne Lösung, optional\"}]}. Multiple Choice zusätzlich mit \"optionen\": [2 bis 4 Texte] und \"richtig\": [Indizes ab 0]. Eine Sache je Karte, Frage eindeutig, Antwort knapp; Code und Formeln als Markdown im Text (\\n für Zeilenumbrüche). Yún speichert die Karten von selbst in der Kartei des Projekts und fragt sie in wachsenden Abständen ab. Nach dem Block ein Satz, wie viele Karten es sind.";
+export const KARTEN_PROMPT = "Karteikarten: Bittet der Nutzer um Karteikarten (oder bietet sich das nach einer Nachbereitung an und er stimmt zu), schreib einen Codeblock mit der Sprache karten. Darin JSON: {\"stapel\": \"kurzer Name, z. B. VL 6 Rekursion\", \"karten\": [{\"frage\": \"…\", \"antwort\": \"…\", \"tipp\": \"Denkanstoß ohne Lösung, optional\"}]}. Multiple Choice zusätzlich mit \"optionen\": [2 bis 4 Texte] und \"richtig\": [Indizes ab 0]. Eine Sache je Karte, Frage eindeutig, Antwort knapp; Code und Formeln als Markdown im Text (\\n für Zeilenumbrüche, Anführungszeichen im Code als \\\" und Backslashes verdoppelt). Bei Programmieren auch Code-Karten: der Code als ```java-Block in der Frage (so kurz, dass er auf ein Telefon passt), dazu \"Was gibt das aus?\", \"Was macht dieser Code?\", \"Welchen Wert hat x danach?\" oder \"Finde den Fehler\"; die Antwort nennt das Ergebnis und in einem Satz den Grund. Yún speichert die Karten von selbst in der Kartei des Projekts und fragt sie in wachsenden Abständen ab. Nach dem Block ein Satz, wie viele Karten es sind.";
 
 /* Liest den Inhalt eines ```karten-Blocks. Fehlertolerant: Liste oder Objekt, deutsche oder kurze Feldnamen. */
 export function parseDeck(text) {
@@ -47,10 +62,22 @@ export function createKartei(app) {
   const of = (pid) => live().filter((c) => (pid === undefined ? true : (c.pid || "") === (pid || "")));
   const label = (pid) => { const p = app.projects().find((x) => x.id === pid); return p ? (p.kz || p.name) : "Ohne Projekt"; };
 
+  /* Heute dran: alle fälligen Wiederholungen, dazu neue Karten bis zum Tageslimit je Projekt (älteste zuerst) */
+  function dueList(pids) {
+    const by = new Map();
+    for (const c of live()) { if (pids && !pids.includes(c.pid || "")) continue; const k = c.pid || ""; if (!by.has(k)) by.set(k, []); by.get(k).push(c); }
+    const out = [];
+    for (const list of by.values()) {
+      const left = Math.max(0, DAY_NEW - list.filter(startedToday).length);
+      out.push(...list.filter((c) => !isNew(c) && isDue(c)), ...list.filter(isNew).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(0, left));
+    }
+    return out;
+  }
   function stats(pid) {
     const list = of(pid), boxes = [0, 0, 0, 0, 0, 0, 0];
     for (const c of list) boxes[isNew(c) ? 0 : Math.min(Math.max(c.box | 0, 1), 6)]++;
-    return { total: list.length, due: list.filter(isDue).length, weak: list.filter(isWeak).length, flagged: list.filter((c) => c.flag).length, boxes };
+    const offer = dueList(pid === undefined ? undefined : [pid || ""]).length, reviews = list.filter((c) => !isNew(c) && isDue(c)).length;
+    return { total: list.length, due: offer, later: Math.max(0, list.filter(isNew).length - (offer - reviews)), weak: list.filter(isWeak).length, flagged: list.filter((c) => c.flag).length, boxes };
   }
   /* Neue Karten aus dem Chat: schon vorhandene (auch gelöschte) bleiben, wie sie sind */
   async function upsert(deck, pid) {
@@ -65,29 +92,36 @@ export function createKartei(app) {
     if (add.length) await commit([...all, ...add]);
     return add.length;
   }
-  async function rate(id, known, withHint) {
-    const c = all.find((x) => x.id === id); if (!c) return;
-    let box = isNew(c) ? 0 : Math.min(Math.max(c.box | 0, 1), 6);
-    if (known) { box = withHint ? Math.max(box, Math.min(box + 1, 3)) : Math.min(box + 1, 6); c.ok = (c.ok || 0) + 1; if (withHint) c.hint = (c.hint || 0) + 1; }
-    else { box = 1; c.no = (c.no || 0) + 1; }
+  /* Eine Note geben. Liefert den alten Stand (für Zurück) und ob die Karte gerade zum Hänger wurde. */
+  async function rate(id, grade, withHint) {
+    const c = all.find((x) => x.id === id); if (!c) return null;
+    const snap = { ...c, rv: c.rv ? c.rv.slice() : undefined }, before = isNew(c) ? 0 : Math.min(Math.max(c.box | 0, 1), 6);
+    const box = nextBox(c, grade, withHint);
+    if (grade > 1) { c.ok = (c.ok || 0) + 1; if (withHint) c.hint = (c.hint || 0) + 1; } else c.no = (c.no || 0) + 1;
+    let leech = false;
+    if (grade === 1 && (c.no || 0) >= LEECH && !c.leech) { c.leech = true; c.flag = true; leech = true; }
+    c.rv = [...(c.rv || []), [Math.floor(Date.now() / 1000), grade, before]].slice(-KEEP);
     Object.assign(c, { box, due: addDays(INTERVAL[box]), last: new Date().toISOString() });
     await commit();
+    return { snap, leech };
   }
+  async function restore(snap) { await commit(all.map((x) => (x.id === snap.id ? snap : x))); }
   async function toggleFlag(id) { const c = all.find((x) => x.id === id); if (!c) return false; c.flag = !c.flag; await commit(); return c.flag; }
   async function remove(id) { const c = all.find((x) => x.id === id); if (!c) return; Object.assign(c, { del: true, ts: Date.now() }); await commit(); }
   async function edit(id, patch) { const c = all.find((x) => x.id === id); if (!c) return; Object.assign(c, patch); await commit(); }
 
   /* ---------- Eine Lernrunde (im Chat oder als Seite) ---------- */
   function round(host, ids, { onDone, compact } = {}) {
-    const s = { items: ids.slice(), idx: 0, flipped: false, right: 0, wrong: 0, again: new Map(), hint: false, sel: new Set(), typing: false, typed: "", verdict: "" };
+    const s = { last: null, items: ids.slice(), idx: 0, flipped: false, right: 0, wrong: 0, again: new Map(), hint: false, sel: new Set(), typing: false, typed: "", verdict: "" };
     const card = () => all.find((c) => c.id === s.items[s.idx]);
     const draw = (enter) => {
       host.replaceChildren();
       if (s.idx >= s.items.length) {
         host.append(el("div.kt-done", {},
           el("b", { text: "Runde fertig" }),
-          el("p", { text: `${plural(s.right, "gewusst", "gewusst")} · ${s.wrong ? `${s.wrong} ${s.wrong === 1 ? "kommt" : "kommen"} morgen wieder` : "nichts offen"}` }),
-          el("button.kt-btn", { type: "button", text: "Nochmal üben", onclick: () => { Object.assign(s, { items: ids.slice(), idx: 0, right: 0, wrong: 0, again: new Map() }); next(); } })));
+          el("p", { text: `${s.right} gewusst · ${s.wrong ? `${s.wrong} ${s.wrong === 1 ? "kommt" : "kommen"} morgen wieder` : "nichts offen"}` }),
+          el("button.kt-btn", { type: "button", text: "Nochmal üben", onclick: () => { Object.assign(s, { items: ids.slice(), idx: 0, right: 0, wrong: 0, again: new Map(), last: null }); next(); } }),
+          s.last ? el("button.kt-link", { type: "button", text: "Letzte Antwort zurücknehmen", onclick: undo }) : null));
         onDone?.(s);
         return;
       }
@@ -122,27 +156,38 @@ export function createKartei(app) {
         c.t ? el("button.kt-ic", { type: "button", "aria-label": "Tipp zeigen", "aria-pressed": String(s.hint), disabled: s.flipped || s.hint, html: `${icon("lightbulb")}<span>Tipp</span>`, onclick: () => { s.hint = true; draw(); } }) : null,
         el("button.kt-ic", { type: "button", "aria-label": c.flag ? "Markierung entfernen" : "Markieren", "aria-pressed": String(!!c.flag), html: `${icon(c.flag ? "flag-fill" : "flag")}<span>${c.flag ? "Markiert" : "Merken"}</span>`, onclick: () => toggleFlag(c.id).then(() => draw()) }),
         !mc ? el("button.kt-ic", { type: "button", "aria-label": "Antwort tippen", "aria-pressed": String(s.typing), disabled: s.flipped, html: `${icon("pencil")}<span>Antwort</span>`, onclick: () => { s.typing = !s.typing; draw(); } }) : null,
+        s.last && !s.flipped ? el("button.kt-ic", { type: "button", "aria-label": "Letzte Antwort zurücknehmen", html: `${icon("arrow-uturn-backward")}<span>Zurück</span>`, onclick: undo }) : null,
         el("span.kt-sp"),
         s.flipped && s.typed.trim() && !s.verdict && app.check ? el("button.kt-link", { type: "button", text: "Prüfen lassen", onclick: async (e) => { e.target.disabled = true; e.target.textContent = "Prüft …"; try { s.verdict = await app.check(c, s.typed); } catch (err) { s.verdict = `Prüfen ging nicht: ${err.message}`; } draw(); } }) : null,
         mc && !s.flipped ? el("button.kt-link", { type: "button", text: "Prüfen", disabled: !s.sel.size, onclick: flip }) : null);
-      const acts = s.flipped ? el("div.kt-acts", {},
-        el("button.kt-btn", { type: "button", text: "Nicht gewusst", onclick: () => judge(false) }),
-        el("button.kt-btn.p", { type: "button", text: "Gewusst", disabled: mc && !mcRight(c), onclick: () => judge(true) })) : null;
+      const wrongMc = mc && !mcRight(c);
+      const acts = s.flipped ? el("div.kt-acts", {}, ...GRADES.map(([name, g]) => el(`button.kt-btn${g === 3 ? ".p" : ""}`, { type: "button", disabled: wrongMc && g > 1, onclick: () => judge(g) },
+        el("span", { text: name }), el("small", { text: dayLabel(INTERVAL[nextBox(c, g, s.hint)]) })))) : null;
       host.append(...[top, bar, face, tools, acts].filter(Boolean));
       if (enter && !calm()) face.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.23,1,.32,1)" });
     };
     const mcRight = (c) => { const r = new Set(c.r || []); return s.sel.size === r.size && [...s.sel].every((i) => r.has(i)); };
     const flip = () => { s.flipped = true; draw(); if (!calm()) host.querySelector(".kt-face")?.animate([{ filter: "blur(2px)", opacity: .7 }, { filter: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }); };
     const next = () => { Object.assign(s, { flipped: false, hint: false, sel: new Set(), typed: "", verdict: "" }); draw(true); };
-    async function judge(known) {
+    async function judge(grade) {
       const c = card(); if (!c) return;
-      await rate(c.id, known, s.hint).catch(() => {});
-      if (known) s.right++; else {
+      const n = s.again.get(c.id) || 0, idx = s.idx;
+      const res = await rate(c.id, grade, s.hint).catch(() => null);
+      let at = -1;
+      if (grade > 1) s.right++; else {
         s.wrong++;
-        const n = s.again.get(c.id) || 0;
-        if (n < 2) { s.again.set(c.id, n + 1); s.items.splice(Math.min(s.idx + 4, s.items.length), 0, c.id); }
+        if (n < 2) { s.again.set(c.id, n + 1); at = Math.min(s.idx + 4, s.items.length); s.items.splice(at, 0, c.id); }
       }
+      s.last = res ? { snap: res.snap, grade, idx, at, n } : null;
+      if (res?.leech) toast(`Hänger: ${LEECH}× nochmal. Karte markiert.`);
       s.idx++; next();
+    }
+    async function undo() {
+      const l = s.last; if (!l) return;
+      s.last = null;
+      await restore(l.snap).catch(() => {});
+      if (l.grade > 1) s.right--; else { s.wrong--; if (l.at >= 0) { s.items.splice(l.at, 1); s.again.set(l.snap.id, l.n); } }
+      s.idx = l.idx; next();
     }
     draw();
     return { redraw: () => draw() };
@@ -173,7 +218,7 @@ export function createKartei(app) {
   /* ---------- Seiten ---------- */
   function practice(pids, mode = "due", back) {
     const pick = (c) => mode === "due" ? isDue(c) : mode === "weak" ? isWeak(c) : mode === "flag" ? c.flag : true;
-    const list = live().filter((c) => (!pids || pids.includes(c.pid || "")) && pick(c))
+    const list = (mode === "due" ? dueList(pids) : live().filter((c) => (!pids || pids.includes(c.pid || "")) && pick(c)))
       .sort((a, b) => (isNew(a) - isNew(b)) || String(a.due || "").localeCompare(String(b.due || "")));
     const ids = list.slice(0, 40).map((c) => c.id), host = el("div.kt-round.kt-page");
     const title = pids?.length === 1 ? `Üben · ${label(pids[0])}` : "Üben";
@@ -188,7 +233,7 @@ export function createKartei(app) {
     const cards = of(pid).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     openPage(`Kartei · ${label(pid)}`, [
       el("p.kt-sum", { text: st.due ? `${plural(st.due, "Karte", "Karten")} fällig` : "Nichts fällig" }),
-      foot(`${plural(st.total, "Karte", "Karten")}${st.weak ? ` · ${st.weak} schwach` : ""}${st.flagged ? ` · ${st.flagged} markiert` : ""}`),
+      foot(`${plural(st.total, "Karte", "Karten")}${st.weak ? ` · ${st.weak} schwach` : ""}${st.flagged ? ` · ${st.flagged} markiert` : ""}${st.later ? ` · ${st.later} neue ab morgen` : ""}`),
       st.total ? bars : null, st.total ? labels : null,
       group(row({ lead: "play", title: st.due ? `Fällige üben · ${st.due}` : "Fällige üben", cls: st.due ? "act" : "act dim", onClick: () => (st.due ? practice([pid || ""], "due", again) : toast("Nichts fällig. Alle üben geht trotzdem.")) }),
         row({ lead: "shuffle", title: "Alle üben", cls: st.total ? "" : "dim", onClick: () => (st.total ? practice([pid || ""], "all", again) : toast("Noch keine Karten. Sie entstehen im Chat.")) }),
@@ -196,7 +241,7 @@ export function createKartei(app) {
         st.flagged ? row({ lead: "flag", title: `Markierte üben · ${st.flagged}`, onClick: () => practice([pid || ""], "flag", again) }) : null),
       cards.length ? heading("Karten") : null,
       cards.length ? group(...cards.slice(0, 200).map((c) => row({ title: c.f.replace(/```[\s\S]*?```/g, "[Code]").replace(/[*_`#]/g, "").slice(0, 90), sub: `${isNew(c) ? "Neu" : `Fach ${c.box}`}${c.deck ? ` · ${c.deck}` : ""}${c.flag ? " · markiert" : ""}`, chevron: true, onClick: () => showCard(c.id, again) }))) : emptyState("rectangle-stack", "Noch keine Karten", "Bitte im Chat um Karteikarten, zum Beispiel am Ende einer Nachbereitung. Sie landen von selbst hier."),
-      foot("Gewusst: ein Fach weiter. Nicht gewusst: zurück in Fach 1. Mit Tipp gewusst rückt die Karte höchstens bis Fach 3 vor."),
+      foot("Nochmal: zurück in Fach 1. Schwer: bleibt im Fach. Gut: ein Fach weiter. Leicht: zwei Fächer. Mit Tipp rückt eine Karte höchstens bis Fach 3 vor. Neue Karten: bis zu 20 pro Tag."),
     ], { back });
   }
   function showCard(id, back) {
@@ -204,7 +249,7 @@ export function createKartei(app) {
     const fld = (label, value, key) => { const t = el("textarea", { rows: 3, "aria-label": label, value }); t.addEventListener("change", () => edit(id, { [key]: t.value.trim() })); return el("label.opt.field.area.k-f", {}, el("span.k-fl", { text: label }), t); };
     openPage("Karte", [
       group(fld("Frage", c.f, "f"), fld("Antwort", c.a, "a"), fld("Tipp", c.t || "", "t")),
-      foot(`${isNew(c) ? "Neu" : `Fach ${c.box}, fällig ${c.due}`} · ${c.ok || 0}× gewusst, ${c.no || 0}× nicht gewusst`),
+      foot(`${isNew(c) ? "Neu" : `Fach ${c.box}, fällig ${c.due}`} · ${c.ok || 0}× gewusst, ${c.no || 0}× nochmal${c.leech ? " · Hänger" : ""}`),
       group(confirmRow({ title: "Karte löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => remove(id).then(() => back?.()) })),
     ], { back });
   }
@@ -230,5 +275,5 @@ export function createKartei(app) {
     return add.length;
   }
 
-  return { ready, stats, hydrate, practice, overview, importSB, total: () => live().length, dueAll: (pids) => live().filter((c) => (!pids || pids.includes(c.pid || "")) && isDue(c)).length };
+  return { ready, stats, hydrate, practice, overview, importSB, total: () => live().length, dueAll: (pids) => dueList(pids).length };
 }
