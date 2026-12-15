@@ -160,13 +160,24 @@ async function fillSent(grid) {
   grid.hidden = false; fill(grid, els);
 }
 
+/* Reihenfolge der noch nicht gesendeten Anhänge ändern (Halten und Ziehen) */
+export function moveFile(from, to) {
+  const c = ctx(), ids = pending(c), id = ids[from];
+  if (!id || from === to || to < 0 || to >= ids.length) return;
+  ids.splice(from, 1); ids.splice(to, 0, id);
+  const keep = c.files.filter((x) => !ids.includes(x));
+  c.files.splice(0, c.files.length, ...keep, ...ids);
+  if (S.cur?.files === c.files) persist(S.cur);
+  renderFiles();
+}
+
 let drawRun = 0;
 export async function renderFiles() {
   S.coach?.render(); if (S.coach) markThink();
   for (const g of chat.querySelectorAll(".matt")) if (g.msg) fillSent(g);
   const run = ++drawRun, own = ctx().files, list = await Promise.all(pending().map(async (id) => [id, await load(id)]));
   if (run !== drawRun) return;
-  const els = list.map(([id, r]) => fileTile(`c:${id}`, id, r, () => { ocr.get(id)?.ctrl.abort(); detach(ctx(), [id]); if (S.cur?.files === own) persist(S.cur); renderFiles(); }));
+  const els = list.map(([id, r]) => { const t = fileTile(`c:${id}`, id, r, () => { ocr.get(id)?.ctrl.abort(); detach(ctx(), [id]); if (S.cur?.files === own) persist(S.cur); renderFiles(); }); t.dataset.fid = id; return t; });
   for (const j of reading.filter((x) => x.files === own).sort((a, b) => !!a.error - !!b.error)) {
     const drop = () => { j.ctrl.abort(); reading.splice(reading.indexOf(j), 1); unpreview(j); renderFiles(); };
     if (j.error) els.unshift(errorChip(j, drop));        /* Fehler vorn, damit du sie siehst */
