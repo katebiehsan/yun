@@ -1257,3 +1257,12 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .att-x{width:1.75rem;height:1.75rem;padding:0;top:-.375rem;right:-.375rem;pointer-events:none}
 .att-x i{position:relative;pointer-events:auto}
 .att-x i::after{content:"";position:absolute;inset:-.25rem}
+
+/* Halten im Eingabefeld: auf den Stopp-Knopf ziehen verwirft die Aufnahme */
+#form .box.hold #addBtn{transition:background-color 160ms var(--ease-out)}
+#form .box.hold.cancel #addBtn{background:#e5413b}
+#form .box.hold.cancel #addBtn::before{display:none}
+#form .box.hold.cancel #addBtn .ic-x{opacity:1;transform:rotate(0)}
+#form #input:placeholder-shown{touch-action:none}
+#form .box.rec.hold .wavebar{width:34%;justify-self:end}
+#form .box.hold .holdtxt{font-size:.75rem}
