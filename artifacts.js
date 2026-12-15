@@ -259,18 +259,19 @@ export function createArtifacts(app) {
     const lines = (t) => { const n = t.split("\n").length; return `${n} ${n === 1 ? "Zeile" : "Zeilen"}`; };
     const open = (x) => () => (x.lang === "widget" && !x.id ? preview(x) : show(x));
     const all = [
-      ...saved.map((s) => ({ key: s.id, title: s.title, cat: catOf(s), type: typeOf(s), ts: s.ts, pin: !!s.pin, folder: s.folder || "", saved: s, open: open(s), sub: s.kind === "code" && s.lang !== "widget" ? `${typeOf(s)} · ${lines(s.text)} · ${age(s.ts)}` : "" })),
-      ...fromChats().map((f, i) => ({ key: `c${i}`, title: f.title, cat: catOf(f), type: typeOf(f), ts: f.ts, folder: "", saved: null, item: f, open: open(f), sub: [f.lang === "widget" ? "Widget" : `${typeOf(f)} · ${lines(f.text)}`, f.ts ? age(f.ts) : "", pname(f.pid)].filter(Boolean).join(" · ") })),
+      ...saved.map((s) => ({ key: s.id, title: s.title, cat: catOf(s), type: typeOf(s), ts: s.ts, pin: !!s.pin, folder: s.folder || "", saved: s, open: open(s), sub: s.kind === "code" && s.lang !== "widget" ? `${typeOf(s)} · ${lines(s.text)}` : "" })),
+      ...fromChats().map((f, i) => ({ key: `c${i}`, title: f.title, cat: catOf(f), type: typeOf(f), ts: f.ts, folder: "", saved: null, item: f, open: open(f), sub: [f.lang === "widget" ? "Widget" : `${typeOf(f)} · ${lines(f.text)}`, pname(f.pid)].filter(Boolean).join(" · ") })),
     ];
     if (!openFolder) {
       for (const d of app.decks?.() || []) all.push({ key: `d${d.name}`, title: d.name, cat: "karten", type: "Karten", ts: 0, folder: "", fixed: "deck", open: d.open, sub: `${d.total} Karten · ${d.due ? `${d.due} fällig` : "nichts fällig"}` });
-      for (const z of app.summaries?.() || []) all.push({ key: `z${z.ts}${z.title}`, title: z.title, cat: "texte", type: "Zusammenfassung", ts: z.ts, folder: "", fixed: "sum", open: z.open, sub: `Zusammenfassung · ${z.pname} · ${age(z.ts)}` });
+      for (const z of app.summaries?.() || []) all.push({ key: `z${z.ts}${z.title}`, title: z.title, cat: "texte", type: "Zusammenfassung", ts: z.ts, folder: "", fixed: "sum", open: z.open, sub: `Zusammenfassung · ${z.pname}` });
     }
     const list = all.filter((e) => (filter === "alle" || filter === e.cat) && (e.folder || "") === openFolder)
       .sort((a, b) => (Number(!!b.pin) - Number(!!a.pin)) || (sortBy === "name" ? a.title.localeCompare(b.title, "de") : (b.ts || 0) - (a.ts || 0)));
     const mk = (e) => {
-      const b = row({ lead: e.fixed === "folder" ? "folder" : e.fixed === "sum" ? LEAD.summ : LEAD[e.cat], title: e.title, sub: e.sub || `${e.type} · ${age(e.ts)}`, onClick: () => { if (!selecting) e.open(); else if (!e.fixed) { chosen.has(e.key) ? chosen.delete(e.key) : chosen.add(e.key); app.changed(); } } });
+      const b = row({ lead: e.fixed === "folder" ? "folder" : e.fixed === "sum" ? LEAD.summ : LEAD[e.cat], title: e.title, sub: e.sub || e.type, onClick: () => { if (!selecting) e.open(); else if (!e.fixed) { chosen.has(e.key) ? chosen.delete(e.key) : chosen.add(e.key); app.changed(); } } });
       b.dataset.key = e.key;
+      b.querySelector(".lead")?.replaceWith(el(`i.lead.tn.tn-${e.fixed === "sum" ? "texte" : e.fixed === "folder" ? "folder" : e.cat}`, { html: "<s></s><s></s><s></s><s></s>" }));
       if (selecting && !e.fixed) b.insertAdjacentHTML("beforeend", `<i class="sel${chosen.has(e.key) ? " on" : ""}">${chosen.has(e.key) ? icon("checkmark") : ""}</i>`);
       else if (e.pin) b.insertAdjacentHTML("beforeend", icon("pin", "pinned"));
       if (!selecting && e.fixed !== "deck" && e.fixed !== "sum") holdRow(b, e);

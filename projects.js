@@ -73,7 +73,6 @@ export function createProjects(app) {
   function listRow(p) {
     const b = row({ lead: "square-stack", title: p.name, cls: "prow", onClick: () => showProject(p.id) });
     b.dataset.pid = p.id;
-    b.append(el("em.when", { text: ago(touched(p)) }));
     return b;
   }
   /* Wischen an Projektzeilen: Archivieren (oder Wiederherstellen) und Anpinnen */

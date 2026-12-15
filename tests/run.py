@@ -230,8 +230,8 @@ async def main():
             t.ok(iv, "Tippen öffnet die Vollansicht")
             await pg.click(".iv .pv-x"); await pg.wait_for_timeout(400)
             t.ok(await pg.evaluate("!document.querySelector('.iv')"), "Schließen entfernt sie")
-            meta = await pg.evaluate("document.querySelector('.msg.bot:last-of-type .meta')?.innerText || ''")
-            t.ok("3,4" in meta or "3.4" in meta, f"Kosten des Bildes stehen im Meta ({meta[-60:]!r})")
+            meta = await pg.evaluate("document.querySelector('.msg.bot:last-of-type .meta')?.textContent || ''")
+            t.ok("3,4" in meta or "3.4" in meta, f"Kosten des Bildes stehen beim Antippen im Meta ({meta[-60:]!r})")
 
             print("PDF mit Bild")
             await pg.evaluate("document.getElementById('dNew').click()"); await pg.wait_for_timeout(500)
