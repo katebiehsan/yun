@@ -29,7 +29,8 @@ FAKE = r"""
     if (step.status && step.status !== 200) return new Response(JSON.stringify({ error: { message: "Testfehler" } }), { status: step.status });
     const enc = new TextEncoder(), gap = step.gap ?? 5;
     const stream = new ReadableStream({ async start(c) {
-      for (const d of step.chunks) { await new Promise((r) => setTimeout(r, gap)); c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: d }] })}\n\n`)); }
+      let dead = false; opt.signal?.addEventListener("abort", () => { dead = true; try { c.error(new DOMException("Aborted", "AbortError")); } catch {} });
+      for (const d of step.chunks) { if (dead) return; await new Promise((r) => setTimeout(r, gap)); if (dead) return; c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: d }] })}\n\n`)); }
       c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: step.finish || "stop" }], usage: { cost: 0.0001, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`));
       c.close();
     } });
