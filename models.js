@@ -1,7 +1,7 @@
 /* Alle Modelle an einer Stelle. Preise: OpenRouter, Stand Dez. 2026, je nach Anbieter verschieden.
    est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst, für die Preisanzeige beim Hinzufügen. */
 export const MODELS = {
-  ds:   { name: "DeepSeek V4.1 Flash 1017", slug: "deepseek/deepseek-v4.1-flash-1017", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6] },
+  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6] },
   max:  { name: "Qwen4 Max",                slug: "qwen/qwen4-max",                    short: "Qwen", use: "Lange Texte und genaue Struktur", ver: "4 Max",     inUsd: 1.43, est: [1.43, 4.3] },
   kimi: { name: "Kimi K3.1 Pro",            slug: "moonshotai/kimi-k3.1-pro",          short: "Kimi", use: "Nachbereitung und tiefes Nachdenken", ver: "K3.1 Pro",     inUsd: 2, est: [2, 10], always: true },
   glm:  { name: "GLM 5.4",                  slug: "z-ai/glm-5.4",                      short: "GLM", use: "Code und Aufgaben in Schritten", ver: "5.4",      inUsd: 1.4, est: [1.4, 4.4] },
@@ -55,7 +55,7 @@ export async function lookupModel(slug) {
 export const READERS = {
   haiku: { name: "Claude Haiku 5.5",         short: "Haiku", slug: "anthropic/claude-haiku-5.5",        pageCt: 0.1, reasoning: { enabled: false } },
   kimi: { name: "Kimi K3.1 Pro",            short: "Kimi", slug: "moonshotai/kimi-k3.1-pro",          pageCt: 1.2, reasoning: { effort: "low" } },
-  ds:   { name: "DeepSeek V4.1 Flash 1017", short: "DeepSeek", slug: "deepseek/deepseek-v4.1-flash-1017", pageCt: 0.1, reasoning: { enabled: false } },
+  ds:   { name: "DeepSeek V4.1 Flash 1214", short: "DeepSeek", slug: "deepseek/deepseek-v4.1-flash-1214", pageCt: 0.1, reasoning: { enabled: false } },
   glm:  { name: "GLM 5.3 Flash",            short: "GLM", slug: "z-ai/glm-5.3-flash",                pageCt: 0.1, reasoning: { enabled: false } },
 };
 /* Günstiges Modell für Nebenaufgaben (Verdichten, Skill-Entwurf) */
