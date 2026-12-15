@@ -155,7 +155,7 @@ export function createDictation(app) {
   const { button, host, canvas } = app;
   let state = "idle", recorder = null, stream = null, parts = [], started = 0, ticker = 0, hide = 0, abort = null, kept = null;
   let audio = null, analyser = null, raf = 0, levels = [], goAfter = false, shown = "";
-  let sr = null, srText = "", srErr = "", srTimer = 0, stopWhenReady = false;
+  let sr = null, srText = "", srErr = "", srTimer = 0;
   /* Live-Abschreiben: die Aufnahme wird in Abschnitte geteilt (nach einer Sprechpause, spätestens nach 20 s); jeder fertige Abschnitt wird sofort abgeschrieben und erscheint im Feld */
   let recParts = [], segStart = 0, segHeard = false, voiceAt = 0, segTimer = 0, queue = Promise.resolve(), session = null, anyText = false, failed = null, wbuf = null;
 
@@ -222,7 +222,7 @@ export function createDictation(app) {
     host.replaceChildren(box);
     return box.firstChild;
   }
-  function idle() { state = "idle"; stopWhenReady = false; kept = null; clearTimeout(hide); host.replaceChildren(); mark(); }
+  function idle() { state = "idle"; kept = null; clearTimeout(hide); host.replaceChildren(); mark(); }
   function fail(text, retry) {
     state = "idle"; mark();
     tip(text, { long: true, go: retry ? "Nochmal" : "", onGo: () => send(kept), onX: idle });
@@ -247,7 +247,6 @@ export function createDictation(app) {
       host.replaceChildren();
       showWave();                                   /* ohne Mikrofon-Pegel: nur die ruhige Punktreihe */
       ticker = setInterval(() => { if ((Date.now() - started) / 1000 >= MAX_SECONDS) finish(); }, 500);
-      if (stopWhenReady) { const c = stopWhenReady === "cancel"; stopWhenReady = false; c ? cancel() : finish(); }
     };
     r.onresult = (e) => { srText = Array.from(e.results, (x) => x[0]?.transcript || "").join(" ").replace(/\s+/g, " ").trim(); };
     r.onerror = (e) => { srErr = e.error || "error"; };
@@ -349,7 +348,6 @@ export function createDictation(app) {
     showWave();
     voiceAt = Date.now(); segTimer = setInterval(watch, 150);
     ticker = setInterval(() => { if ((Date.now() - started) / 1000 >= MAX_SECONDS) finish(); }, 500);
-    if (stopWhenReady) { const c = stopWhenReady === "cancel"; stopWhenReady = false; c ? cancel() : finish(); }
   }
   function cancel() {
     try { abort?.abort(); } catch {} abort = null;
@@ -405,7 +403,5 @@ export function createDictation(app) {
   /* Wechselt die App in den Hintergrund, kappt iOS das Mikrofon: dann gleich abschreiben */
   document.addEventListener("visibilitychange", () => { if (document.hidden) finish(); });
   mark();
-  /* Halten zum Sprechen: Loslassen beendet die Aufnahme, auch wenn das Mikrofon noch startet */
-  function release_(abort) { if (state === "recording") abort ? cancel() : finish(); else if (state === "starting") stopWhenReady = abort ? "cancel" : true; }
-  return { start, finish, cancel, releaseHold: release_, recording: () => state === "recording", busy: () => state === "sending" };
+  return { start, finish, cancel, recording: () => state === "recording", busy: () => state === "sending" };
 }
