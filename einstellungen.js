@@ -208,7 +208,7 @@ export function startEinstellungen() {
   $("readerRow").addEventListener("click", () => { setSheet(false); readerPage(); });
   readerState();
   $("modelChip").addEventListener("pointerdown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
-  /* Knopf im Eingabefeld: Wischen wechselt das Modell, lange drücken wählt den Aufwand, Tippen öffnet die Auswahl */
+  /* Knopf im Eingabefeld: Wischen wechselt das Modell, lange drücken zeigt nur den Aufwand, Tippen die Modellliste */
   {
     const chip = $("modelChip"), EASE = "cubic-bezier(0.23,1,0.32,1)";
     let g = null, skip = false;
@@ -231,15 +231,13 @@ export function startEinstellungen() {
       crow.append(seg); box.classList.add("eff");
       setTimeout(() => document.addEventListener("pointerdown", away, true), 0);
     }
-    /* Halten: kleine Auswahl der Modelle direkt am Knopf (wie in Claude); darunter der Aufwand */
+    /* Tippen: kleine Liste der Modelle direkt am Knopf */
     function modelPop() {
       const keys = [...SHOWN.filter((k) => MODELS[k]), ...extras()];
       if (S.choice && MODELS[S.choice] && !keys.includes(S.choice)) keys.push(S.choice);
       chip.classList.add("held");
       anchorMenu(chip, [
         ...keys.map((k) => ({ title: `${MODELS[k].short}${MODELS[k].ver ? " " + MODELS[k].ver : ""}`, check: k === S.choice, onClick: () => setModel(k) })),
-        "-",
-        { lead: "slider-horizontal-3", title: `Aufwand · ${effortLabel()}`, onClick: () => setTimeout(effortMenu, 120) },
       ], { above: true });
       const off = () => { chip.classList.remove("held"); document.removeEventListener("pointerdown", off, true); };
       setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
@@ -247,7 +245,7 @@ export function startEinstellungen() {
     chip.addEventListener("pointerdown", (e) => {
       if (g) return;
       g = { x: e.clientX, id: e.pointerId, t: performance.now(), dx: 0, moved: false, held: false,
-        timer: setTimeout(() => { if (g && !g.moved) { g.held = true; skip = true; modelPop(); } }, 400) };
+        timer: setTimeout(() => { if (g && !g.moved) { g.held = true; skip = true; effortMenu(); } }, 400) };
       chip.setPointerCapture(e.pointerId);
     });
     chip.addEventListener("pointermove", (e) => {
@@ -274,7 +272,7 @@ export function startEinstellungen() {
     };
     chip.addEventListener("pointerup", end); chip.addEventListener("pointercancel", end);
     chip.addEventListener("contextmenu", (e) => e.preventDefault());
-    chip.addEventListener("click", () => { if (skip) return; input.blur(); modelPage(); });
+    chip.addEventListener("click", () => { if (skip) return; modelPop(); });
   }
   $("wkForm").addEventListener("submit", async (e) => {
     e.preventDefault();

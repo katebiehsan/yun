@@ -154,10 +154,20 @@ export function markHas() {
   const rec = box.classList.contains("rec");
   $("send").inert = rec && box.classList.contains("sending");
 }
+$("micBtn").addEventListener("click", (e) => {
+  if (!box.classList.contains("qstop")) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const l = qOf(S.cur); if (l) { l.paused = true; keepQueue(); }
+  jobs.get(S.cur)?.abort.abort();
+}, true);
 export function markSend() {
   markHas();
   const stop = S.busy && !input.value.trim();
   send.classList.toggle("stop", stop);
+  /* Antwort läuft und Text steht im Feld: der Mikrofon-Kreis wird zum Stopp-Knopf (wie in Claude), der Pfeil reiht ein */
+  const qs = S.busy && !!input.value.trim() && !box.classList.contains("rec");
+  box.classList.toggle("qstop", qs);
+  $("micBtn").setAttribute("aria-label", qs ? "Stopp" : "Diktieren");
   const dictate = !S.busy && !input.value.trim() && !pending().length;   /* leerer Kreis startet das Diktieren (siehe onSubmit) */
   send.setAttribute("aria-label", stop ? "Stopp" : S.busy ? "In die Warteschlange" : dictate ? "Diktieren" : "Senden");
 }

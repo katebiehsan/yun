@@ -1266,3 +1266,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 #form #input:placeholder-shown{touch-action:none}
 #form .box.rec.hold .wavebar{width:34%;justify-self:end}
 #form .box.hold .holdtxt{font-size:.75rem}
+
+/* Antwort läuft, Text im Feld: Mikrofon-Kreis zeigt Stopp */
+#form .box.qstop .crow .mic .mic-ln{opacity:0;transform:scale(.6)}
+#form .box.qstop .crow .mic .mic-stop{opacity:1;transform:none}
