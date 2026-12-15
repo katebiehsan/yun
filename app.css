@@ -1409,3 +1409,4 @@ body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
 /* Suche: Treffer markiert */
 .opt mark{background:rgba(243,207,88,.3);color:inherit;border-radius:.25rem;padding:0}
 .kt-tools{width:100%;margin-top:.75rem}
+.kt-tools .kt-sp{flex:0 0 .5rem}
