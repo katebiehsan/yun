@@ -29,7 +29,7 @@ export function createProjects(app) {
   const get = (id) => all.find((p) => p.id === id) || null;
   async function commit(next = all) {
     await ready;
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     all = next;
     await setKv("projects", all);
     app.changed();
@@ -110,7 +110,7 @@ export function createProjects(app) {
       for (const n of lists) n.hidden = !!q;
       hits.hidden = !q;
       const found = q ? own.filter((p) => p.name.toLowerCase().includes(q)) : [];
-      hits.replaceChildren(...(!q ? [] : found.length ? [swipeList(group(...found.map(listRow)))] : [el("p.d-none", { text: "Nichts gefunden" })]));
+      hits.replaceChildren(...(!q ? [] : found.length ? [swipeList(group(...found.map((p) => { const b = listRow(p), s = b.querySelector("strong"), i = p.name.toLowerCase().indexOf(q); if (s && i >= 0) { s.textContent = ""; s.append(p.name.slice(0, i), el("mark", { text: p.name.slice(i, i + q.length) }), p.name.slice(i + q.length)); } return b; })))] : [el("p.d-none", { text: "Nichts gefunden" })]));
     };
     input.addEventListener("input", filter);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
@@ -239,7 +239,7 @@ export function createProjects(app) {
       heading("Zusammenfassungen und PDFs"),
       group(
         ...p.sums.map((s) => row({ lead: s.kind === "pdf" ? "text-document" : "text-bubble", title: s.title, sub: `${new Date(s.ts).toLocaleDateString("de-DE")} · ${app.num(textTokens(s.text))} Tokens`, chevron: true, onClick: () => showSummary(id, s.id) })),
-        row({ lead: "plus", title: "Selbst anlegen oder einfügen", cls: "act", onClick: () => showSummary(id, null) }),
+        row({ lead: "plus", title: "Text einfügen", cls: "act", onClick: () => showSummary(id, null) }),
       ),
       note2 ? foot(note2) : null,
     ], { close: () => { viewing = null; }, back: () => showProject(id) });

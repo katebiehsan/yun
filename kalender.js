@@ -74,8 +74,8 @@ export function createKalender(app) {
   let reopen = null;                         /* offene Kalenderseite neu zeichnen, wenn Daten von woanders kommen */
   const refreshOpen = () => { if (reopen && document.body.classList.contains("psheet-open")) reopen(); };
 
-  async function saveTermine(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar."); termine = next; await setKv("termine", termine); app.changed(); }
-  async function saveFristen(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar."); fristen = next; await setKv("fristen", fristen); app.changed(); }
+  async function saveTermine(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); termine = next; await setKv("termine", termine); app.changed(); }
+  async function saveFristen(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); fristen = next; await setKv("fristen", fristen); app.changed(); }
 
   const sortDay = (a, b) => (b.allDay - a.allDay) || String(a.start || "").localeCompare(String(b.start || "")) || String(a.title).localeCompare(String(b.title));
   const day = (k) => termine.filter((e) => e.date === k).sort(sortDay);

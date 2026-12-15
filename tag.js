@@ -155,7 +155,7 @@ export function createTag(app) {
       const doneN = data.todos.length - data.todos.filter((t) => !t.done).length;
       list.replaceChildren(...rows);
       if (!rows.length) list.append(el("p.tg-empty", { text: "Noch keine Notiz. Schreib oben eine, ein Tipp auf den Ring hakt sie ab." }));
-      if (doneN) list.append(row({ lead: "trash", title: `Erledigte löschen · ${doneN}`, cls: "act", onClick: async () => { data.todos = data.todos.filter((t) => !t.done); await save(); paint(); } }));
+      if (doneN) list.append(row({ lead: "trash", title: `Erledigte löschen · ${doneN}`, cls: "act", onClick: async () => { const old = data.todos; data.todos = old.filter((t) => !t.done); await save(); paint(); toast(`${doneN === 1 ? "Eine Notiz" : `${doneN} Notizen`} gelöscht`, { action: "Rückgängig", onAction: async () => { data.todos = old; await save(); paint(); } }); } }));
     }
     paint();
     swipeRows(list, { rowSel: ".tg-todo", actions: (r) => {

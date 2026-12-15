@@ -32,7 +32,7 @@ export function createSkills(app) {
   const get = (id) => all().find((s) => s.id === id) || null;
   async function store(next) {
     await ready;
-    if (!loaded) throw new Error("Speicher nicht erreichbar.");
+    if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu.");
     await setKv("skills", next);
     own = next; app.changed();
   }

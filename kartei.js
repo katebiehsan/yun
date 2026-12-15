@@ -5,7 +5,7 @@
    noch einmal. Wiedervorlage nach Fach 1: 1 Tag, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 Tage.
    Das Modell schreibt einen Block ```karten mit JSON; Yún speichert ihn von selbst im Projekt des Chats. */
 import { getKv, setKv, watchKv } from "./db.js";
-import { el, row, group, heading, foot, openPage, confirmRow, icon, emptyState } from "./ui.js";
+import { el, row, group, heading, foot, openPage, confirmRow, icon, emptyState, toast } from "./ui.js";
 import { render } from "./markdown.js";
 import { hashOf } from "./abgleich.js";
 
@@ -42,7 +42,7 @@ export function createKartei(app) {
   let all = [], loaded = false;
   const ready = getKv("karten").then((v) => { all = Array.isArray(v) ? v : []; loaded = true; app.changed(); }).catch(() => {});
   watchKv("karten", (v) => { all = Array.isArray(v) ? v : []; app.changed(); });
-  async function commit(next = all) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar."); all = next; await setKv("karten", all); app.changed(); }
+  async function commit(next = all) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); all = next; await setKv("karten", all); app.changed(); }
   const live = () => all.filter((c) => !c.del);
   const of = (pid) => live().filter((c) => (pid === undefined ? true : (c.pid || "") === (pid || "")));
   const label = (pid) => { const p = app.projects().find((x) => x.id === pid); return p ? (p.kz || p.name) : "Ohne Projekt"; };
@@ -94,7 +94,7 @@ export function createKartei(app) {
       const c = card();
       if (!c) { s.idx++; draw(); return; }
       const mc = c.o?.length >= 2;
-      const top = el("div.kt-top", {}, el("span", { text: `${label(c.pid)} · ${isNew(c) ? "Neu" : `Fach ${c.box}`}${c.deck ? ` · ${c.deck}` : ""}` }), el("span.kt-n", { text: `${Math.min(s.idx + 1, s.items.length)} / ${s.items.length}` }));
+      const top = el("div.kt-top", {}, el("span", { text: `${label(c.pid)} · ${isNew(c) ? "Neu" : `Fach ${c.box}`}${c.deck ? ` · ${c.deck}` : ""}` }), el("span.kt-n", { text: `${Math.min(s.idx + 1, s.items.length)} von ${s.items.length}` }));
       const bar = el("div.kt-bar", {}, el("i", { style: `transform:scaleX(${s.idx / s.items.length})` }));
       const face = el("button.kt-face", { type: "button", "aria-label": s.flipped ? "Antwort" : "Karte aufdecken", onclick: () => { if (!s.flipped && !mc) flip(); } });
       face.append(el("div.kt-q.msg", { html: render(c.f) }));
@@ -119,9 +119,9 @@ export function createKartei(app) {
         if (s.verdict) face.append(el("div.kt-verdict", { text: s.verdict }));
       } else if (!mc) face.append(el("span.kt-hintline", { text: "Tippen zum Aufdecken" }));
       const tools = el("div.kt-tools", {},
-        c.t ? el("button.kt-ic", { type: "button", "aria-label": "Tipp zeigen", "aria-pressed": String(s.hint), disabled: s.flipped || s.hint, html: icon("lightbulb"), onclick: () => { s.hint = true; draw(); } }) : null,
-        el("button.kt-ic", { type: "button", "aria-label": c.flag ? "Markierung entfernen" : "Markieren", "aria-pressed": String(!!c.flag), html: icon(c.flag ? "flag-fill" : "flag"), onclick: () => toggleFlag(c.id).then(() => draw()) }),
-        !mc ? el("button.kt-ic", { type: "button", "aria-label": "Antwort tippen", "aria-pressed": String(s.typing), disabled: s.flipped, html: icon("pencil"), onclick: () => { s.typing = !s.typing; draw(); } }) : null,
+        c.t ? el("button.kt-ic", { type: "button", "aria-label": "Tipp zeigen", "aria-pressed": String(s.hint), disabled: s.flipped || s.hint, html: `${icon("lightbulb")}<span>Tipp</span>`, onclick: () => { s.hint = true; draw(); } }) : null,
+        el("button.kt-ic", { type: "button", "aria-label": c.flag ? "Markierung entfernen" : "Markieren", "aria-pressed": String(!!c.flag), html: `${icon(c.flag ? "flag-fill" : "flag")}<span>${c.flag ? "Markiert" : "Merken"}</span>`, onclick: () => toggleFlag(c.id).then(() => draw()) }),
+        !mc ? el("button.kt-ic", { type: "button", "aria-label": "Antwort tippen", "aria-pressed": String(s.typing), disabled: s.flipped, html: `${icon("pencil")}<span>Antwort</span>`, onclick: () => { s.typing = !s.typing; draw(); } }) : null,
         el("span.kt-sp"),
         s.flipped && s.typed.trim() && !s.verdict && app.check ? el("button.kt-link", { type: "button", text: "Prüfen lassen", onclick: async (e) => { e.target.disabled = true; e.target.textContent = "Prüft …"; try { s.verdict = await app.check(c, s.typed); } catch (err) { s.verdict = `Prüfen ging nicht: ${err.message}`; } draw(); } }) : null,
         mc && !s.flipped ? el("button.kt-link", { type: "button", text: "Prüfen", disabled: !s.sel.size, onclick: flip }) : null);
@@ -190,8 +190,8 @@ export function createKartei(app) {
       el("p.kt-sum", { text: st.due ? `${plural(st.due, "Karte", "Karten")} fällig` : "Nichts fällig" }),
       foot(`${plural(st.total, "Karte", "Karten")}${st.weak ? ` · ${st.weak} schwach` : ""}${st.flagged ? ` · ${st.flagged} markiert` : ""}`),
       st.total ? bars : null, st.total ? labels : null,
-      group(row({ lead: "play", title: st.due ? `Fällige üben · ${st.due}` : "Fällige üben", cls: "act", disabled: !st.due, onClick: () => practice([pid || ""], "due", again) }),
-        row({ lead: "shuffle", title: "Alle üben", disabled: !st.total, onClick: () => practice([pid || ""], "all", again) }),
+      group(row({ lead: "play", title: st.due ? `Fällige üben · ${st.due}` : "Fällige üben", cls: st.due ? "act" : "act dim", onClick: () => (st.due ? practice([pid || ""], "due", again) : toast("Nichts fällig. Alle üben geht trotzdem.")) }),
+        row({ lead: "shuffle", title: "Alle üben", cls: st.total ? "" : "dim", onClick: () => (st.total ? practice([pid || ""], "all", again) : toast("Noch keine Karten. Sie entstehen im Chat.")) }),
         st.weak ? row({ title: `Schwache üben · ${st.weak}`, onClick: () => practice([pid || ""], "weak", again) }) : null,
         st.flagged ? row({ lead: "flag", title: `Markierte üben · ${st.flagged}`, onClick: () => practice([pid || ""], "flag", again) }) : null),
       cards.length ? heading("Karten") : null,
