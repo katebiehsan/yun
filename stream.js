@@ -54,7 +54,7 @@ function finishBot(bot, m) {
 function metaHtml(m) {
   if (!m.meta) return "";
   const parts = m.meta.split(" · "), name = MODELS[m.model]?.short || parts[0];
-  const short = [name, ...parts.slice(1).filter((p) => / ct$/.test(p) && !/verdichtet/i.test(p) || /abgebrochen|unterbrochen|gestoppt|weiter/.test(p))].join(" · ");
+  const short = [name, ...parts.slice(1).filter((p) => /abgebrochen|unterbrochen|gestoppt|weiter/.test(p))].join(" · ");
   return short === m.meta ? `<span class="meta">${esc(m.meta)}</span>`
     : `<span class="meta more" role="button" tabindex="0" aria-expanded="false"><span class="ms">${esc(short)}</span><span class="mf">${esc(m.meta)}</span></span>`;
 }
