@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=104" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=104">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.22.0">
+<meta name="aql-build" content="5.23.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -32,6 +32,7 @@
 <link rel="modulepreload" href="state.js">
 <link rel="modulepreload" href="abgleich.js">
 <link rel="modulepreload" href="tableiste.js">
+<link rel="modulepreload" href="halten.js">
 <link rel="modulepreload" href="kalender.js">
 <link rel="modulepreload" href="kartei.js">
 <link rel="modulepreload" href="uni.js">
@@ -218,6 +219,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 
   <p class="vmini" id="vMini" aria-hidden="true"></p>
   <section class="view" id="view" aria-labelledby="vTitle" hidden><h1 class="vtitle" id="vTitle"></h1><div id="vBody"></div></section>
+  <button type="button" class="circle vmore" id="vMore" hidden aria-label="Mehr" aria-haspopup="menu"><svg class="ic"><use href="#sf-ellipsis"/></svg></button>
   <button type="button" class="vadd" id="vAdd" hidden><svg class="ic"><use href="#sf-plus"/></svg><span id="vAddTxt">Neu</span></button>
 
   <form class="composer" id="form">
@@ -231,7 +233,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
       <div class="files" id="files"></div>
       <div class="crow">
       <button type="button" class="circle" id="addBtn" aria-label="Hinzufügen"><svg class="ic ic-plus" viewBox="0 0 17 17" aria-hidden="true"><path d="M8.5 .7V16.3M.7 8.5H16.3"/></svg><svg class="ic ic-x"><use href="#sf-xmark"/></svg></button>
-      <canvas id="wave" class="wavebar" aria-hidden="true"></canvas><span class="wavetxt" id="waveTxt" aria-live="polite">Wird transkribiert …</span><textarea id="input" rows="1" placeholder="Frage stellen" enterkeyhint="enter"></textarea>
+      <canvas id="wave" class="wavebar" aria-hidden="true"></canvas><span class="holdtxt" aria-hidden="true">Zum Beenden loslassen</span><span class="wavetxt" id="waveTxt" aria-live="polite">Wird transkribiert …</span><textarea id="input" rows="1" placeholder="Frage stellen" enterkeyhint="enter"></textarea>
       <button type="button" class="mchip" id="modelChip" aria-label="Modellauswahl"><span id="chipName">DeepSeek</span><span class="ver" id="chipVer"></span><span class="ver" id="chipEff"></span></button>
       <div class="act" id="act"><button type="button" class="mic" id="micBtn" aria-label="Diktieren" aria-pressed="false"><svg class="ic mic-ln" preserveAspectRatio="none" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.225" y="-9.25" width="8.45" height="12" rx="4.225"/><path d="M-8.21 -1.6A8.21 8.21 0 0 0 8.21 -1.6M0 6.61V9.55"/></svg><svg class="ic mic-stop" aria-hidden="true"><use href="#sf-stop-fill"/></svg></button></div>
       <button class="send" id="send" type="submit" aria-label="Senden"><svg class="ic wave" viewBox="-10 -11 20 22" aria-hidden="true"><rect x="-4.1" y="-9.25" width="8.2" height="11.5" rx="4.1"/><path d="M-8.1 -1.1A8.1 8.1 0 0 0 8.1 -1.1M0 7V9.5"/></svg><svg class="ic up"><use href="#sf-arrow-up"/></svg><svg class="ic stop" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2.75" fill="currentColor"/></svg></button>
@@ -274,6 +276,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <h2>Antworten</h2>
   <div class="seg">
     <button class="opt" id="modelRow" hidden type="button"><svg class="ic lead"><use href="#sf-slider-horizontal-3"/></svg><span><strong>Modell</strong></span><span class="val" id="modelSub">DeepSeek · Aufwand Aus</span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
+    <button class="opt" id="readerRow" type="button"><svg class="ic lead"><use href="#sf-eye"/></svg><span><strong>Fotos und Seiten lesen</strong><small>Welches Modell abschreibt</small></span><span class="val" id="readerSub"></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
     <button class="opt" id="webBtn" role="switch" aria-checked="false"><svg class="ic lead"><use href="#sf-globe"/></svg><span><strong>Websuche</strong><small>ca. 0,5 ct je Suche</small></span><i class="sw"></i></button>
     <button class="opt" id="wdgBtn" role="switch" aria-checked="true"><svg class="ic lead"><use href="#sf-chart-xyaxis-line"/></svg><span><strong>Visualisierungen im Chat</strong></span><i class="sw"></i></button>
   </div>

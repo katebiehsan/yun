@@ -16,7 +16,7 @@ export const store = {
   del: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const getReader = () => (READERS[store.get("aql.reader")] ? store.get("aql.reader") : "kimi");
+export const getReader = () => (READERS[store.get("aql.reader")] ? store.get("aql.reader") : "haiku");
 export const reader = () => READERS[getReader()];
 export const memory = createMemory();
 

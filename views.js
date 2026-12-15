@@ -54,6 +54,7 @@ export function createTabs(views, { redirect, refreshed } = {}) {
       if (b.dataset.tab === tab) { const was = b.hasAttribute("aria-current"); b.setAttribute("aria-current", "page"); if (!was) tabPlay(b); } else b.removeAttribute("aria-current");
     }
     add.hidden = !v?.add;
+    $("vMore").hidden = !v?.more;
     $("vAddTxt").textContent = v?.addLabel || "Neu";
     document.body.classList.remove("vscrolled");
     if (v) {

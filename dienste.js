@@ -173,7 +173,7 @@ export function startDienste() {
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     uni: { title: "Uni", nodes: () => uni.nodes(), add: () => kal.openEvent(null), addLabel: "Neuer Termin" },
-    artifacts: { title: "Artefakte", nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
+    artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide });
   createTableiste($("tabs"), tabMenu);
   startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
