@@ -1,9 +1,9 @@
 /* Yún: Halten im Eingabefeld wie in Claude.
    Plus gedrückt halten: Fotoauswahl (eine Web-App kann die letzten Fotos nicht selbst auflisten, auch unter iOS 27.3 nicht).
-   Sprechkreis gedrückt halten: aufnehmen, solange der Finger bleibt; Loslassen schreibt ab. */
-import { $, S } from "./state.js";
+   Diktieren per Halten im Eingabefeld gibt es nicht mehr (als Web-App zu unzuverlässig); Diktieren läuft nur über das Mikrofon. */
+import { $ } from "./state.js";
 import { dictation } from "./dienste.js";
-import { pending, moveFile } from "./anhaenge.js";
+import { moveFile } from "./anhaenge.js";
 
 const HOLD = 380, SLACK = 10;
 
@@ -32,7 +32,7 @@ function holdable(btn, { ok = () => true, onHold, onEnd, onMove }) {
 }
 
 export function startHalten() {
-  const add = $("addBtn"), send = $("send"), box = send.closest(".box");
+  const add = $("addBtn");
   /* Plus halten: Fotoauswahl. Das Tippen aufs Plus öffnet weiter das Menü. */
   holdable(add, {
     ok: () => !dictation.recording() && !dictation.busy(),
@@ -41,19 +41,6 @@ export function startHalten() {
   });
   addEventListener("pagehide", () => add.classList.remove("held"));
   document.addEventListener("visibilitychange", () => { if (document.hidden) add.classList.remove("held"); });
-  /* Eingabefeld halten, solange es leer ist: aufnehmen, solange der Finger bleibt; Loslassen schreibt ab (wie in Claude) */
-  const input = $("input");
-  const stopBtn = $("addBtn"), txt = box.querySelector(".holdtxt");
-  let cancel = false;
-  /* Finger nach links auf den Stopp-Knopf ziehen: er wird rot, Loslassen verwirft die Aufnahme */
-  const over = (e) => { const r = stopBtn.getBoundingClientRect(); return e.clientX < r.right + 16 && e.clientY > r.top - 40 && e.clientY < r.bottom + 40; };
-  const setCancel = (on) => { if (on === cancel) return; cancel = on; box.classList.toggle("cancel", on); txt.textContent = on ? "Zum Abbrechen loslassen" : "Zum Beenden loslassen"; };
-  holdable(input, {
-    ok: () => !S.busy && !input.value.trim() && !pending().length && !dictation.recording() && !dictation.busy(),
-    onHold: () => { cancel = false; txt.textContent = "Zum Beenden loslassen"; input.blur(); box.classList.add("hold"); dictation.start(); },
-    onMove: (e) => setCancel(over(e)),
-    onEnd: () => { const c = cancel; setCancel(false); dictation.releaseHold(c); box.classList.remove("hold"); },
-  });
   startSort();
 }
 
