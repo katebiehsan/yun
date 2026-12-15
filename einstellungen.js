@@ -1,8 +1,8 @@
 /* Yún: Einstellungen (Menü, Cloudflare, Modell- und Aufwandsauswahl, Guthaben, Schalter, Backup) */
 import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv } from "./db.js";
-import { MODELS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
-import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow } from "./ui.js";
+import { MODELS, READERS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
+import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
 import { esc } from "./markdown.js";
@@ -13,7 +13,7 @@ import { createChatFind } from "./chatfind.js";
 import { copyText } from "./artifacts.js";
 import { stopSpeaking, configureSpeech } from "./voice.js";
 import { fcKey, fcSet, fcValid } from "./firecrawl.js";
-import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
+import { $, input, sheet, store, getReader, calm, memory, thinking, toBottom, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
 import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
@@ -49,7 +49,7 @@ function wkState(note = "") {
   $("syncBtn").disabled = $("bgBtn").disabled = $("wkDel").disabled = !on;
   $("wkState").textContent = note || (on ? `Verbunden mit ${host}. Token und Adresse bleiben nur auf diesem Gerät.` : "Yún fragt über deinen Cloudflare-Worker. Trag Adresse und Token ein. Der OpenRouter-Schlüssel liegt nur dort.");
 }
-export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet.scrollTop = 0; } document.body.classList.toggle("sheet-open", on); if (on) { setDrawer(false); wkState(); fcState(); bkState(); creditState(); counts(); } }
+export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet.scrollTop = 0; } document.body.classList.toggle("sheet-open", on); if (on) { setDrawer(false); wkState(); fcState(); bkState(); creditState(); counts(); readerState(); } }
 /* Anzahl rechts in den Zeilen, wie in den Einstellungen der Claude-App */
 function counts() {
   const n = (id, k) => { $(id).textContent = k ? String(k) : ""; };
@@ -108,6 +108,17 @@ function modelPage() {
   openPage("Modell", [
     group(...main.map((k) => row({ title: MODELS[k].name, sub: MODELS[k].use ? `${MODELS[k].use} · ${cost(k)}` : cost(k), check: true, pressed: k === S.choice, onClick: () => choose(k) }))),
     group(aufwand), group(weitere),
+  ], { compact: true });
+}
+/* Fotos und eingescannte Seiten werden von einem eigenen Modell abgeschrieben, unabhängig vom Chat-Modell */
+const readerState = () => { $("readerSub").textContent = READERS[getReader()].short; };
+function readerPage() {
+  openPage("Fotos und Seiten lesen", [
+    group(...Object.entries(READERS).map(([k, m]) => row({
+      title: m.name, sub: `ca. ${(+store.get(k === "kimi" ? "aql.pageCt" : `aql.pageCt.${k}`, m.pageCt)).toLocaleString("de-DE")} ct je Seite`,
+      check: true, pressed: k === getReader(), onClick: () => { store.set("aql.reader", k); readerState(); closePage(); },
+    }))),
+    foot("Dieses Modell schreibt Fotos und Seiten ab, die sich nicht als Text lesen lassen. Haiku ist schnell und günstig."),
   ], { compact: true });
 }
 function effortPage() {
@@ -194,6 +205,8 @@ export function startEinstellungen() {
   draggable($("pgrab"), $("psheet"), closePage);
   $("sheetX").addEventListener("click", () => setSheet(false));
   $("modelRow").addEventListener("click", () => { setSheet(false); modelPage(); });
+  $("readerRow").addEventListener("click", () => { setSheet(false); readerPage(); });
+  readerState();
   $("modelChip").addEventListener("pointerdown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
   /* Knopf im Eingabefeld: Wischen wechselt das Modell, lange drücken wählt den Aufwand, Tippen öffnet die Auswahl */
   {
@@ -218,10 +231,23 @@ export function startEinstellungen() {
       crow.append(seg); box.classList.add("eff");
       setTimeout(() => document.addEventListener("pointerdown", away, true), 0);
     }
+    /* Halten: kleine Auswahl der Modelle direkt am Knopf (wie in Claude); darunter der Aufwand */
+    function modelPop() {
+      const keys = [...SHOWN.filter((k) => MODELS[k]), ...extras()];
+      if (S.choice && MODELS[S.choice] && !keys.includes(S.choice)) keys.push(S.choice);
+      chip.classList.add("held");
+      anchorMenu(chip, [
+        ...keys.map((k) => ({ title: `${MODELS[k].short}${MODELS[k].ver ? " " + MODELS[k].ver : ""}`, check: k === S.choice, onClick: () => setModel(k) })),
+        "-",
+        { lead: "slider-horizontal-3", title: `Aufwand · ${effortLabel()}`, onClick: () => setTimeout(effortMenu, 120) },
+      ], { above: true });
+      const off = () => { chip.classList.remove("held"); document.removeEventListener("pointerdown", off, true); };
+      setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
+    }
     chip.addEventListener("pointerdown", (e) => {
       if (g) return;
       g = { x: e.clientX, id: e.pointerId, t: performance.now(), dx: 0, moved: false, held: false,
-        timer: setTimeout(() => { if (g && !g.moved) { g.held = true; skip = true; effortMenu(); } }, 450) };
+        timer: setTimeout(() => { if (g && !g.moved) { g.held = true; skip = true; modelPop(); } }, 400) };
       chip.setPointerCapture(e.pointerId);
     });
     chip.addEventListener("pointermove", (e) => {

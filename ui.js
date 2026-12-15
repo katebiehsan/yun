@@ -132,13 +132,18 @@ export function closePop(now = false) {
   p.layer.classList.remove("on");
   setTimeout(() => p.layer.remove(), 200);
 }
-export function anchorMenu(anchor, items, { below } = {}) {
+export function anchorMenu(anchor, items, { below, above, drop } = {}) {
   closePop(true);
   const menu = el("div.pop-menu", { role: "menu" });
   for (const it of items) {
     if (it === "-") { menu.append(el("hr")); continue; }
-    const b = el(`button${it.cls ? `.${it.cls}` : ""}`, { type: "button", role: "menuitem", disabled: it.disabled, html: `${icon(it.lead === "plus" ? "add" : it.lead)}<span></span>` });
-    b.lastChild.textContent = it.title;
+    const ck = it.check !== undefined ? `<i class="ck">${it.check ? icon("checkmark") : ""}</i>` : "";
+    const lead = it.lead ? icon(it.lead === "plus" ? "add" : it.lead) : "";
+    const go = it.go ? icon("chevron-right", "go") : "";
+    const b = el(`button${it.cls ? `.${it.cls}` : ""}`, { type: "button", role: it.check !== undefined ? "menuitemradio" : "menuitem", disabled: it.disabled, html: `${ck}${lead}<span class="pm-t"><b></b>${it.sub ? "<small></small>" : ""}</span>${go}` });
+    if (it.check !== undefined) b.setAttribute("aria-checked", String(!!it.check));
+    b.querySelector("b").textContent = it.title;
+    if (it.sub) b.querySelector("small").textContent = it.sub;
     b.addEventListener("click", () => { closePop(); it.onClick?.(); });
     menu.append(b);
   }
@@ -154,8 +159,53 @@ export function anchorMenu(anchor, items, { below } = {}) {
   if (below) {   /* Kopfknopf: Menü klappt darunter auf, rechtsbündig */
     const a = anchor.getBoundingClientRect();
     layer.classList.add("below");
-    menu.style.left = `${Math.max(a.right - menu.offsetWidth, 8)}px`; menu.style.top = `${a.top}px`;
+    menu.style.left = `${Math.max(a.right - menu.offsetWidth, 8)}px`; menu.style.top = `${drop ? a.bottom + 8 : a.top}px`;
+    if (drop) layer.classList.add("drop");
+  }
+  if (above) {   /* Knopf im Eingabefeld: Menü wächst über dem Knopf, linksbündig */
+    const a = anchor.getBoundingClientRect(), vv2 = window.visualViewport;
+    layer.classList.add("above");
+    menu.style.left = `${Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max((vv2?.offsetTop || 0) + 12, a.top - menu.offsetHeight - 8)}px`;
   }
   pop = { layer, key };
   requestAnimationFrame(() => layer.classList.add("on"));
+}
+
+/* Kurzmeldung unten über der Eingabe: eine Pille, optional mit Rückgängig. Eine neue ersetzt die alte. */
+let toastEl = null, toastT = 0;
+export function toast(text, { action, onAction } = {}) {
+  toastEl?.remove(); clearTimeout(toastT);
+  const t = el("div.toast", { role: "status" }, el("span", { text }));
+  if (action) { const b = el("button", { type: "button", text: action }); b.addEventListener("click", () => { hide(); onAction?.(); }); t.append(b); }
+  document.body.append(t); toastEl = t;
+  const hide = () => { if (toastEl !== t) return; toastEl = null; t.classList.remove("on"); setTimeout(() => t.remove(), calm() ? 0 : 250); };
+  requestAnimationFrame(() => t.classList.add("on"));
+  toastT = setTimeout(hide, action ? 5000 : 2400);
+}
+
+/* Kleiner Dialog in der Mitte (wie „Umbenennen“ in Claude): Titel, Text, Feld, Abbrechen und Speichern.
+   Speichern bleibt grau, bis sich der Text geändert hat. Gibt den Text zurück oder null. */
+export function askText({ title, text, value = "", ok = "Speichern", max = 120 }) {
+  return new Promise((resolve) => {
+    const input = el("input", { type: "text", value, maxlength: String(max), autocomplete: "off", autocapitalize: "sentences", enterkeyhint: "done", "aria-label": title });
+    const cancel = el("button", { type: "button", class: "ghost", text: "Abbrechen" }), save = el("button", { type: "button", class: "ok", text: ok, disabled: true });
+    const card = el("div.ask", { role: "dialog", "aria-modal": "true", "aria-label": title }, el("h2", { text: title }), el("p", { text }), input, el("div.ask-b", {}, cancel, save));
+    const layer = el("div.askl", {}, card);
+    let done = false;
+    const finish = (v) => {
+      if (done) return; done = true; document.removeEventListener("keydown", key);
+      layer.classList.remove("on"); setTimeout(() => layer.remove(), calm() ? 0 : 200); resolve(v);
+    };
+    const val = () => input.value.trim();
+    const changed = () => !!val() && val() !== value.trim();
+    input.addEventListener("input", () => { save.disabled = !changed(); });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (changed()) finish(val()); } });
+    const key = (e) => { if (e.key === "Escape") finish(null); };
+    document.addEventListener("keydown", key);
+    cancel.addEventListener("click", () => finish(null)); save.addEventListener("click", () => changed() && finish(val()));
+    layer.addEventListener("pointerdown", (e) => { if (!card.contains(e.target)) { e.preventDefault(); finish(null); } });
+    document.body.append(layer);
+    requestAnimationFrame(() => { layer.classList.add("on"); input.focus(); input.select(); });
+  });
 }

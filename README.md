@@ -30,6 +30,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (über den Worker oder direkt) |
 | `sync.js` | Chats zwischen Geräten abgleichen (hängt sich an den Chat-Speicher) |
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen; Dateien bleiben auf dem Gerät |
+| `halten.js` | Halten im Eingabefeld wie in Claude: Plus öffnet die Fotoauswahl, der Sprechkreis nimmt auf, solange du hältst |
 | `tableiste.js` | Tableiste wie in Claude: Drücken, Wischen (Pille, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `uni.js` | Tab „Uni“: Statuszeile, Jetzt lernen (50/10), nächste Frist, fällige Karten, Woche, Module (Projekte mit Uni-Schalter) |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |

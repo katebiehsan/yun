@@ -321,7 +321,7 @@ function drawFile() {
   const f = open.filter((p) => p.flag === "formel").length, e = open.length - f;
   const what = [e ? `${e} mit wenig oder ohne Text` : "", f ? `${f} mit Formeln` : ""].filter(Boolean).join(", ");
   $("fAsk").textContent = !open.length ? "" : !can.length
-    ? `${pagesWord(open.length)} nicht gelesen. Häng die Datei neu an, um sie an Kimi zu schicken.`
+    ? `${pagesWord(open.length)} nicht gelesen. Häng die Datei neu an, um sie an ${rd.short} zu schicken.`
     : `${pagesWord(open.length)} nicht sicher lesbar: ${what}. Als Bild an ${rd.short} schicken? ${rd.short} schreibt sie einmal ab, Formeln als LaTeX.`;
   const per = pageCt(), n = picked.size;
   const go = $("fGo"), keep = $("fKeep");

@@ -13,6 +13,7 @@ import { jobs, syncUpd, startStream, resumeJobs } from "./stream.js";
 import { startSync } from "./sync.js";
 import { renderFiles, startAnhaenge } from "./anhaenge.js";
 import { startDienste } from "./dienste.js";
+import { startHalten } from "./halten.js";
 import { startEinstellungen } from "./einstellungen.js";
 import { startEingabe } from "./eingabe.js";
 
@@ -22,6 +23,7 @@ startStream();
 startEingabe();
 startAnhaenge();
 startDienste();
+startHalten();
 /* Erst offene Hintergrund-Antworten abholen (sie sperren ihren Chat), dann abgleichen */
 ready.then(() => { resumeJobs(); startSync(); });
 
