@@ -2,7 +2,7 @@
 import { swipeRows } from "./wischen.js";
 import { delFile } from "./files.js";
 import { MODELS } from "./models.js";
-import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow } from "./ui.js";
+import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow, toast } from "./ui.js";
 import { openChats } from "./db.js";
 import { workerOn } from "./worker.js";
 import { esc } from "./markdown.js";
@@ -305,7 +305,7 @@ export function startSeitenleiste() {
     const c = S.chats.find((x) => x.id === r.dataset.id);
     if (!c || c.temp) return null;
     return [
-      { icon: "archivebox", title: "Archivieren", run: () => archiveChat(c, true) },
+      { icon: "archivebox", title: "Archivieren", run: () => { archiveChat(c, true); toast("Chat archiviert", { action: "Rückgängig", onAction: () => archiveChat(c, false) }); } },
       { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },
     ];
   } });

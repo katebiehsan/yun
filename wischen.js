@@ -50,6 +50,7 @@ export function swipeRows(host, { rowSel, actions }) {
       close() { if (openRow === S) openRow = null; S.open = false; bar.style.pointerEvents = "none"; paint(S, 0, true); S.done = setTimeout(() => S.drop(), calm() ? 0 : 320); },
       drop() { clearTimeout(S.done); bar.remove(); row.classList.remove("swr"); row.style.transform = row.style.transition = ""; } };
     btns.forEach((b) => { b.style.opacity = "0"; });
+    row._S = S;
     return S;
   }
 
@@ -58,7 +59,11 @@ export function swipeRows(host, { rowSel, actions }) {
     if (g || e.button > 0 || e.pointerType === "mouse" || !row || e.target.closest(".swb, input, textarea")) return;
     g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), row, S: null, drag: false, from: 0 };
     if (openRow && openRow.row !== row) openRow.close();
-    if (openRow?.row === row) { g.S = openRow; g.from = -openRow.w; clearTimeout(openRow.done); }
+    if (row._S?.bar.isConnected) {   /* mitten in der Bewegung greifen: ab dem echten Stand weiterziehen */
+      const S = row._S; clearTimeout(S.done);
+      g.S = S; g.from = new DOMMatrix(getComputedStyle(row).transform).m41;
+      S.row.style.transition = "none"; S.row.style.transform = `translateX(${g.from}px)`;
+    }
   });
   host.addEventListener("pointermove", (e) => {
     if (!g || e.pointerId !== g.id) return;

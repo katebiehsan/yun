@@ -2,7 +2,7 @@
    Termine und Fristen kommen aus dem Kalender, fällige Karten aus der Kartei. Notizen und Fitness liegen nur auf diesem Gerät (kv „tag“),
    ohne Abgleich: Quicknote und Second Brain werden nicht mehr gebraucht, Yún ist der eine Ort. */
 import { getKv, setKv } from "./db.js";
-import { el, row, group, heading, field, icon } from "./ui.js";
+import { el, row, group, heading, field, icon, toast } from "./ui.js";
 import { stoaOf, stoaRandom } from "./stoa.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
@@ -30,6 +30,7 @@ function beep() {
     o.start(); g.gain.setTargetAtTime(0, ctx.currentTime + .25, .05); o.stop(ctx.currentTime + .5);
   } catch {}
   try { navigator.vibrate?.([200, 100, 200]); } catch {}
+  for (const b of document.querySelectorAll(".tg-fit, .tg-timer")) b.animate({ backgroundColor: ["rgba(255,255,255,.22)", "rgba(255,255,255,0)"] }, { duration: 900, easing: "ease-out" });
 }
 export function startTimer() { timer = { end: Date.now() + TIMER_S * 1000 }; tick(); }
 export function stopTimer() { timer = null; tick(); }
@@ -42,7 +43,7 @@ function tick() {
 let fitSub = "";
 function paintFit(b) {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
-  b.querySelector("small").textContent = timer ? `Pause · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : fitSub;
+  b.querySelector("small").textContent = timer ? `${fitSub} · Pause ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : fitSub;
   b.classList.toggle("on", !!timer);
 }
 function paintTimer(b) {
@@ -119,10 +120,14 @@ export function createTag(app) {
 
   function notesSec() {
     let editing = null, sortT = 0;
-    const add = field({ placeholder: "Notiz oder To-do schreiben", label: "Neue Notiz oder To-do", max: 200 });
+    const add = field({ placeholder: "Notiz schreiben", label: "Neue Notiz", max: 200 });
     const inp = add.input, list = el("div.tg-list");
+    const plus = el("span.tg-plus", { "aria-hidden": "true", html: icon("add") }), send = el("button.tg-send", { type: "button", "aria-label": "Hinzufügen", html: icon("arrow-up") });
+    add.prepend(plus); add.append(send);
+    const sync = () => add.classList.toggle("has", !!inp.value.trim());
+    inp.addEventListener("input", sync); send.addEventListener("click", () => { put(); inp.focus(); });
     inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("autocapitalize", "sentences");
-    const idle = () => { editing = null; inp.value = ""; inp.placeholder = "Notiz oder To-do schreiben"; add.classList.remove("edit"); };
+    const idle = () => { editing = null; inp.value = ""; sync(); inp.placeholder = "Notiz schreiben"; add.classList.remove("edit"); };
     const put = async () => {
       const v = inp.value.trim();
       if (!v) { if (editing) { idle(); paint(); } return; }
@@ -131,7 +136,7 @@ export function createTag(app) {
         const id = editing; idle(); await save(); paint(id, false); return;
       }
       const t = { id: newId(), t: v, done: false, ts: Date.now() };
-      data.todos.unshift(t); inp.value = ""; await save(); paint(t.id, true);
+      data.todos.unshift(t); inp.value = ""; sync(); await save(); paint(t.id, true);
     };
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); put(); }
@@ -150,26 +155,27 @@ export function createTag(app) {
       });
       const doneN = data.todos.length - data.todos.filter((t) => !t.done).length;
       list.replaceChildren(...rows);
-      if (!rows.length) list.append(el("p.tg-empty", { text: "Noch nichts da. Schreib oben die erste Zeile, ein Tipp auf den Ring hakt sie ab." }));
-      if (doneN) list.append(row({ lead: "trash", title: `Erledigte entfernen · ${doneN}`, cls: "act", onClick: async () => { data.todos = data.todos.filter((t) => !t.done); await save(); paint(); } }));
+      if (!rows.length) list.append(el("p.tg-empty", { text: "Noch keine Notiz. Schreib oben eine, ein Tipp auf den Ring hakt sie ab." }));
+      if (doneN) list.append(row({ lead: "trash", title: `Erledigte löschen · ${doneN}`, cls: "act", onClick: async () => { data.todos = data.todos.filter((t) => !t.done); await save(); paint(); } }));
     }
     paint();
     swipeRows(list, { rowSel: ".tg-todo", actions: (r) => {
       const id = r.dataset.id;
       return [
         { icon: "trash", title: "Löschen", danger: true, run: async () => {
-          const el0 = list.querySelector(`[data-id="${id}"]`);
+          const el0 = list.querySelector(`[data-id="${id}"]`), at = data.todos.findIndex((t) => t.id === id), gone = data.todos[at];
           data.todos = data.todos.filter((t) => t.id !== id); await save();
+          toast(`Gelöscht: ${gone.t.length > 28 ? `${gone.t.slice(0, 28)}…` : gone.t}`, { action: "Rückgängig", onAction: async () => { data.todos.splice(Math.min(at, data.todos.length), 0, gone); await save(); paint(gone.id, true); } });
           if (el0 && !calm()) await el0.animate({ opacity: [1, 0] }, { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
           paint();
         } },
         { icon: "pencil", title: "Bearbeiten", run: () => {
           const t = data.todos.find((x) => x.id === id); if (!t) return;
-          editing = id; inp.value = t.t; inp.placeholder = "Ändern, mit Enter speichern"; add.classList.add("edit"); inp.focus();
+          editing = id; inp.value = t.t; sync(); inp.placeholder = "Ändern, mit Enter speichern"; add.classList.add("edit"); inp.focus();
         } },
       ];
     } });
-    return [heading("Notizen und To-dos"), el("div.seg.tg-notes", {}, add, list)];
+    return [heading("Notizen"), el("div.seg.tg-notes", {}, add, list)];
   }
 
   /* Welche Einheit heute dran ist: eine heute begonnene bleibt, sonst die andere als die zuletzt trainierte */
@@ -182,7 +188,7 @@ export function createTag(app) {
   function fitSec() {
     const k = todayKey();
     let s = sessionToday();
-    const head = row({ lead: "timer", title: "Fitness", sub: " ", cls: "tg-fit", chevron: true, onClick: () => {
+    const head = row({ lead: "timer", title: "Einheit A", sub: " ", cls: "tg-fit", chevron: true, onClick: () => {
       data.fitOpen = !data.fitOpen; save(); setOpen();
     } });
     const inner = el("div.tg-fold-in"), fold = el("div.tg-fold", {}, inner);
@@ -214,11 +220,12 @@ export function createTag(app) {
     /* Kopfzeile: Einheit und Fortschritt, damit man zugeklappt sieht, wo man steht */
     const sum = () => {
       const plan = PLAN[s], n = data.fit[k]?.d?.length || 0;
-      fitSub = n === plan.ex.length ? `${plan.name} · geschafft` : `${plan.name} · ${n} von ${plan.ex.length}`;
+      head.querySelector("strong").textContent = plan.name;
+      fitSub = n === plan.ex.length ? "geschafft" : `${n} von ${plan.ex.length}`;
       paintFit(head);
     };
     paint(); setOpen();
-    return [el("div.seg.tg-fitbox", {}, head, fold)];
+    return [heading("Fitness"), el("div.seg.tg-fitbox", {}, head, fold)];
   }
 
   async function nodes() {
