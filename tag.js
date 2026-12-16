@@ -5,7 +5,7 @@ import { getKv, setKv } from "./db.js";
 import { el, row, heading, icon, toast } from "./ui.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
 import { key, parse, todayKey, relShort, minutesText, dayLong, WD } from "./kalender.js";
-import { createLeiste, fliegen, wann } from "./leiste.js";
+import { createLeiste, fliegen, wann, zeigeNotizen } from "./leiste.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -220,6 +220,7 @@ export function createTag(app) {
       if (r.art === "notiz") {
         const t = { id: newId(), t: r.titel, done: false, ts: Date.now() };
         data.todos.unshift(t); await redraw();
+        zeigeNotizen(document.documentElement.classList.contains("kb"), false);
         fliegen(t.t, from, document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
         return;
       }

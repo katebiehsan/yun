@@ -6,6 +6,25 @@ import { erkennen } from "./erkennen.js";
 import { parse, todayKey, WD, MONTHS, key } from "./kalender.js";
 
 /* Entwurf der Tag-Leiste: bleibt stehen, auch wenn die App ganz geschlossen wird */
+/* Tag: Beim Schreiben rückt „Notizen“ ganz über die Leiste (die neueste steht oben). Ist die Tastatur zu, steht die Seite
+   wieder wie vorher, außer man hat inzwischen selbst gewischt. */
+let vorher = null;
+document.addEventListener("touchmove", (e) => { if (e.target.closest?.(".view")) vorher = null; }, { passive: true });
+export function zeigeNotizen(offen, weich = true) {
+  const view = document.querySelector(".view:not([hidden])");
+  if (!view || document.body.dataset.tab !== "tag") { vorher = null; return; }
+  const behavior = weich && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant";
+  if (!offen) { if (vorher !== null) view.scrollTo({ top: vorher, behavior }); vorher = null; return; }
+  const box = view.querySelector(".tg-notes"); if (!box) return;
+  const head = box.previousElementSibling || box;
+  const under = box.getBoundingClientRect().bottom + 16 - $("tgDock").getBoundingClientRect().top;
+  const room = head.getBoundingClientRect().top - view.getBoundingClientRect().top - parseFloat(getComputedStyle(view).paddingTop);
+  const dy = Math.min(under, room);
+  if (dy <= 0) return;
+  vorher ??= view.scrollTop;
+  view.scrollTo({ top: view.scrollTop + dy, behavior });
+}
+
 const DRAFT = "aql.draft.tag";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function wann(r) {
