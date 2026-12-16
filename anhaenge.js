@@ -1,13 +1,12 @@
-/* Yún: Anhänge (Import, Kacheln, Großansicht, Datei-Sheet, Abschreiben, Vergleich) */
+/* Yún: Anhänge (Import, Kacheln, Großansicht, Datei-Sheet, Abschreiben) */
 import { getFile, putFile, importFile, openPdf, renderPage, openPages, canRead, allPages, tokens, KEEP_ORIG } from "./files.js";
-import { MODELS, READERS, MAX_CONTEXT } from "./models.js";
-import { openPage, closePage, anchorMenu, el, row, group, pickList, foot } from "./ui.js";
-import { createCompare, comparing, MAX_PAGES } from "./compare.js";
+import { MODELS, READER, MAX_CONTEXT } from "./models.js";
+import { openPage, closePage, anchorMenu, el, row, group, pickList, foot, toast } from "./ui.js";
 import { esc } from "./markdown.js";
 import { ask } from "./api.js";
 import { isImage, photoToJpeg } from "./photo.js";
 import { openCamera } from "./camera.js";
-import { $, chat, input, send, store, getReader, reader, S } from "./state.js";
+import { $, chat, input, send, store, S } from "./state.js";
 import { persist, isTemp, markTemp, setDrawer, renderList } from "./seitenleiste.js";
 import { getKey, setSheet, needWorker, draggable, markThink } from "./einstellungen.js";
 import { markSend } from "./eingabe.js";
@@ -25,7 +24,8 @@ export function cents(c) { return `${c.toFixed(c < 0.1 ? 3 : c < 10 ? 2 : 1).rep
 export const num = (n) => n.toLocaleString("de-DE");
 const pagesWord = (n) => `${n} ${n === 1 ? "Seite" : "Seiten"}`;
 export const sizeOf = (r) => r.kind === "zip" ? `${r.docs.length} ${r.docs.length === 1 ? "Datei" : "Dateien"}` : pagesWord(r.docs[0].pages.length);
-export const blocked = () => { const own = ctx().files; return reading.some((j) => !j.error && j.files === own) || own.some((id) => ocr.has(id)); };
+/* Nur das Einlesen hält den Senden-Knopf an; das Abschreiben läuft im Hintergrund, die Antwort wartet darauf (whenRead) */
+export const blocked = () => { const own = ctx().files; return reading.some((j) => !j.error && j.files === own); };
 export function syncSend() { send.disabled = !S.busy && blocked(); markSend(); }
 
 /* Was schon mit einer Frage rausging, steht in deren Nachricht und nicht mehr in der Eingabe. Die Datei bleibt in c.files und geht weiter mit. */
@@ -62,8 +62,8 @@ async function makeThumb(rec) {
 export async function openFile(id) {
   const rec = await load(id); if (!rec) return;
   const src = viewable(rec);
-  /* Ohne Original oder mit ungelesenen Seiten zählt das Datei-Sheet */
-  if (!src || (openPages(rec).length && !ocr.has(id))) return showFile(id);
+  /* Antippen zeigt immer die Vorschau; nur ohne Original bleibt das Datei-Sheet */
+  if (!src) return showFile(id);
   input.blur(); setDrawer(false);
   const { showPdf } = await import("./pdfview.js");
   const photo = rec.kind === "foto";
@@ -76,7 +76,7 @@ function tile(key) {
   let t = tiles.get(key);
   if (!t) {
     t = el("div.att.new");
-    t.innerHTML = '<button type="button" class="att-main"></button><i class="att-ring" aria-hidden="true"></i><small class="att-step"></small><small class="att-kind"></small><i class="att-warn" aria-hidden="true"></i><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
+    t.innerHTML = '<button type="button" class="att-main"></button><i class="att-ring" aria-hidden="true"></i><small class="att-kind"></small><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
     t.firstChild.addEventListener("click", () => t.tap?.());
     t.lastChild.addEventListener("click", (e) => { e.stopPropagation(); t.drop?.(); });
     t.addEventListener("transitionend", () => t.classList.remove("new"), { once: true });
@@ -84,8 +84,8 @@ function tile(key) {
   }
   return t;
 }
-function paint(t, { name, src, kind = "", step = "", busy, warn, onTap, onX }) {
-  const [main, , stepEl, kindEl, , x] = t.children;
+function paint(t, { name, src, kind = "", busy, onTap, onX }) {
+  const [main, , kindEl, x] = t.children;
   const want = src || `doc:${name}`;
   if (t.shown !== want) {
     t.shown = want;
@@ -93,28 +93,21 @@ function paint(t, { name, src, kind = "", step = "", busy, warn, onTap, onX }) {
     else { main.innerHTML = '<span class="att-doc"><svg class="ic" aria-hidden="true"><use href="#sf-text-document"/></svg><b></b></span>'; main.querySelector("b").textContent = name; }
   }
   t.classList.toggle("busy", !!busy);
-  t.classList.toggle("warn", !!warn && !busy);
-  stepEl.textContent = busy ? step : "";
   kindEl.textContent = src ? kind : "";
-  main.setAttribute("aria-label", [name, busy ? "wird gelesen" : warn || "", "ansehen"].filter(Boolean).join(", "));
+  main.setAttribute("aria-label", [name, busy ? "wird geladen" : "", "ansehen"].filter(Boolean).join(", "));
   x.hidden = !onX; x.setAttribute("aria-label", `${name} entfernen`);
   t.tap = onTap; t.drop = onX;
   return t;
 }
-const short = (step) => { const m = /(\d+) von (\d+)$/.exec(step); return m ? `${m[1]}/${m[2]}` : ""; };
 /* Kachel einer gespeicherten Datei, in der Eingabe (onX) oder in der Nachricht (ohne) */
 function fileTile(key, id, r, onX) {
   const t = tile(key);
-  if (!r) return paint(t, { name: "Datei fehlt", warn: "bitte neu anhängen", onTap: () => $("fileIn").click(), onX });
+  if (!r) return paint(t, { name: "Datei fehlt", onTap: () => $("fileIn").click(), onX });
   if (!r.thumb) makeThumb(r);
-  const job = ocr.get(id), cmp = comparing(id), open = openPages(r).length;
   return paint(t, {
     name: r.name,
     src: r.thumb || "",
     kind: r.kind === "foto" ? "" : r.kind === "zip" ? "ZIP" : "PDF",
-    busy: job || cmp,
-    step: job ? `${job.done}/${job.total}` : cmp ? `${cmp.done}/${cmp.total}` : "",
-    warn: open ? `${open} nicht gelesen` : "",
     onTap: () => openFile(id), onX,
   });
 }
@@ -181,7 +174,7 @@ export async function renderFiles() {
   for (const j of reading.filter((x) => x.files === own).sort((a, b) => !!a.error - !!b.error)) {
     const drop = () => { j.ctrl.abort(); reading.splice(reading.indexOf(j), 1); unpreview(j); renderFiles(); };
     if (j.error) els.unshift(errorChip(j, drop));        /* Fehler vorn, damit du sie siehst */
-    else els.push(paint(tile(j.key), { name: j.name, src: j.src, busy: true, step: short(j.step), onX: drop }));
+    else els.push(paint(tile(j.key), { name: j.name, src: j.src, busy: true, onX: drop }));
   }
   fill($("files"), els);
   syncSend();
@@ -240,7 +233,6 @@ function projectPicker() {
   ], { compact: true });
 }
 let importQueue = Promise.resolve(), jobNo = 0;
-const AUTO_PAGES = 4;                /* bis dahin liest Yún von selbst (höchstens ca. 5 ct) */
 const unpreview = (job) => { if (job.src) { const url = job.src; job.src = ""; setTimeout(() => URL.revokeObjectURL(url), 1000); } };
 const takeFiles = (e) => {
   const picked = [...e.target.files]; e.target.value = "";
@@ -274,41 +266,24 @@ async function runImport(file, job) {
     drop();
     if (!job.files.includes(rec.id)) job.files.push(rec.id);
     const owner = S.chats.find((c) => c.files === job.files); if (owner) persist(owner);
+    readInBackground(rec);
     await renderFiles();
-    if (job.files === ctx().files && canRead(rec).length && !rec.asked && !ocr.has(rec.id)) {
-      /* Wenige Seiten (ein Foto, ein paar Scans): gleich abschreiben, ohne Rückfrage. Viele Seiten kosten: dann fragen. */
-      const pages = canRead(rec);
-      if (pages.length <= AUTO_PAGES && getKey()) { rec.asked = true; transcribe(rec, pages); }
-      else askLater(rec.id);
-    }
   } catch (e) {
     if (job.ctrl.signal.aborted) return;
     job.error = String(e?.message || "Datei lässt sich nicht lesen."); renderFiles();
   }
 }
 
-/* Datei-Sheet: Überblick und Frage, ob Seiten als Bild an ein Lese-Modell gehen */
-let shownFile = null, picked = new Set(), waiting = [], thumbRun = 0;
+/* Datei-Sheet: Überblick und, falls etwas nicht gelesen wurde, ein neuer Versuch */
+let shownFile = null, picked = new Set(), thumbRun = 0;
 const pageKey = (p) => `${p.di}:${p.n}`;
 /* Kosten je Seite: Startschätzung, nach dem ersten Lauf der gemessene Wert */
-const ctKey = (key) => (key === "kimi" ? "aql.pageCt" : `aql.pageCt.${key}`);
-const pageCt = (key = getReader()) => +store.get(ctKey(key), READERS[key].pageCt);
+const pageCt = () => +store.get("aql.pageCt.haiku", READER.pageCt);
 export const isOpen = (c) => document.body.classList.contains(c);
-function askLater(id) {
-  if (isOpen("fsheet-open") || isOpen("sheet-open") || isOpen("psheet-open") || isOpen("drawer-open")) { if (!waiting.includes(id)) waiting.push(id); }
-  else showFile(id);
-}
 export function setFileSheet(on) {
   if (on === isOpen("fsheet-open")) return;
   document.body.classList.toggle("fsheet-open", on);
-  if (on) return;
-  shownFile = null; thumbRun++;
-  setTimeout(() => {
-    while (waiting.length && !isOpen("fsheet-open") && !isOpen("sheet-open") && !isOpen("psheet-open")) {
-      const id = waiting.shift();
-      if (ctx().files.includes(id)) showFile(id);
-    }
-  }, 260);
+  if (!on) { shownFile = null; thumbRun++; }
 }
 export async function showFile(id) {
   const rec = await load(id); if (!rec) return;
@@ -319,7 +294,7 @@ export async function showFile(id) {
 }
 function drawFile() {
   const r = recs.get(shownFile); if (!r) return;
-  const m = MODELS[S.choice], t = tokens(r), job = ocr.get(r.id), open = openPages(r), can = canRead(r), rd = reader();
+  const m = MODELS[S.choice], t = tokens(r), job = ocr.get(r.id), open = openPages(r), can = canRead(r);
   $("fName").textContent = r.name;
   const done = allPages(r).filter((p) => p.ocr).length;
   const where = ctx().files.includes(r.id) ? "Geht bei jeder Frage mit" : projects.usedFiles().includes(r.id) ? "Geht in Projektchats bei jeder Frage mit" : "";
@@ -329,23 +304,15 @@ function drawFile() {
     done ? `${pagesWord(done)} per Bild abgeschrieben (${cents(r.ocrCost)}).` : "",
     r.skipped?.length ? `Nicht gelesen: ${r.skipped.slice(0, 8).join(", ")}${r.skipped.length > 8 ? ` und ${r.skipped.length - 8} weitere` : ""}.` : "",
   ].filter(Boolean).join(" ");
-  const f = open.filter((p) => p.flag === "formel").length, e = open.length - f;
-  const what = [e ? `${e} mit wenig oder ohne Text` : "", f ? `${f} mit Formeln` : ""].filter(Boolean).join(", ");
-  $("fAsk").textContent = !open.length ? "" : !can.length
-    ? `${pagesWord(open.length)} nicht gelesen. Häng die Datei neu an, um sie an ${rd.short} zu schicken.`
-    : `${pagesWord(open.length)} nicht sicher lesbar: ${what}. Als Bild an ${rd.short} schicken? ${rd.short} schreibt sie einmal ab, Formeln als LaTeX.`;
+  $("fAsk").textContent = !open.length || job ? "" : !can.length
+    ? `${pagesWord(open.length)} nicht gelesen. Häng die Datei neu an.`
+    : `${pagesWord(open.length)} noch nicht gelesen.`;
   const per = pageCt(), n = picked.size;
   const go = $("fGo"), keep = $("fKeep");
   go.hidden = !can.length; keep.hidden = false;
   go.disabled = !job && !n;
-  go.textContent = job ? "Stopp" : n ? `${pagesWord(n)} an ${rd.short} · ca. ${cents(n * per)}` : "Keine Seite gewählt";
-  const cmp = $("fCompare"), running = comparing(r.id), k = Math.min(n, MAX_PAGES);
-  const sumCt = Object.keys(READERS).reduce((s, key) => s + pageCt(key), 0);
-  cmp.hidden = !!job || (!can.length && !r.compare);
-  cmp.textContent = running || (r.compare && !k) ? "Vergleich ansehen" : k ? `3 Modelle vergleichen · ca. ${cents(k * sumCt)}` : "3 Modelle vergleichen";
-  cmp.disabled = !running && !r.compare && !k;
-  $("fLast").hidden = !(r.compare && !running && k);
-  keep.textContent = job ? "Im Hintergrund weiter" : can.length ? "Nur Text behalten" : "Fertig";
+  go.textContent = job ? "Stopp" : n ? `${pagesWord(n)} lesen · ca. ${cents(n * per)}` : "Keine Seite gewählt";
+  keep.textContent = job ? "Im Hintergrund weiter" : "Fertig";
   if (job) $("fState").textContent = `${job.done} von ${job.total} gelesen · ${cents(job.cost)}`;
   document.querySelectorAll("#fThumbs .thumb").forEach((b) => { b.setAttribute("aria-pressed", String(picked.has(b.dataset.key))); b.disabled = !!job; });
 }
@@ -398,10 +365,26 @@ async function transcribePage(m, url, signal) {
     return { text: "", cost, error: String(e?.message || e), status: e?.status };
   }
 }
-async function transcribe(rec, pages) {
-  const rd = reader(), rkey = getReader();
-  const job = { ctrl: new AbortController(), done: 0, total: pages.length, cost: 0, reader: rd.short };
+/* Offene Seiten ohne Rückfrage von Haiku abschreiben lassen */
+export function readInBackground(rec) {
+  const pages = canRead(rec);
+  if (pages.length && !ocr.has(rec.id) && getKey() && (rec.kind === "foto" || !rec.asked || rec.retry)) transcribe(rec, pages);
+}
+/* Vor dem Senden: Fehlgeschlagenes noch einmal versuchen und auf laufende Abschriften warten */
+export async function whenRead(list, signal) {
+  list.forEach(readInBackground);
+  const wait = Promise.all(list.map((r) => ocr.get(r.id)?.finished));
+  await Promise.race([wait, new Promise((_, fail) => {
+    const stop = () => fail(new DOMException("Abgebrochen", "AbortError"));
+    if (signal.aborted) stop(); else signal.addEventListener("abort", stop, { once: true });
+  })]);
+}
+function transcribe(rec, pages) {
+  const job = { ctrl: new AbortController(), done: 0, total: pages.length, cost: 0 };
   ocr.set(rec.id, job);
+  job.finished = runRead(rec, pages, job).catch((e) => { console.error(e); ocr.delete(rec.id); });
+}
+async function runRead(rec, pages, job) {
   const refresh = () => { renderFiles(); if (shownFile === rec.id) drawFile(); };
   refresh();
   const pdfs = new Map(), queue = [...pages];
@@ -414,7 +397,7 @@ async function transcribe(rec, pages) {
       const p = queue.shift();
       try {
         const url = await image(p);
-        const res = await transcribePage(rd, url, job.ctrl.signal);
+        const res = await transcribePage(READER, url, job.ctrl.signal);
         job.cost += res.cost; rec.ocrCost += res.cost;
         if (res.error) throw Object.assign(new Error(res.error), { status: res.status });
         const page = rec.docs[p.di].pages.find((x) => x.n === p.n);
@@ -436,34 +419,24 @@ async function transcribe(rec, pages) {
   for (const d of pdfs.values()) d.then((x) => x.task.destroy()).catch(() => {});
   dropOriginals(rec);
   rec.asked = true;
+  rec.retry = failed > 0 && !job.ctrl.signal.aborted;
+  if (rec.retry) toast(`${rec.kind === "foto" ? "Bild" : "Datei"} nicht ganz gelesen. ${lastError}`);
   await putFile(rec).catch((e) => { lastError = e.message; });
-  if (job.done) store.set(ctKey(rkey), (job.cost / job.done).toFixed(3));
+  if (job.done) store.set("aql.pageCt.haiku", (job.cost / job.done).toFixed(3));
   ocr.delete(rec.id);
   refresh();
   if (shownFile === rec.id) {
     $("fState").textContent = [`${job.done} von ${job.total} gelesen · ${cents(job.cost)}.`, job.ctrl.signal.aborted ? "Gestoppt." : "", failed ? `Fehler: ${lastError}` : ""].filter(Boolean).join(" ");
   }
 }
-/* Das Original wird erst verworfen, wenn keine Seite mehr offen ist und kein Vergleich mehr läuft */
+/* Das Original wird erst verworfen, wenn keine Seite mehr offen ist */
 function dropOriginals(rec) {
-  if (comparing(rec.id) || rec.kind === "foto") return;   /* Fotos bleiben für die Großansicht */
+  if (rec.kind === "foto") return;   /* Fotos bleiben für die Großansicht */
   for (const d of rec.docs) if (d.data && !d.pages.some((p) => p.flag && !p.ocr)) {
     if (rec.kind === "pdf" && d.data.byteLength <= KEEP_ORIG) rec.orig = d.data;
     delete d.data;
   }
 }
-const compare = createCompare({
-  transcribePage, cents, getReader,
-  setReader: (k) => store.set("aql.reader", k),
-  onChange: (id) => { renderFiles(); if (shownFile === id) drawFile(); },
-  applyPages: async (rec, pages) => {
-    for (const p of pages) {
-      const page = rec.docs[p.di].pages.find((x) => x.n === p.n);
-      if (page) { page.text = p.text; page.ocr = true; picked.delete(p.key); if (shownFile === rec.id) $("fThumbs").querySelector(`[data-key="${p.key}"]`)?.remove(); }
-    }
-    await putFile(rec).catch(() => {});
-  },
-});
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startAnhaenge() {
   $("addBtn").addEventListener("click", () => { if (dictation.recording() || dictation.busy()) { dictation.cancel(); return; } plusMenu(); });
@@ -485,12 +458,4 @@ export function startAnhaenge() {
     if (!getKey()) { needWorker(); return; }
     transcribe(r, canRead(r).filter((p) => picked.has(pageKey(p))));
   });
-  $("fCompare").addEventListener("click", () => {
-    const r = recs.get(shownFile); if (!r) return;
-    const pages = canRead(r).filter((p) => picked.has(pageKey(p)));
-    if (comparing(r.id) || (r.compare && !pages.length)) { setFileSheet(false); compare.show(r); return; }
-    if (!getKey()) { needWorker(); return; }
-    setFileSheet(false); compare.start(r, pages);
-  });
-  $("fLast").addEventListener("click", () => { const r = recs.get(shownFile); if (r?.compare) { setFileSheet(false); compare.show(r); } });
 }

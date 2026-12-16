@@ -21,7 +21,7 @@ import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } fro
 import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
 import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat, chatShown } from "./seitenleiste.js";
 import { getKey, needWorker, creditSoon } from "./einstellungen.js";
-import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles, pending, showSent, detach } from "./anhaenge.js";
+import { ctx, recs, load, cents, num, blocked, whenRead, syncSend, renderFiles, pending, showSent, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
 import { KARTEN_PROMPT } from "./kartei.js";
 
@@ -308,6 +308,7 @@ export async function onSubmit(e, item = null) {
   const extra = () => ({ sources: [...sources.values()], searches: totals.searches, skills: loadedNow, compacted, memos, pdfs, images, searched });
   const done = (more) => finish({ job, answer, q, out, t0, first, usage: totals, reas, tThink, cut, extra: extra(), cfg, ...more });
   try {
+    await whenRead(used, job.abort.signal);
     const material = contextText(used);
     /* Lange Chats: Älteres einmal zusammenfassen. Klappt das nicht, gehen die letzten Nachrichten mit. */
     let squeezeFailed = false;

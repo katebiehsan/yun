@@ -1,5 +1,5 @@
 /* Yún: gemeinsamer Zustand, Konstanten und DOM-Anker. Alle Module lesen und schreiben hier (S.cur, S.busy, ...). */
-import { MODELS, READERS } from "./models.js";
+import { MODELS } from "./models.js";
 import { spinner } from "./think3d.js";
 import { createMemory } from "./memory.js";
 
@@ -16,8 +16,6 @@ export const store = {
   del: (k) => { try { localStorage.removeItem(k); } catch {} },
 };
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const getReader = () => (READERS[store.get("aql.reader")] ? store.get("aql.reader") : "haiku");
-export const reader = () => READERS[getReader()];
 export const memory = createMemory();
 
 export const emptyEl = $("empty");
