@@ -840,7 +840,7 @@ body.morph :is(.sheet,.scrim){transition:none!important}
 @media (prefers-reduced-motion:reduce){.tmenu,.tmenu.on,.tmenu.off{transform:none;transition:opacity 120ms ease}.tlabel,.tlabel.on{scale:1;translate:0 0;transition:opacity 120ms ease}.tpill.settle{transition:none}}
 @media (prefers-reduced-transparency:reduce){.tmenu{background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}}
 #form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(255,255,255,.28);pointer-events:none;--igap:0px;-webkit-mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;opacity:1;border-color:rgba(255,255,255,.16);transition:border-color 250ms var(--ease-out),--igap 200ms var(--ease-out)}
-body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:rgba(255,255,255,.5)}
+body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:#2c2c2e}
 body.temp #form .box{background:#0a0a0a}
 body.temp #form .box :is(.circle,.mic){background:var(--surface)}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
@@ -929,9 +929,12 @@ body:not(.typing) .composer::before{-webkit-backdrop-filter:blur(5px);backdrop-f
 .k-f{flex-direction:column;align-items:stretch;gap:.125rem}
 .k-fl{font-size:.8125rem;line-height:1.2;color:var(--text-2)}
 :is(#psheet,.view,.d-sub-body) .k-f input,:is(#psheet,.view,.d-sub-body) .k-f textarea{width:100%;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);background:none;border:0;padding:.25rem 0;outline:none;color-scheme:dark;resize:vertical}
-.k-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
-.k-two[hidden]{display:none}
-.k-two .k-f{border-radius:var(--r-button);background:var(--card);box-shadow:var(--rim-in)}
+:is(#psheet,.view,.d-sub-body) .opt.field.k-row{flex-direction:row;align-items:center;justify-content:space-between;gap:.75rem}
+:is(#psheet,.view,.d-sub-body) .opt.field.k-row[hidden]{display:none}
+.k-row .k-fl{font-size:1.0625rem;color:#fff;white-space:nowrap}
+:is(#psheet,.view,.d-sub-body) .opt.field.k-row input{position:relative;flex:0 1 auto;width:auto;min-width:6rem;min-height:2.125rem;padding:.25rem .75rem;border-radius:.5rem;background:var(--raised);text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.k-row input::-webkit-date-and-time-value{margin:0;text-align:center}
+.k-row input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;opacity:0}
 /* ---------- Kartei ---------- */
 .kdeck{margin:.75rem 0 0;padding:1rem;border-radius:var(--r-button);background:var(--card);box-shadow:var(--rim-in);font-family:var(--sans)}
 .kdeck.wait{color:var(--text-2);font-size:.9375rem}
@@ -1299,9 +1302,10 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .swp{overflow-x:clip}
 .swr{touch-action:pan-y;will-change:transform;position:relative;z-index:1}
 .swa{position:absolute;right:0;z-index:0;display:flex;align-items:center;gap:.5rem;padding-right:.75rem;pointer-events:none}
-.swb{display:grid;place-items:center;flex:none;width:3rem;height:3rem;border-radius:50%;background:#3a3a3c;color:var(--ink);transition:background-color 160ms ease}
+.swb{display:grid;place-items:center;flex:none;width:3rem;height:3rem;background:#3a3a3c;color:var(--ink);transition:background-color 160ms ease}
 .swb .ic{width:1.25rem;height:1.25rem;--ic-b:2}
-.swb:active{background:#4a4a4d}
+.swb:active,.swb.armed{background:#4a4a4d}
+.swb{border-radius:1.5rem}
 .swb.danger{color:#ef8883}
 
 /* ---------- Tag-Tab: Notizen mit Ring, einklappbares Fitness, Spruch ganz unten ---------- */
@@ -1351,10 +1355,6 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .tg-notes .opt.field input::placeholder{color:rgba(235,235,245,.45)}
 .tg-todo .ic,.tg-ex .ic{padding:.25rem}
 .tg-fitbox{margin-top:0}
-body[data-tab="tag"] .vadd{left:auto;right:1rem;width:3.25rem;height:3.25rem;padding:0;background:var(--raised,#2c2c2e);color:var(--ink);border:1px solid var(--ring,#424242)}
-body[data-tab="tag"] .vadd #vAddTxt{display:none}
-body[data-tab="tag"] .vadd .ic{width:1.375rem;height:1.375rem}
-body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
 .tg-notes .opt.field .tg-plus{flex:0 0 1.5rem;width:1.5rem;display:grid}
 .tg-notes .opt.field input{flex:1;text-align:left;min-width:0;width:auto}
 :is(#sheet,#psheet,.view,.d-sub-body) .tg-notes .opt.field>.tg-plus{flex:0 0 1.5rem;width:1.5rem}
@@ -1371,8 +1371,9 @@ body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
 .actions .ic{width:1rem;height:1rem}
 /* Kalender: Tage ohne Kachel, Auslastung als Kreis */
 .k-day{background:none;aspect-ratio:1/1}
-.k-day::before{content:"";position:absolute;top:50%;left:50%;width:2.5rem;height:2.5rem;transform:translate(-50%,-55%);border-radius:50%;background:var(--lv,transparent)}
-.k-day b,.k-day .k-dots{position:relative}
+.k-day::before{content:"";position:absolute;top:50%;left:50%;width:2.5rem;height:2.5rem;transform:translate(-50%,-50%);border-radius:50%;background:var(--lv,transparent)}
+.k-day .k-dots{position:absolute;left:0;right:0;top:calc(50% + .625rem);justify-content:center}
+.k-day b{position:relative}
 .k-day.l1{background:none;--lv:rgba(217,119,87,.16)}
 .k-day.l2{background:none;--lv:rgba(217,119,87,.3)}
 .k-day.l3{background:none;--lv:rgba(217,119,87,.46)}
@@ -1416,3 +1417,8 @@ body.wide[data-tab="tag"] .vadd{left:auto;right:1.5rem;width:3.25rem}
 .kt-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;min-height:3.25rem;padding:.5rem .25rem;font-size:.875rem}
 .kt-btn small{font:400 .6875rem/1 var(--sans);opacity:.6}
 .kt-face pre,.kt-face .kt-a{text-align:left}
+/* Außerhalb des Chats fehlt die Unterlage der Eingabe: die Leiste bringt ihre eigene mit, sonst scheint die Liste durch die Symbole */
+body:not([data-tab="chat"]) .tabbar::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-1.25rem;bottom:calc(-1 * var(--nav));pointer-events:none;background:linear-gradient(transparent,var(--page) 1.25rem)}
+/* Tastatur offen: Leiste und Plus weichen dem Feld */
+html.kb body:not([data-tab="chat"]) :is(.tabbar,.vadd){opacity:0;pointer-events:none}
+html.kb .view{padding-bottom:1rem}

@@ -161,7 +161,8 @@ export function createKalender(app) {
   /* ---------- Termin anlegen und bearbeiten ---------- */
   function input(type, value, label, extra = {}) {
     const i = el("input", { type, value: value || "", "aria-label": label, ...extra });
-    const box = el("label.opt.field.k-f", {}, el("span.k-fl", { text: label }), i);
+    /* Datum und Uhrzeit: eine Zeile, links der Name, rechts der Wert als Pille (wie im iOS-Kalender) */
+    const box = el(`label.opt.field.k-f${type === "date" || type === "time" ? ".k-row" : ""}`, {}, el("span.k-fl", { text: label }), i);
     box.input = i;
     return box;
   }
@@ -177,11 +178,11 @@ export function createKalender(app) {
     const t = input("text", d.title, "Titel", { placeholder: "z. B. VL: Programmieren", maxlength: 120 });
     const date = input("date", d.date, "Datum");
     const s = input("time", d.start, "Beginn"), en = input("time", d.end, "Ende");
-    const times = el("div.k-two", {}, s, en); times.hidden = d.allDay;
-    const all = switchRow("Ganztägig", d.allDay, (on) => { d.allDay = on; times.hidden = on; });
+    s.hidden = en.hidden = d.allDay;
+    const all = switchRow("Ganztägig", d.allDay, (on) => { d.allDay = on; s.hidden = en.hidden = on; });
     const cals = ["claude", "privat"].map((c) => row({ title: CAL_NAME[c], pressed: d.cal === c, check: true, onClick: () => { d.cal = c; cals.forEach((r, i) => r.setAttribute("aria-pressed", String(["claude", "privat"][i] === c))); } }));
     const loc = input("text", d.loc, "Ort", { maxlength: 120 }), note = input("text", d.note, "Notiz", { maxlength: 500 });
-    const until = e ? null : input("date", "", "Wöchentlich bis (leer: einmalig)");
+    const until = e ? null : input("date", "", "Wöchentlich bis");
     const save = async () => {
       const title = t.input.value.trim(), date2 = date.input.value;
       if (!title) { state.textContent = "Gib dem Termin einen Titel."; return; }
@@ -207,7 +208,7 @@ export function createKalender(app) {
       : group(confirmRow({ title: "Termin löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => saveTermine(termine.filter((x) => x.id !== e.id)).then(() => (back ? back() : openDay(e.date))) }))) : null;
     reopen = null;
     openPage(e ? "Termin" : "Neuer Termin", [
-      group(t, date), group(all), times, heading("Kalender"), group(...cals), group(loc, note), until ? group(until) : null,
+      group(t), group(all, date, s, en), heading("Kalender"), group(...cals), group(loc, note), until ? group(until) : null,
       e?.series ? foot("Gehört zu einer wöchentlichen Serie.") : null,
       group(row({ lead: "checkmark", title: "Speichern", cls: "act", onClick: save })), state, del,
     ], { back });
