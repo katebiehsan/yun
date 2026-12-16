@@ -4,7 +4,7 @@ import { $ } from "./ui.js";
 
 /* views: { name: { title, nodes() → Elemente, add() | undefined, addLabel } } */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export function createTabs(views, { redirect, refreshed } = {}) {
+export function createTabs(views, { redirect, refreshed, shown } = {}) {
   let tab = "chat", run = 0, fade = null;
   const view = $("view"), add = $("vAdd"), bar = $("tabs");
   async function refresh() {
@@ -65,7 +65,7 @@ export function createTabs(views, { redirect, refreshed } = {}) {
       view.hidden = false;
       if (changed) { $("vBody").replaceChildren(); view.scrollTop = 0; }
       refresh();
-    } else view.hidden = true;
+    } else { view.hidden = true; shown?.(); }
     if (changed && !calm()) {
       fade?.cancel();
       fade = (v ? view : $("chat")).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });

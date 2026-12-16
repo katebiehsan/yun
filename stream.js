@@ -19,7 +19,7 @@ import { imageTool, imageCard } from "./imagegen.js";
 import { firecrawlTools } from "./firecrawl.js";
 import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } from "./state.js";
 import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
-import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat } from "./seitenleiste.js";
+import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat, chatShown } from "./seitenleiste.js";
 import { getKey, needWorker, creditSoon } from "./einstellungen.js";
 import { ctx, recs, load, cents, num, blocked, syncSend, renderFiles, pending, showSent, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
@@ -457,7 +457,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   Object.assign(answer, { content: out, model: cfg.choice, meta, ...(broken || cut ? { partial: true } : {}), ...stepInfo, ...(reas ? { think: reas, thinkSec: sec } : {}), ...(extra.sources?.length ? { sources: extra.sources } : {}), ...(extra.memos?.length ? { memo: extra.memos } : {}), ...(extra.pdfs?.length ? { pdf: extra.pdfs } : {}), ...(extra.images?.length ? { images: extra.images } : {}) });
   c.ts = Date.now();
   const visible = S.cur === c;
-  if (!visible) c.unread = true;                       /* fertig, während du woanders warst: blauer Punkt */
+  if (!visible || !chatShown()) c.unread = true;       /* fertig, während du woanders warst: blauer Punkt */
   /* Gehört der Chat zu einem Projekt, landen Zusammenfassung und erstellte PDFs von selbst dort */
   const pid = !c.temp && c.project && projects.get(c.project) ? c.project : null, filed = [];
   if (pid && /^\s*#{1,3}\s*Zusammenfassung\b/i.test(out)) filed.push(projects.autoSave(pid, out).then((ok) => {
@@ -560,7 +560,7 @@ async function resumeOne(c, answer) {
     c.ts = Date.now();
   }
   wFetch(`/job/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
-  if (S.cur !== c) c.unread = true;
+  if (S.cur !== c || !chatShown()) c.unread = true;
   persist(c); renderList();
   if (S.cur === c) openChat(c.id);
 }

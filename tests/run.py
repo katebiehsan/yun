@@ -737,6 +737,19 @@ async def main():
             t.ok("fristen" in keys, f"Fristen gehen hoch ({keys})")
             await pg.evaluate("localStorage.setItem('yun.sync','0')")
 
+            print("Blauer Punkt am Chat-Symbol")
+            punkt = "document.querySelector('#tabs [data-tab=chat]').classList.contains('unread')"
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words(LONG, 2), "gap": 25})
+            await send(pg, "Denk bitte nach"); await pg.wait_for_timeout(300)
+            await pg.eval_on_selector("#tabs [data-tab=projects]", "e => e.click()")
+            t.ok(not await pg.evaluate(punkt), "solange die Antwort läuft, kein Punkt")
+            await idle(pg); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate(punkt) and await pg.evaluate("getComputedStyle(document.querySelector('.ndot')).opacity") == "1", "fertig hinter Projekte: Punkt am Chat")
+            await pg.screenshot(path="/tmp/shots/punkt.png")
+            await pg.eval_on_selector("#tabs [data-tab=chat]", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok(not await pg.evaluate(punkt), "zurück im Chat: Punkt ist weg")
+            t.ok("Letzter Absatz" in await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().innerText"), "die Antwort steht vollständig da")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
