@@ -301,6 +301,22 @@ export function startEingabe() {
       expire = setTimeout(() => { guess = 0; if (!up()) store.set(HKEY(), ""); sync(); }, 1500);
       sync();
     });
+    /* Web-App: Beim Antippen schiebt iOS sonst die ganze Seite hoch, um das Feld zu zeigen, und alles ruckelt. Darum setzt Yún den
+       Fokus selbst, während das Feld für einen Augenblick weit oben liegt: dort gibt es für iOS nichts zu verschieben. */
+    if (navigator.standalone) for (const field of document.querySelectorAll(BARS)) {
+      let from = null;
+      field.addEventListener("touchstart", (e) => { const t = e.touches[0]; from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: performance.now() } : null; }, { passive: true });
+      field.addEventListener("touchend", (e) => {
+        const t = e.changedTouches[0], a = from; from = null;
+        /* Nur ein kurzer Tipp ins noch leere Feld: Wischen, langes Drücken und das Setzen der Schreibmarke bleiben bei iOS */
+        if (!a || document.activeElement === field || !e.cancelable || performance.now() - a.at > 500 || Math.hypot(t.clientX - a.x, t.clientY - a.y) > 10) return;
+        e.preventDefault();
+        field.style.transform = "translateY(-8000px)";
+        field.focus({ preventScroll: true });
+        field.setSelectionRange?.(field.value.length, field.value.length);
+        setTimeout(() => { field.style.transform = ""; }, 50);
+      });
+    }
     /* Tag: Beim Schließen sofort mit nach unten (der Chat macht das über body.typing) */
     document.addEventListener("focusout", (e) => {
       if (!e.target.matches?.("#tgInput") || e.relatedTarget) return;
