@@ -119,7 +119,10 @@ function flyGhost(on) {
 }
 
 /* esc kommt aus markdown.js */
+/* Liegt der Chat gerade sichtbar vorn (nicht hinter Projekte, Tag oder Artefakte)? */
+export const chatShown = () => $("chat").getClientRects().length > 0;
 export function renderList() {
+  $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread && !c.archived && !c.temp));
   const q = $("dQuery").value.trim().toLowerCase(), list = $("dList");
   const rows = S.chats.filter((c) => !c.archived && (c.messages.length || (S.cur && S.cur.id === c.id))).filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)));
   list.innerHTML = rows.length ? "" : `<p class="d-none">${q ? "Nichts gefunden" : "Noch keine Chats"}</p>`;

@@ -778,6 +778,9 @@ html.bar{--top:0px}
 .tabbar [data-tab="chat"] .ti{width:1.49rem;height:1.49rem;translate:.021px -.163px;margin-top:-1px}
 .tabbar [data-tab="chat"][aria-current] .ti{--sw:1.736}
 .tabbar [data-tab="chat"] .ti .small{translate:0 .05px}
+/* Blauer Punkt: eine Antwort wartet ungelesen. Aus der Claude-Aufnahme vom 16.12.2026 gemessen (8 pt, wächst von 34 % auf 100 %) */
+.ti .ndot{fill:#2171dc;opacity:0;transform:scale(.34);transition:opacity 320ms ease,transform 320ms ease}
+.tabbar button.unread .ndot{opacity:1;transform:none}
 .tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.425;translate:0 -.17px}
 #form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.44;stroke-linecap:round;color:#f0f0f0;translate:-.376px -.291px}
 #form .crow .mic .ic.mic-ln{width:1.25rem;height:1.355rem;color:var(--mark)}

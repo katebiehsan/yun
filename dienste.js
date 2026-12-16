@@ -176,7 +176,10 @@ export function startDienste() {
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     tag: { title: "Tag", nodes: () => tag.nodes() },
     artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
-  }, { redirect, refreshed: refreshSide });
+  }, { redirect, refreshed: refreshSide, shown: () => {
+    /* Zurück im Chat: die wartende Antwort ist damit gelesen */
+    if (S.cur?.unread) { delete S.cur.unread; persist(S.cur); renderList(); }
+  } });
   createTableiste($("tabs"), tabMenu);
   startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }
