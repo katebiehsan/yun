@@ -134,6 +134,7 @@ export function createKalender(app) {
   const timed = (e) => e.allDay ? "ganztägig" : `${e.start}${e.end ? `–${e.end}` : ""}`;
   const eventRow = (e, again) => {
     const r = row({ title: e.title, sub: [timed(e), e.loc, e.cal === "privat" ? "Privat" : ""].filter(Boolean).join(" · "), chevron: true, onClick: () => openEvent(e.id, e.date, again) });
+    r.classList.add("k-ev");
     r.prepend(el(`i.k-bar${e.cal === "privat" ? ".p" : ""}`));
     return r;
   };

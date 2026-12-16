@@ -29,7 +29,7 @@ export function erkennen(text, jetzt = new Date()) {
   };
 
   /* Zeitspanne: „16-18 Uhr“, „von 10 bis 12“ (mit „Uhr“ oder „von“, sonst wären es Seitenzahlen) */
-  const spanne = (m) => { const a = std(m[2], m[3]), b = std(m[4], m[5]); if (!a || !b || !(m[1] || m[6])) return false; start = a; ende = b; };
+  const spanne = (m) => { const a = std(m[2], m[3]), b = std(m[4], m[5]); if (!a || !b || !(m[1] || m[6])) return false; start = a; ende = b > a ? b : "23:59"; };   /* über Mitternacht: endet am selben Tag um 23:59 */
   nimm(re(`${A}(von\\s+)?(\\d{1,2})(?:[:.](\\d\\d))?\\s*(?:-|–|bis)\\s*(\\d{1,2})(?:[:.](\\d\\d))?(\\s*uhr)?${E}`), spanne);
 
   /* Datum */

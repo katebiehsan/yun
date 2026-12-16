@@ -61,6 +61,8 @@ export function createTag(app) {
   const save = () => setKv("tag", data);
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+  let statusNode = null, drawn = "";
+  const stand = () => { const up = kal.upcoming(), f = up[0]; return [todayKey(), up.length, f?.id, f && relShort(f.datum, f.zeit), kartei.dueAll(app.mods()), !!kal.status()].join("|"); };
   function statusSec() {
     const st = kal.status();
     if (!st) return null;
@@ -195,14 +197,15 @@ export function createTag(app) {
       if (r.art === "notiz") {
         const t = { id: newId(), t: r.titel, done: false, ts: Date.now() };
         data.todos.unshift(t); await redraw();
-        return fliegen(t.t, from, document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
+        fliegen(t.t, from, document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
+        return;
       }
       const frist = r.art === "frist";
       const id = await kal.add(r);
       await app.refresh();
       const cell = document.querySelector(`#vBody .u-day[data-k="${r.datum}"]`);
       toast(`${frist ? "Frist" : "Termin"} · ${wann(r)}`, { action: "Rückgängig", onAction: async () => { await kal.undoAdd(r.art, id); await app.refresh(); } });
-      if (cell) await fliegen(r.titel, from, cell);
+      if (cell) fliegen(r.titel, from, cell);
     },
   });
 
@@ -259,8 +262,10 @@ export function createTag(app) {
   async function nodes() {
     await Promise.all([kal.ready, kartei.ready, load()]);
     const ids = app.mods(), due = kartei.dueAll(ids);
+    drawn = stand();
+    statusNode = statusSec();
     return [
-      statusSec(),
+      statusNode,
       fristSec(),
       due ? el("section.u-sec", {}, el("button.u-big", { type: "button", onclick: () => kartei.practice(ids, "due") }, `Fällige Karten üben · ${due}`)) : null,
       weekSec(),
@@ -270,7 +275,14 @@ export function createTag(app) {
   }
 
   /* Solange der Tab offen ist, läuft die Statuszeile mit (nicht beim Tippen in der Notiz) */
-  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !busy && !document.activeElement?.closest?.("#vBody")) app.refresh(); }, 20_000);
+  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !busy && !document.activeElement?.closest?.("#vBody")) tickView(); }, 20_000);
+  /* Ein offenes Wischen bleibt stehen; sonst wird nur die laufende Zeile erneuert */
+  function tickView() {
+    if (document.querySelector("#vBody .swa")) return;
+    if (stand() !== drawn) return app.refresh();
+    const next = statusNode && statusSec();
+    if (next) { statusNode.replaceWith(next); statusNode = next; }
+  }
   /* Für Archiv, Papierkorb und Backup (Einstellungen) */
   return {
     nodes, startTimer, stopTimer, insert,
