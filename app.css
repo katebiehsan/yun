@@ -1145,9 +1145,6 @@ body[data-alay="raster"] #view .art-items .opt strong,body[data-alay="raster"] #
 .att.part .att-ring{animation:none;transform:rotate(-90deg)}
 .att.part .att-ring .arc{transition:stroke-dasharray 300ms var(--ease-out)}
 @keyframes attspin{to{transform:rotate(1turn)}}
-.att-kind{position:absolute;bottom:.25rem;font-size:.6875rem;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
-.att-kind{left:.25rem;padding:.125rem .25rem;border-radius:var(--r-field);background:rgba(0,0,0,.7);font-weight:500}
-.att-kind:empty,.att.busy .att-kind{display:none}
 .att-x{position:absolute;top:-.375rem;right:-.375rem;width:2.75rem;height:2.75rem;padding:.75rem;display:flex;align-items:flex-start;justify-content:flex-end}
 .att-x[hidden]{display:none}
 .att-x i{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:#fff;transition:transform 160ms var(--ease-out)}

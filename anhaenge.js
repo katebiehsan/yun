@@ -76,7 +76,7 @@ function tile(key) {
   let t = tiles.get(key);
   if (!t) {
     t = el("div.att.new");
-    t.innerHTML = '<button type="button" class="att-main"></button><svg class="att-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle class="arc" cx="14" cy="14" r="12.5" pathLength="100" stroke-dasharray="30 70"/></svg><small class="att-kind"></small><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
+    t.innerHTML = '<button type="button" class="att-main"></button><svg class="att-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle class="arc" cx="14" cy="14" r="12.5" pathLength="100" stroke-dasharray="30 70"/></svg><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
     t.firstChild.addEventListener("click", () => t.tap?.());
     t.lastChild.addEventListener("click", (e) => { e.stopPropagation(); t.drop?.(); });
     t.addEventListener("transitionend", () => t.classList.remove("new"), { once: true });
@@ -84,8 +84,8 @@ function tile(key) {
   }
   return t;
 }
-function paint(t, { name, src, kind = "", busy, part, onTap, onX }) {
-  const [main, ring, kindEl, x] = t.children;
+function paint(t, { name, src, busy, part, onTap, onX }) {
+  const [main, ring, x] = t.children;
   const want = src || `doc:${name}`;
   if (t.shown !== want) {
     t.shown = want;
@@ -96,7 +96,6 @@ function paint(t, { name, src, kind = "", busy, part, onTap, onX }) {
   /* Anteil bekannt (mehrere Seiten): der Bogen füllt sich, sonst dreht er. Nach dem Ende bleibt er voll, während er ausblendet. */
   if (busy) { t.classList.toggle("part", part != null); ring.lastChild.style.strokeDasharray = part == null ? "" : `${Math.max(4, part * 100)} 100`; }
   else if (t.classList.contains("part")) ring.lastChild.style.strokeDasharray = "100 100";
-  kindEl.textContent = src ? kind : "";
   main.setAttribute("aria-label", [name, busy ? "wird geladen" : "", "ansehen"].filter(Boolean).join(", "));
   x.hidden = !onX; x.setAttribute("aria-label", `${name} entfernen`);
   t.tap = onTap; t.drop = onX;
@@ -113,7 +112,6 @@ function fileTile(key, id, r, onX) {
     src: r.thumb || "",
     busy: job,                  /* Kreis läuft, bis auch das Abschreiben fertig ist */
     part: job?.total > 1 ? job.done / job.total : null,
-    kind: r.kind === "foto" ? "" : r.kind === "zip" ? "ZIP" : "PDF",
     onTap: () => openFile(id), onX,
   });
 }
