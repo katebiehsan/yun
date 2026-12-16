@@ -76,7 +76,7 @@ function tile(key) {
   let t = tiles.get(key);
   if (!t) {
     t = el("div.att.new");
-    t.innerHTML = '<button type="button" class="att-main"></button><i class="att-ring" aria-hidden="true"></i><small class="att-kind"></small><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
+    t.innerHTML = '<button type="button" class="att-main"></button><svg class="att-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5"/><circle class="arc" cx="14" cy="14" r="12.5" pathLength="100" stroke-dasharray="30 70"/></svg><small class="att-kind"></small><button type="button" class="att-x"><i><svg class="ic"><use href="#sf-xmark"/></svg></i></button>';
     t.firstChild.addEventListener("click", () => t.tap?.());
     t.lastChild.addEventListener("click", (e) => { e.stopPropagation(); t.drop?.(); });
     t.addEventListener("transitionend", () => t.classList.remove("new"), { once: true });
@@ -107,6 +107,7 @@ function fileTile(key, id, r, onX) {
   return paint(t, {
     name: r.name,
     src: r.thumb || "",
+    busy: ocr.has(id),          /* Kreis läuft, bis auch das Abschreiben fertig ist */
     kind: r.kind === "foto" ? "" : r.kind === "zip" ? "ZIP" : "PDF",
     onTap: () => openFile(id), onX,
   });
@@ -266,6 +267,8 @@ async function runImport(file, job) {
     drop();
     if (!job.files.includes(rec.id)) job.files.push(rec.id);
     const owner = S.chats.find((c) => c.files === job.files); if (owner) persist(owner);
+    /* dieselbe Kachel weiterverwenden, damit der Kreis nicht neu ansetzt */
+    if (tiles.has(job.key)) tiles.set(`c:${rec.id}`, tiles.get(job.key));
     readInBackground(rec);
     await renderFiles();
   } catch (e) {
