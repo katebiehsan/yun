@@ -1,9 +1,12 @@
 /* Schreibleiste im Tag-Bereich (Entwurf „Tag C“): tippen, Yún erkennt Termin, Frist oder Notiz und zeigt es vor dem
    Absenden an. Liegt außerhalb der Ansicht, damit Neuzeichnen das Getippte nicht verwirft. */
 import { $ } from "./ui.js";
+import { store } from "./state.js";
 import { erkennen } from "./erkennen.js";
 import { parse, todayKey, WD, MONTHS, key } from "./kalender.js";
 
+/* Entwurf der Tag-Leiste: bleibt stehen, auch wenn die App ganz geschlossen wird */
+const DRAFT = "aql.draft.tag";
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export function wann(r) {
   const d = parse(r.datum), morgen = new Date(); morgen.setDate(morgen.getDate() + 1);
@@ -29,22 +32,23 @@ export function createLeiste({ onSubmit, onEdit }) {
     label.textContent = asNote ? "Notiz" : `${r.art === "frist" ? "Frist" : "Termin"} · ${wann(r)}`;
     swap.textContent = asNote ? `Als ${r.art === "frist" ? "Frist" : "Termin"}` : "Als Notiz";
   }
-  function reset() { editing = null; asNote = false; input.value = ""; input.placeholder = "Notiz, Termin oder Frist"; paint(); }
+  function reset() { editing = null; asNote = false; input.value = store.get(DRAFT) || ""; input.placeholder = "Neuer Eintrag"; paint(); }
   async function submit() {
     const v = input.value.trim();
     if (editing) { const id = editing; reset(); if (v) await onEdit(id, v); return; }
     if (!v) return;
     const r = asNote ? { art: "notiz", titel: v } : read();
     const from = input.getBoundingClientRect();
+    store.set(DRAFT, "");
     reset();   /* leert sofort, ein zweites Enter findet nichts mehr */
     /* Nacheinander speichern: so geht nichts verloren und zwei Einträge überschreiben sich nicht */
     return (chain = chain.then(() => onSubmit(r.art === "notiz" ? { art: "notiz", titel: v } : r, from, v)).catch((e) => {
-      if (!input.value) { input.value = v; paint(); }
+      if (!input.value) { input.value = v; store.set(DRAFT, v); paint(); }
       label.textContent = `Nicht gespeichert: ${e?.message || "Speicher voll?"}`; kind.classList.add("on");
     }));
   }
-  input.addEventListener("input", paint);
-  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { reset(); input.blur(); } });
+  input.addEventListener("input", () => { if (!editing) store.set(DRAFT, input.value); paint(); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!editing) store.set(DRAFT, ""); reset(); input.blur(); } });
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   /* Knöpfe dürfen dem Feld den Fokus nicht nehmen, sonst klappt die Tastatur zu und der Tipp geht daneben */
   /* iOS nimmt den Fokus trotz preventDefault auf pointerdown: dann fuhr die Leiste unter dem Finger weg und erst der zweite Tipp traf.
