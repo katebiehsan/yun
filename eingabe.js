@@ -249,8 +249,15 @@ export function startEingabe() {
       const d = bar ? from - bar.getBoundingClientRect().bottom : 0;
       if (Math.abs(d) > 24 && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) bar.animate([{ translate: `0 ${d}px` }, { translate: "0 0" }], { duration: 250, easing: "cubic-bezier(.32,.72,0,1)" });
     };
+    /* Volle Höhe je Breite merken: die iOS-Web-App verkleinert bei offener Tastatur manchmal auch innerHeight. Verglichen nur damit
+       galt die Tastatur dann als zu, und Feld und Leiste rutschten nach 1,5 s wieder nach unten, obwohl sie noch oben war. */
+    const tall = {};
+    const fullH = () => (tall[innerWidth] = Math.max(tall[innerWidth] || 0, innerHeight));
+    const writing = () => !!document.activeElement?.matches?.("textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])") && matchMedia("(pointer: coarse)").matches;
+    const up = () => { const full = fullH(); return vv.height < (writing() ? full : innerHeight) - 120; };
+    fullH();
     const sync = () => {
-      const real = vv.height < innerHeight - 120;
+      const real = up();
       if (real && !closing) { guess = 0; clearTimeout(expire); store.set(HKEY(), String(Math.round(vv.height))); }
       const height = real ? vv.height : performance.now() < guessEnd ? guess : 0;
       const open = !closing && height > 0;
@@ -284,11 +291,11 @@ export function startEingabe() {
       if (!navigator.standalone || !matchMedia("(pointer: coarse)").matches || !e.target.matches?.(BARS)) return;
       if (!tapped?.contains(e.target) || performance.now() - tappedAt > 700) return;
       const known = +store.get(HKEY()) || 0;
-      if (!known || known >= innerHeight - 120) return;
+      if (!known || known >= fullH() - 120) return;
       guess = known; guessEnd = performance.now() + 1500; closing = false; clearTimeout(back);
       clearTimeout(expire);
       /* Kam gar keine Tastatur (z. B. Hardware-Tastatur), zurück und die gemerkte Höhe vergessen */
-      expire = setTimeout(() => { guess = 0; if (vv.height >= innerHeight - 120) store.set(HKEY(), ""); sync(); }, 1500);
+      expire = setTimeout(() => { guess = 0; if (!up()) store.set(HKEY(), ""); sync(); }, 1500);
       sync();
     });
     /* Tag: Beim Schließen sofort mit nach unten (der Chat macht das über body.typing) */

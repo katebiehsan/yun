@@ -61,6 +61,12 @@ async function makeThumb(rec) {
 }
 export async function openFile(id) {
   const rec = await load(id); if (!rec) return;
+  /* ZIP wie in Claude; sind darin noch Seiten ungelesen, bleibt das Datei-Sheet, um sie zu lesen */
+  if (rec.kind === "zip" && !openPages(rec).length) {
+    input.blur(); setDrawer(false);
+    (await import("./pdfview.js")).showNone(rec.name);
+    return;
+  }
   const src = viewable(rec);
   /* Antippen zeigt immer die Vorschau; nur ohne Original bleibt das Datei-Sheet */
   if (!src) return showFile(id);
@@ -84,12 +90,15 @@ function tile(key) {
   }
   return t;
 }
-function paint(t, { name, src, busy, part, onTap, onX }) {
+function paint(t, { name, src, busy, part, zip = /\.zip$/i.test(name), onTap, onX }) {
   const [main, ring, x] = t.children;
-  const want = src || `doc:${name}`;
+  const want = src || `${zip ? "zip" : "doc"}:${name}`;
   if (t.shown !== want) {
     t.shown = want;
-    if (src) { const img = new Image(); img.src = src; img.alt = ""; main.replaceChildren(img); }
+    /* Nur ZIPs tragen ein Schild (wie in Claude): oben links „ZIP“, unten links der Name */
+    t.classList.toggle("zip", zip && !src);
+    if (zip && !src) { main.innerHTML = '<span class="att-zip"><small>ZIP</small><b></b></span>'; main.querySelector("b").textContent = name.replace(/\.zip$/i, ""); }
+    else if (src) { const img = new Image(); img.src = src; img.alt = ""; main.replaceChildren(img); }
     else { main.innerHTML = '<span class="att-doc"><svg class="ic" aria-hidden="true"><use href="#sf-text-document"/></svg><b></b></span>'; main.querySelector("b").textContent = name; }
   }
   t.classList.toggle("busy", !!busy);
@@ -112,6 +121,7 @@ function fileTile(key, id, r, onX) {
     src: r.thumb || "",
     busy: job,                  /* Kreis läuft, bis auch das Abschreiben fertig ist */
     part: job?.total > 1 ? job.done / job.total : null,
+    zip: r.kind === "zip",
     onTap: () => openFile(id), onX,
   });
 }
