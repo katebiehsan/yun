@@ -1,4 +1,5 @@
 /* Yún: Eingabefeld (Größe, Tastatur, Entwürfe, Warteschlange, Slash-Liste, Bearbeiten, Kürzel) */
+import { zeigeNotizen } from "./leiste.js";
 import { MODELS, SHOWN } from "./models.js";
 import { pageOpen, el, icon } from "./ui.js";
 import { copyText } from "./artifacts.js";
@@ -274,6 +275,7 @@ export function startEingabe() {
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
       if (open) { root.style.setProperty("--vvh", height + "px"); root.style.setProperty("--vvt", top + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
+      zeigeNotizen(open);
       });
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
