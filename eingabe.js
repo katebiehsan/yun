@@ -254,12 +254,15 @@ export function startEingabe() {
     const tall = {};
     const fullH = () => (tall[innerWidth] = Math.max(tall[innerWidth] || 0, innerHeight));
     const writing = () => !!document.activeElement?.matches?.("textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])") && matchMedia("(pointer: coarse)").matches;
-    const up = () => { const full = fullH(); return vv.height < (writing() ? full : innerHeight) - 120; };
+    /* Nicht allein vv.height glauben: beim zweiten Öffnen bleibt es in der Web-App manchmal auf voller Höhe, obwohl das Fenster
+       schon kleiner ist. Darum zählt der kleinste der drei Werte. */
+    const seenH = () => Math.min(vv.height, innerHeight, root.clientHeight || innerHeight);
+    const up = () => { const full = fullH(); return seenH() < (writing() ? full : innerHeight) - 120; };
     fullH();
     const sync = () => {
       const real = up();
-      if (real && !closing) { guess = 0; clearTimeout(expire); store.set(HKEY(), String(Math.round(vv.height))); }
-      const height = real ? vv.height : performance.now() < guessEnd ? guess : 0;
+      if (real && !closing) { guess = 0; clearTimeout(expire); store.set(HKEY(), String(Math.round(seenH()))); }
+      const height = real ? seenH() : performance.now() < guessEnd ? guess : 0;
       const open = !closing && height > 0;
       const top = open ? Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) : 0;
       const now = open ? `${height} ${top}` : "";
