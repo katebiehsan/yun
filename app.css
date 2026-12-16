@@ -934,7 +934,7 @@ body:not(.typing) .composer::before{-webkit-backdrop-filter:blur(5px);backdrop-f
 .k-day[aria-pressed="true"] u.f{background:#8a6d00}
 .k-isl{position:absolute;top:.375rem;right:.375rem;width:.25rem;height:.25rem;border-radius:50%;background:#59f3a6}
 .k-sel{margin:1rem 0}
-.k-bar{flex:none;align-self:stretch;width:.1875rem;margin:.25rem 0;border-radius:.125rem;background:#d97757}
+.k-bar{flex:none;width:.5rem;height:.5rem;border-radius:50%;background:#d97757}
 .k-bar.p{background:var(--text-2)}
 :is(#psheet,.view) .opt.k-ev{justify-content:flex-start}
 :is(#psheet,.view) .opt.k-ev>span{flex:1;min-width:0}
