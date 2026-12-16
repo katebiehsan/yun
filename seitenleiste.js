@@ -47,6 +47,7 @@ export function markTemp() {
   document.body.classList.toggle("temp", on); document.documentElement.classList.toggle("temp", on);
   document.querySelector('meta[name="theme-color"]').content = "#000000";   /* Inkognito hat denselben Hintergrund wie sonst, so bleibt auch die Statusleiste passend */
   $("newBtn").hidden = !S.cur;
+  $("newBtn").parentElement.classList.toggle("two", !!S.cur);   /* Klasse statt :has, das bremste jeden Tastendruck */
   $("moreBtn").hidden = !S.cur;               /* das Menü wirkt nur auf einen bestehenden Chat */
   $("ghostBtn").hidden = !!S.cur;             /* der Geist gehört zum leeren Chat */
   $("ghostBtn").setAttribute("aria-label", on ? "Inkognito beenden" : "Inkognito-Chat starten");

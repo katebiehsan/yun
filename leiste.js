@@ -15,7 +15,7 @@ export function wann(r) {
 /* onSubmit(ergebnis, feldRechteck) → false lässt den Text stehen; onEdit(id, text) speichert eine geänderte Notiz */
 export function createLeiste({ onSubmit, onEdit }) {
   const form = $("tgDock"), input = $("tgInput"), kind = $("tgKind"), label = $("tgKindTxt"), swap = $("tgSwap"), send = $("tgSend");
-  let editing = null, asNote = false, busy = false;
+  let editing = null, asNote = false, chain = Promise.resolve();
   const read = () => erkennen(input.value);
   function paint() {
     const v = input.value.trim(), r = v ? read() : null, found = r && r.art !== "notiz";
@@ -32,15 +32,16 @@ export function createLeiste({ onSubmit, onEdit }) {
   function reset() { editing = null; asNote = false; input.value = ""; input.placeholder = "Notiz, Termin oder Frist"; paint(); }
   async function submit() {
     const v = input.value.trim();
-    if (busy) return;
     if (editing) { const id = editing; reset(); if (v) await onEdit(id, v); return; }
     if (!v) return;
     const r = asNote ? { art: "notiz", titel: v } : read();
     const from = input.getBoundingClientRect();
-    busy = true;
-    try { reset(); await onSubmit(r.art === "notiz" ? { art: "notiz", titel: v } : r, from, v); }
-    catch (e) { input.value = v; paint(); label.textContent = `Nicht gespeichert: ${e?.message || "Speicher voll?"}`; kind.classList.add("on"); }
-    finally { busy = false; }
+    reset();   /* leert sofort, ein zweites Enter findet nichts mehr */
+    /* Nacheinander speichern: so geht nichts verloren und zwei Einträge überschreiben sich nicht */
+    return (chain = chain.then(() => onSubmit(r.art === "notiz" ? { art: "notiz", titel: v } : r, from, v)).catch((e) => {
+      if (!input.value) { input.value = v; paint(); }
+      label.textContent = `Nicht gespeichert: ${e?.message || "Speicher voll?"}`; kind.classList.add("on");
+    }));
   }
   input.addEventListener("input", paint);
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") { reset(); input.blur(); } });

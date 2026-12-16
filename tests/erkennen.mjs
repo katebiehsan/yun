@@ -2,6 +2,7 @@
 import { erkennen } from "../erkennen.js";
 const now = new Date(2026, 11, 16, 13, 0);
 const F = [
+  ["Schicht von 22 bis 1 Uhr", "termin", "2026-12-16", "22:00", "23:59", "Schicht"],
   ["Friseur Fr 16 Uhr", "termin", "2026-12-18", "16:00", "17:00", "Friseur"],
   ["Abgabe Mathe bis Montag", "frist", "2026-12-21", "", "", "Abgabe Mathe"],
   ["Milch kaufen", "notiz"],
