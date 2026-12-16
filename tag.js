@@ -1,18 +1,15 @@
-/* Tag-Tab: der persönliche Bereich. Heute (laufender Termin, Zitat, nächste Frist, Woche), Notizen und To-dos, Fitness mit 60-Sekunden-Timer.
+/* Tag-Tab: der persönliche Bereich. Heute (laufender Termin, nächste Frist, Woche), Notizen und To-dos, Fitness mit 60-Sekunden-Timer.
    Termine und Fristen kommen aus dem Kalender, fällige Karten aus der Kartei. Notizen und Fitness liegen nur auf diesem Gerät (kv „tag“),
    ohne Abgleich: Quicknote und Second Brain werden nicht mehr gebraucht, Yún ist der eine Ort. */
 import { getKv, setKv } from "./db.js";
 import { el, row, heading, icon, toast } from "./ui.js";
-import { stoaOf, stoaRandom } from "./stoa.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
-import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
+import { key, parse, todayKey, relShort, minutesText, dayLong, WD } from "./kalender.js";
 import { createLeiste, fliegen, wann } from "./leiste.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export { STOA, stoaOf as quoteOf } from "./stoa.js";
 
 /* Zwei Ganzkörper-Einheiten pro Woche, nur Körpergewicht und Bänder. Beginn mit Einheit A. */
 export const PLAN = {
@@ -59,7 +56,7 @@ setInterval(() => { if (timer || document.querySelector(".tg-timer.on")) tick();
 /* app: { kal, kartei, mods() → [id], refresh() } */
 export function createTag(app) {
   const { kal, kartei } = app;
-  let data = null, loading = null, busy = 0;
+  let data = null, loading = null, busy = 0, peek = null;
   const load = () => (loading ||= getKv("tag").catch(() => null).then((v) => (data = { todos: [], fit: {}, ...(v || {}) })));
   const save = () => setKv("tag", data);
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -76,21 +73,6 @@ export function createTag(app) {
     return el("section.u-sec", {}, el("div.u-st.dim", {}, el("span", { text: st.next.title })), el("p.u-sub", { text: `um ${st.next.start} · in ${minutesText(st.wait)}` }));
   }
 
-  function quoteSec() {
-    let q = stoaOf();
-    const t = el("p.tg-q"), who = el("p.u-sub"), box = el("button.tg-quote", { type: "button", "aria-label": "Anderer Spruch" }, t, who);
-    const set = () => { t.textContent = `„${q[1]}“`; who.textContent = `frei nach ${q[0]}`; };
-    set();
-    box.addEventListener("click", () => {
-      q = stoaRandom(q);
-      if (calm()) return set();
-      box.animate({ opacity: [1, 0] }, { duration: 120, easing: "ease-out", fill: "forwards" }).finished.then(() => {
-        set(); box.animate({ opacity: [0, 1], transform: ["translateY(4px)", "none"] }, { duration: 200, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" });
-      });
-    });
-    return el("section.u-sec.tg-end", {}, box);
-  }
-
   function fristSec() {
     const up = kal.upcoming();
     if (!up.length) return el("section.u-sec", {}, el("button.u-label.u-tt", { type: "button", text: "Fristen", onclick: () => kal.openFristen() }), el("p.u-sub", { text: "Keine offenen Fristen." }));
@@ -105,13 +87,27 @@ export function createTag(app) {
     const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
     const t = todayKey();
     const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
-    return el("section.u-sec", {},
+    /* Antippen zeigt darunter, was an dem Tag steht; nochmal antippen schließt */
+    const box = el("div.tg-peek"), buttons = [];
+    const paint = () => {
+      for (const n of buttons) n.setAttribute("aria-expanded", String(n.dataset.k === peek));
+      box.replaceChildren(...(peek ? [el("p.u-label", { text: dayLong(peek) }), ...kal.peek(peek)] : []));
+    };
+    const pick = (k) => {
+      peek = peek === k ? null : k; paint(); tick8();
+      if (peek && !calm()) box.animate({ opacity: [0, 1], transform: ["translateY(-4px)", "none"] }, ENTER);
+    };
+    const sec = el("section.u-sec", {},
       el("button.u-label.u-weeklink", { type: "button", onclick: () => kal.openMonth() }, el("span", { text: "Diese Woche" }), el("span", { html: icon("chevron-right") })),
       el("div.u-week", {}, ...days.map((d) => {
         const k = key(d), n = kal.day(k).length + kal.fristen().filter((f) => f.datum === k).length, st = k === t ? "now" : k < t ? "past" : "next";
-        return el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => kal.openDay(k) },
+        const b = el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => pick(k) },
           el("small", { text: k === t ? "Heute" : WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), el("i", { text: n ? String(n) : "" }));
-      })));
+        buttons.push(b);
+        return b;
+      })), box);
+    paint();
+    return sec;
   }
 
   /* Haken setzen: nur die Zeile ändert sich, die Ansicht wird nicht neu gezeichnet */
@@ -164,7 +160,7 @@ export function createTag(app) {
       free();
     }, 280));
   }
-  const emptyNote = () => el("p.tg-empty", { text: data.todos.length ? "Alles erledigt. Abgehaktes liegt in den Einstellungen unter Archiv." : "Noch keine Notiz. Schreib unten eine, ein Tipp auf das Kästchen hakt sie ab." });
+  const emptyNote = () => el("p.tg-empty", { text: data.todos.length ? "Alles erledigt." : "Noch keine Notiz." });
 
   function notesSec() {
     const list = el("div.tg-list");
@@ -270,7 +266,6 @@ export function createTag(app) {
       weekSec(),
       ...notesSec(),
       ...fitSec(),
-      quoteSec(),
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
   }
 
