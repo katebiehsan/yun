@@ -121,8 +121,16 @@ function flyGhost(on) {
 /* esc kommt aus markdown.js */
 /* Liegt der Chat gerade sichtbar vorn (nicht hinter Projekte, Tag oder Artefakte)? */
 export const chatShown = () => $("chat").getClientRects().length > 0;
+/* Wer den Chat-Bereich oder die Seitenleiste öffnet, hat den Hinweis am Tab gesehen: dort geht der Punkt weg.
+   In der Liste bleibt er ("seen"), bis der Chat selbst geöffnet ist. Eine neue Antwort setzt unread wieder auf true. */
+export function markSeen() {
+  const fresh = S.chats.filter((c) => c.unread === true);
+  if (!fresh.length) return;
+  for (const c of fresh) c.unread = "seen";
+  persist(...fresh); renderList();
+}
 export function renderList() {
-  $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread && !c.archived && !c.temp));
+  $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread === true && !c.archived && !c.temp));
   const q = $("dQuery").value.trim().toLowerCase(), list = $("dList");
   const rows = S.chats.filter((c) => !c.archived && (c.messages.length || (S.cur && S.cur.id === c.id))).filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)));
   list.innerHTML = rows.length ? "" : `<p class="d-none">${q ? "Nichts gefunden" : "Noch keine Chats"}</p>`;
@@ -280,7 +288,7 @@ export async function dropUnused(ids) {
 export const isDrawer = () => document.body.classList.contains("drawer-open");
 export function setDrawer(on) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
-  document.body.classList.toggle("drawer-open", on); if (on) renderList();
+  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); }
 }
 let md = null;
 const drawer = document.getElementById("drawer");

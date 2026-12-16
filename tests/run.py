@@ -748,6 +748,17 @@ async def main():
             await pg.screenshot(path="/tmp/shots/punkt.png")
             await pg.eval_on_selector("#tabs [data-tab=chat]", "e => e.click()"); await pg.wait_for_timeout(500)
             t.ok(not await pg.evaluate(punkt), "zurück im Chat: Punkt ist weg")
+            # zweiter Weg: nicht aufs Chat-Symbol, sondern in die Seitenleiste
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words(LONG, 2), "gap": 25})
+            await send(pg, "Denk noch einmal nach"); await pg.wait_for_timeout(300)
+            await pg.eval_on_selector("#tabs [data-tab=projects]", "e => e.click()")
+            await idle(pg); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate(punkt), "wieder ein Punkt")
+            await pg.eval_on_selector("#menuBtn", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok(not await pg.evaluate(punkt), "Seitenleiste offen: Punkt am Chat-Symbol ist weg")
+            t.ok(await pg.evaluate("document.querySelectorAll('#dList .d-dot').length") == 1, "in der Liste bleibt er bis zum Öffnen")
+            await pg.eval_on_selector("#dList .d-row[aria-current]", "e => e.click()"); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate("document.querySelectorAll('#dList .d-dot').length") == 0, "Chat geöffnet: auch dort weg")
             t.ok("Letzter Absatz" in await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().innerText"), "die Antwort steht vollständig da")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist

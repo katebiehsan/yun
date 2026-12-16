@@ -16,7 +16,7 @@ import { createKartei } from "./kartei.js";
 import { createTag, startTimer } from "./tag.js";
 import { openPage, row, group, foot, el } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
-import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer } from "./seitenleiste.js";
+import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
 import { box, setInput, markHas } from "./eingabe.js";
@@ -179,6 +179,7 @@ export function startDienste() {
   }, { redirect, refreshed: refreshSide, shown: () => {
     /* Zurück im Chat: die wartende Antwort ist damit gelesen */
     if (S.cur?.unread) { delete S.cur.unread; persist(S.cur); renderList(); }
+    markSeen();
   } });
   createTableiste($("tabs"), tabMenu);
   startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
