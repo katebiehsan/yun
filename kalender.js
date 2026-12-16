@@ -1,6 +1,6 @@
 /* Kalender und Fristen (aus Second Brain übernommen). Termine: { id, title, date "JJJJ-MM-TT", allDay, start "HH:MM",
    end, cal "claude" | "privat", loc, note, series, ts }. Der Kalender "claude" heißt hier "Yún" (Lernen, Uni, Arbeit)
-   und ist der einzige farbige, "privat" bleibt grau. Fristen: { id, titel, datum, zeit, modul (Projekt-ID), ts }.
+   und trägt Salbei, "privat" Lavendel. Fristen: { id, titel, datum, zeit, modul (Projekt-ID), ts }.
    Beides wird über den Worker zwischen den Geräten abgeglichen (abgleich.js). Dazu der islamische Kalender
    (tabellarisch, wie in Second Brain) mit den großen Ereignissen. */
 import { getKv, setKv, watchKv } from "./db.js";
@@ -128,7 +128,7 @@ export function createKalender(app) {
   const fristTitle = (f) => `${f.modul && modKz(f.modul) ? `${modKz(f.modul)} – ` : ""}${f.titel}`;
 
   /* ---------- Monat mit Tagesform (Entwurf „Kalender B“): Striche im Feld stehen nach Uhrzeit ----------
-     Oben morgens, unten abends; orange = Yún, grau = privat, gelb ganz unten = Frist. Antippen wählt den Tag,
+     Oben morgens, unten abends; Salbei = Yún, Lavendel = privat, weiß ganz unten = Frist. Antippen wählt den Tag,
      darunter stehen seine Einträge. */
   let picked = null;
   const timed = (e) => e.allDay ? "ganztägig" : `${e.start}${e.end ? `–${e.end}` : ""}`;
