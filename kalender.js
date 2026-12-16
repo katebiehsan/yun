@@ -181,7 +181,6 @@ export function createKalender(app) {
     reopen = again;
     openPage(`${MONTHS[m]} ${y}`, [
       nav, grid,
-      el("p.k-legend", {}, el("span", { text: "Strich oben = morgens" }), el("span", { text: "unten = abends" })),
       sel,
       group(row({ lead: "flag", title: "Fristen", chevron: true, onClick: () => openFristen(again) })),
       feasts.length ? heading("Islamische Ereignisse") : null,

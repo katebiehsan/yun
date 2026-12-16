@@ -46,7 +46,11 @@ async function sweep(keep) {
   for (const k of await caches.keys()) if (k.startsWith("aql-") && ![META, VENDOR, name(keep)].includes(k)) await caches.delete(k);
 }
 
-self.addEventListener("install", () => self.skipWaiting());
+/* Senden (POST) braucht den Service Worker nicht: Safari 27 schickt es direkt ins Netz, ohne ihn erst zu wecken */
+self.addEventListener("install", (e) => {
+  try { e.addRoutes?.({ condition: { requestMethod: "POST" }, source: "network" })?.catch?.(() => {}); } catch {}
+  self.skipWaiting();
+});
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", (e) => {

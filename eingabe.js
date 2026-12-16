@@ -11,10 +11,15 @@ import { skills } from "./dienste.js";
 
 /* Eingabefeld an den Text anpassen */
 /* Sobald Text drin ist, wird die Pille zum Feld: Text oben, Knöpfe darunter mit dem Modell als Pille (wie Claude) */
+let lastLen = 0;
 export const fit = () => {
   const b = input.closest(".box"), open = !!input.value || document.body.classList.contains("typing");   /* wie Claude: schon beim Antippen klappt die Pille zweizeilig auf */
   const toggled = open !== b.classList.contains("tall");
   b.classList.toggle("tall", open);
+  /* Weiterschreiben ohne neue Zeile: ein Blick genügt, kein Umbau in jedem Tastendruck */
+  const len = input.value.length, typed = len === lastLen + 1;
+  lastLen = len;
+  if (typed && !toggled && input.clientHeight && input.scrollHeight <= input.clientHeight) return;
   /* wie Claude: die Zeile wächst beim Schreiben weich nach oben statt zu springen (alte Höhe halten, neue messen, dann animieren) */
   const prev = input.offsetHeight;
   input.style.transition = "none"; input.style.height = "auto";
@@ -220,13 +225,28 @@ export function startEingabe() {
   try {
     const vv = window.visualViewport, root = document.documentElement;
     let closing = false, back = 0;
+    let seen = "";
+    /* Die Schreibleiste springt nicht an ihren neuen Platz, sondern gleitet hin (nur translate, kein Layout pro Bild) */
+    const glide = (change) => {
+      const bar = document.querySelector(document.body.dataset.tab === "tag" ? "#tgDock" : ".composer");
+      const from = bar?.getBoundingClientRect().bottom;
+      change();
+      const d = bar ? from - bar.getBoundingClientRect().bottom : 0;
+      if (Math.abs(d) > 24 && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) bar.animate([{ translate: `0 ${d}px` }, { translate: "0 0" }], { duration: 250, easing: "cubic-bezier(.32,.72,0,1)" });
+    };
     const sync = () => {
       const open = !closing && vv.height < innerHeight - 120;
+      const top = open ? Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) : 0;
+      const now = open ? `${vv.height} ${top}` : "";
+      if (now === seen) return;   /* sonst läuft das 2,5 s lang in jedem Bild ins Leere */
+      seen = now;
+      glide(() => {
       root.classList.toggle("kb", open);
       /* Die App liegt absolut im Dokument: oben gehört deshalb die Lage des sichtbaren Fensters im Dokument hin (Verschiebung der Seite + Versatz
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
-      if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) + "px"); }
+      if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", top + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
+      });
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
     /* iOS meldet das Fenster beim ersten Antippen oft erst nach über einer Sekunde neu: bis dahin steckte das Feld hinter der Tastatur und die Seite sprang.

@@ -277,7 +277,7 @@ export function createTag(app) {
   }
 
   /* Solange der Tab offen ist, läuft die Statuszeile mit (nicht beim Tippen in der Notiz) */
-  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !busy && !document.activeElement?.closest?.("#vBody")) tickView(); }, 20_000);
+  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !busy && !document.activeElement?.closest?.("#vBody") && !document.activeElement?.matches?.("input, textarea")) tickView(); }, 20_000);
   /* Ein offenes Wischen bleibt stehen; sonst wird nur die laufende Zeile erneuert */
   function tickView() {
     if (document.querySelector("#vBody .swa")) return;
