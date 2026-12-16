@@ -3,7 +3,7 @@ import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen } from "./papierkorb.js";
-import { MODELS, READERS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
+import { MODELS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
@@ -15,7 +15,7 @@ import { createChatFind } from "./chatfind.js";
 import { copyText } from "./artifacts.js";
 import { stopSpeaking, configureSpeech } from "./voice.js";
 import { fcKey, fcSet, fcValid } from "./firecrawl.js";
-import { $, input, sheet, store, getReader, calm, memory, thinking, toBottom, chat, S } from "./state.js";
+import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
 import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
@@ -51,7 +51,7 @@ function wkState(note = "") {
   $("syncBtn").disabled = $("bgBtn").disabled = $("wkDel").disabled = !on;
   $("wkState").textContent = note || (on ? `Verbunden mit ${host}. Token und Adresse bleiben nur auf diesem Gerät.` : "Yún fragt über deinen Cloudflare-Worker. Trag Adresse und Token ein. Der OpenRouter-Schlüssel liegt nur dort.");
 }
-export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet.scrollTop = 0; } document.body.classList.toggle("sheet-open", on); if (on) { setDrawer(false); wkState(); fcState(); bkState(); creditState(); counts(); readerState(); } }
+export function setSheet(on) { if (on) { setFileSheet(false); closePage(); sheet.scrollTop = 0; } document.body.classList.toggle("sheet-open", on); if (on) { setDrawer(false); wkState(); fcState(); bkState(); creditState(); counts(); } }
 /* Anzahl rechts in den Zeilen, wie in den Einstellungen der Claude-App */
 function counts() {
   const n = (id, k) => { $(id).textContent = k ? String(k) : ""; };
@@ -110,17 +110,6 @@ function modelPage() {
   openPage("Modell", [
     group(...main.map((k) => row({ title: MODELS[k].name, sub: MODELS[k].use ? `${MODELS[k].use} · ${cost(k)}` : cost(k), check: true, pressed: k === S.choice, onClick: () => choose(k) }))),
     group(aufwand), group(weitere),
-  ], { compact: true });
-}
-/* Fotos und eingescannte Seiten werden von einem eigenen Modell abgeschrieben, unabhängig vom Chat-Modell */
-const readerState = () => { $("readerSub").textContent = READERS[getReader()].short; };
-function readerPage() {
-  openPage("Fotos und Seiten lesen", [
-    group(...Object.entries(READERS).map(([k, m]) => row({
-      title: m.name, sub: `ca. ${(+store.get(k === "kimi" ? "aql.pageCt" : `aql.pageCt.${k}`, m.pageCt)).toLocaleString("de-DE")} ct je Seite`,
-      check: true, pressed: k === getReader(), onClick: () => { store.set("aql.reader", k); readerState(); closePage(); },
-    }))),
-    foot("Dieses Modell schreibt Fotos und Seiten ab, die sich nicht als Text lesen lassen. Haiku ist schnell und günstig."),
   ], { compact: true });
 }
 function effortPage() {
@@ -207,8 +196,6 @@ export function startEinstellungen() {
   draggable($("pgrab"), $("psheet"), closePage);
   $("sheetX").addEventListener("click", () => setSheet(false));
   $("modelRow").addEventListener("click", () => { setSheet(false); modelPage(); });
-  $("readerRow").addEventListener("click", () => { setSheet(false); readerPage(); });
-  readerState();
   $("modelChip").addEventListener("pointerdown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
   /* Knopf im Eingabefeld: Wischen wechselt das Modell, lange drücken zeigt nur den Aufwand, Tippen die Modellliste */
   {

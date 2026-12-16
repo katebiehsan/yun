@@ -51,13 +51,8 @@ export async function lookupModel(slug) {
   const round = (v) => +v.toPrecision(3);
   return { name: m.name || slug, slug, short: (m.name || slug).split(":").pop().trim().split(" ")[0], inUsd: round(inUsd), est: [round(inUsd), round(outUsd)] };
 }
-/* Modelle, die Seiten als Bild abschreiben. pageCt = Schätzung je Seite, wird nach dem ersten Lauf ersetzt. */
-export const READERS = {
-  haiku: { name: "Claude Haiku 5.5",         short: "Haiku", slug: "anthropic/claude-haiku-5.5",        pageCt: 0.1, reasoning: { enabled: false } },
-  kimi: { name: "Kimi K3.1 Pro",            short: "Kimi", slug: "moonshotai/kimi-k3.1-pro",          pageCt: 1.2, reasoning: { effort: "low" } },
-  ds:   { name: "DeepSeek V4.1 Flash 1214", short: "DeepSeek", slug: "deepseek/deepseek-v4.1-flash-1214", pageCt: 0.1, reasoning: { enabled: false } },
-  glm:  { name: "GLM 5.3 Flash",            short: "GLM", slug: "z-ai/glm-5.3-flash",                pageCt: 0.1, reasoning: { enabled: false } },
-};
+/* Schreibt Fotos und Seiten ab: immer Haiku. pageCt = Schätzung je Seite, wird nach dem ersten Lauf ersetzt. */
+export const READER = { short: "Haiku", slug: "anthropic/claude-haiku-5.5", pageCt: 0.1, reasoning: { enabled: false } };
 /* Günstiges Modell für Nebenaufgaben (Verdichten, Skill-Entwurf) */
 export const HELPER = "ds";
 export const LIMIT = 16000, LIMIT_THINK = 32000, MAX_CONTEXT = 200000;

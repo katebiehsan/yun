@@ -47,7 +47,17 @@ export function createLeiste({ onSubmit, onEdit }) {
   input.addEventListener("keydown", (e) => { if (e.key === "Escape") { reset(); input.blur(); } });
   form.addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   /* Knöpfe dürfen dem Feld den Fokus nicht nehmen, sonst klappt die Tastatur zu und der Tipp geht daneben */
-  for (const b of [send, swap]) b.addEventListener("pointerdown", (e) => e.preventDefault());
+  /* iOS nimmt den Fokus trotz preventDefault auf pointerdown: dann fuhr die Leiste unter dem Finger weg und erst der zweite Tipp traf.
+     Darum löst schon das Loslassen aus, bevor iOS daraus einen Klick mit Fokuswechsel macht. */
+  for (const b of [send, swap]) {
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("touchend", (e) => {
+      if (document.activeElement !== input || !e.cancelable) return;
+      const t = e.changedTouches[0], r = b.getBoundingClientRect();
+      e.preventDefault();
+      if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) b.click();
+    });
+  }
   swap.addEventListener("click", () => { if (editing) return reset(); asNote = !asNote; paint(); });
   reset();
   return {

@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=104" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=104">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.38.1">
+<meta name="aql-build" content="5.39.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -74,7 +74,6 @@
 <link rel="modulepreload" href="forms.js">
 <link rel="modulepreload" href="chatmenu.js">
 <link rel="modulepreload" href="photo.js">
-<link rel="modulepreload" href="compare.js">
 <link rel="modulepreload" href="skill-nachbereitung.js">
 <link rel="modulepreload" href="chatfind.js">
 <link rel="modulepreload" href="imagegen.js">
@@ -281,8 +280,6 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <div class="fbar">
     <p class="foot" id="fState" aria-live="polite"></p>
     <button type="button" class="primary" id="fGo"></button>
-    <button type="button" class="second" id="fCompare" hidden></button>
-    <button type="button" class="second" id="fLast" hidden>Letzten Vergleich ansehen</button>
     <button type="button" class="second" id="fDrop" hidden>Aus dem Chat entfernen</button>
     <button type="button" class="second" id="fKeep"></button>
   </div>
@@ -292,7 +289,6 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <h2>Antworten</h2>
   <div class="seg">
     <button class="opt" id="modelRow" hidden type="button"><svg class="ic lead"><use href="#sf-slider-horizontal-3"/></svg><span><strong>Modell</strong></span><span class="val" id="modelSub">DeepSeek · Aufwand Aus</span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
-    <button class="opt" id="readerRow" type="button"><svg class="ic lead"><use href="#sf-eye"/></svg><span><strong>Fotos und Seiten lesen</strong><small>Welches Modell abschreibt</small></span><span class="val" id="readerSub"></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
     <button class="opt" id="webBtn" role="switch" aria-checked="false"><svg class="ic lead"><use href="#sf-globe"/></svg><span><strong>Websuche</strong><small>ca. 0,5 ct je Suche</small></span><i class="sw"></i></button>
     <button class="opt" id="wdgBtn" role="switch" aria-checked="true"><svg class="ic lead"><use href="#sf-chart-xyaxis-line"/></svg><span><strong>Visualisierungen im Chat</strong></span><i class="sw"></i></button>
   </div>

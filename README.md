@@ -23,7 +23,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `breit.js` | iPad-Ansicht: feste Seitenleiste, Projekte darin |
 | `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito |
 | `einstellungen.js` | Menü, Schlüssel, Modell und Aufwand, Guthaben, Schalter, Backup |
-| `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben, Vergleich |
+| `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben |
 | `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera |
 | `dienste.js` | Verdrahtet Skills, Projekte, Artefakte, Coach, Chat-Menü, Diktat, Tabs |
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |

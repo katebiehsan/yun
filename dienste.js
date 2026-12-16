@@ -21,7 +21,7 @@ import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
 import { box, setInput, markHas } from "./eingabe.js";
 import { jobs } from "./stream.js";
-import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile } from "./anhaenge.js";
+import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile, readInBackground } from "./anhaenge.js";
 
 /* Wird einmal von app.js aufgerufen, wenn alle Module geladen sind (vorher wäre vieles noch nicht da) */
 export let skills, projects, artifacts, dictation, cmenu, kal, kartei, tag;
@@ -54,6 +54,7 @@ export function startDienste() {
       const rec = await importFile(file, new AbortController().signal, step);
       if (!ocr.has(rec.id)) recs.set(rec.id, rec);
       if (tokens(rec) > MAX_CONTEXT) { dropUnused([rec.id]); throw new Error(`Zu groß: über ${num(MAX_CONTEXT)} Tokens. Bitte aufteilen.`); }
+      readInBackground(rec);
       return rec;
     },
     showFile, dropUnused,
