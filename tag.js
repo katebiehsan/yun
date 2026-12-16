@@ -102,9 +102,11 @@ export function createTag(app) {
     const sec = el("section.u-sec", {},
       el("button.u-label.u-weeklink", { type: "button", onclick: () => kal.openMonth() }, el("span", { text: "Diese Woche" }), el("span", { html: icon("chevron-right") })),
       el("div.u-week", {}, ...days.map((d) => {
-        const k = key(d), n = kal.day(k).length + kal.fristen().filter((f) => f.datum === k).length, st = k === t ? "now" : k < t ? "past" : "next";
+        const k = key(d), ev = kal.day(k), fr = kal.fristen().filter((f) => f.datum === k).length, n = ev.length + fr, st = k === t ? "now" : k < t ? "past" : "next";
+        /* Punkt wächst mit den Terminen (höchstens 3 Stufen), gelber Punkt = Frist; grau, wenn nur Privates ansteht */
+        const mark = el("i", {}, ev.length ? el(`u.n${Math.min(ev.length, 3)}${ev.every((e) => e.cal === "privat") ? ".p" : ""}`) : "", fr ? el("u.f") : "");
         const b = el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => pick(k) },
-          el("small", { text: k === t ? "Heute" : WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), el("i", { text: n ? String(n) : "" }));
+          el("small", { text: k === t ? "Heute" : WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), mark);
         buttons.push(b);
         return b;
       })), box);

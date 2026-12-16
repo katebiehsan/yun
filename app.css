@@ -891,7 +891,13 @@ body:not(.typing) .composer::before{-webkit-backdrop-filter:blur(5px);backdrop-f
 .u-day:active,.u-day[aria-expanded="true"]{background:var(--press)}
 .u-day small{font-size:.8125rem;color:var(--text-2)}
 .u-day b{font:600 1.0625rem/1 var(--sans);font-variant-numeric:tabular-nums}
-.u-day i{font-style:normal;font-size:.6875rem;line-height:1;color:#d97757;min-height:.6875rem}
+.u-day i{display:flex;justify-content:center;gap:.125rem;height:.6875rem;align-items:center}
+.u-day u{width:.3125rem;height:.3125rem;border-radius:.15625rem;background:#d97757}
+.u-day u.n2{width:.6875rem}
+.u-day u.n3{width:1rem}
+.u-day u.p{background:var(--text-2)}
+.u-day u.f{background:#f3cf58}
+.u-day.past i{opacity:.35}
 .u-day.next b{opacity:.4}
 .u-day.past b,.u-day.past small{opacity:.2}
 .u-day.now b,.u-day.now small{color:var(--mark)}
