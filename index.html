@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=104" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=104">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.27.0">
+<meta name="aql-build" content="5.28.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -36,6 +36,10 @@
 <link rel="modulepreload" href="kalender.js">
 <link rel="modulepreload" href="kartei.js">
 <link rel="modulepreload" href="tag.js">
+<link rel="modulepreload" href="leiste.js">
+<link rel="modulepreload" href="erkennen.js">
+<link rel="modulepreload" href="papierkorb.js">
+<link rel="modulepreload" href="archiv.js">
 <link rel="modulepreload" href="seitenleiste.js">
 <link rel="modulepreload" href="breit.js">
 <link rel="modulepreload" href="einstellungen.js">
@@ -221,6 +225,13 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <section class="view" id="view" aria-labelledby="vTitle" hidden><h1 class="vtitle" id="vTitle"></h1><div id="vBody"></div></section>
   <button type="button" class="circle vmore" id="vMore" hidden aria-label="Mehr" aria-haspopup="menu"><svg class="ic"><use href="#sf-ellipsis"/></svg></button>
   <button type="button" class="vadd" id="vAdd" hidden><svg class="ic"><use href="#sf-plus"/></svg><span id="vAddTxt">Neu</span></button>
+  <form class="tdock" id="tgDock" autocomplete="off">
+    <div class="tdock-kind" id="tgKind"><span id="tgKindTxt" aria-live="polite"></span><button type="button" id="tgSwap">Als Notiz</button></div>
+    <div class="tdock-row">
+      <input id="tgInput" type="text" maxlength="200" aria-label="Notiz, Termin oder Frist" enterkeyhint="done" autocapitalize="sentences">
+      <button type="submit" class="tdock-send" id="tgSend" aria-label="Hinzufügen"><svg class="ic"><use href="#sf-arrow-up"/></svg></button>
+    </div>
+  </form>
 
   <form class="composer" id="form">
     <button type="button" class="jump" id="jump" aria-label="Nach unten" inert><svg class="ic"><use href="#sf-arrow-down"/></svg></button>
@@ -285,6 +296,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
     <button class="opt" id="projectsBtn" type="button" hidden><svg class="ic lead"><use href="#sf-square-stack"/></svg><span><strong>Projekte</strong></span><span class="val" id="projCount"></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
     <button class="opt" id="skillsBtn" type="button" hidden><svg class="ic lead"><use href="#sf-puzzlepiece-extension"/></svg><span><strong>Skills</strong></span><span class="val" id="skillCount"></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
     <button class="opt" id="archiveBtn" type="button"><svg class="ic lead"><use href="#sf-archivebox"/></svg><span><strong>Archivierte Chats</strong></span><span class="val" id="archCount"></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
+    <button class="opt" id="korbBtn" type="button"><svg class="ic lead"><use href="#sf-checkmark-circle"/></svg><span><strong>Archiv und Papierkorb</strong></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
     <button class="opt" id="memoryBtn" type="button"><svg class="ic lead"><use href="#sf-brain"/></svg><span><strong>Gedächtnis</strong></span><svg class="ic go"><use href="#sf-chevron-right"/></svg></button>
   </div>
   <h2 class="h2k">Vorlesen</h2>

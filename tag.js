@@ -2,10 +2,12 @@
    Termine und Fristen kommen aus dem Kalender, fällige Karten aus der Kartei. Notizen und Fitness liegen nur auf diesem Gerät (kv „tag“),
    ohne Abgleich: Quicknote und Second Brain werden nicht mehr gebraucht, Yún ist der eine Ort. */
 import { getKv, setKv } from "./db.js";
-import { el, row, group, heading, field, icon, toast } from "./ui.js";
+import { el, row, heading, icon, toast } from "./ui.js";
 import { stoaOf, stoaRandom } from "./stoa.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
 import { key, parse, todayKey, relShort, minutesText, WD } from "./kalender.js";
+import { createLeiste, fliegen, wann } from "./leiste.js";
+import { wegwerfen, entfernen } from "./papierkorb.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,8 +59,8 @@ setInterval(() => { if (timer || document.querySelector(".tg-timer.on")) tick();
 /* app: { kal, kartei, mods() → [id], refresh() } */
 export function createTag(app) {
   const { kal, kartei } = app;
-  let data = null;
-  const load = async () => (data ||= { todos: [], fit: {}, ...(await getKv("tag").catch(() => null) || {}) });
+  let data = null, loading = null, busy = 0;
+  const load = () => (loading ||= getKv("tag").catch(() => null).then((v) => (data = { todos: [], fit: {}, ...(v || {}) })));
   const save = () => setKv("tag", data);
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
@@ -107,7 +109,7 @@ export function createTag(app) {
       el("button.u-label.u-weeklink", { type: "button", onclick: () => kal.openMonth() }, el("span", { text: "Diese Woche" }), el("span", { html: icon("chevron-right") })),
       el("div.u-week", {}, ...days.map((d) => {
         const k = key(d), n = kal.day(k).length + kal.fristen().filter((f) => f.datum === k).length, st = k === t ? "now" : k < t ? "past" : "next";
-        return el(`button.u-day.${st}`, { type: "button", "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => kal.openDay(k) },
+        return el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => kal.openDay(k) },
           el("small", { text: k === t ? "Heute" : WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), el("i", { text: n ? String(n) : "" }));
       })));
   }
@@ -117,71 +119,96 @@ export function createTag(app) {
   const tick8 = () => { try { navigator.vibrate?.(8); } catch {} };
   const ENTER = { duration: 250, easing: "cubic-bezier(.23,1,.32,1)" };
 
+  /* ---------- Notizen: abgehakt verschwinden sie ins Archiv (Einstellungen), gelöscht in den Papierkorb ---------- */
+  const short = (t) => (t.length > 28 ? `${t.slice(0, 28)}…` : t);
+  const redraw = async () => { await save(); await app.refresh(); };
+  async function trash(id) {
+    await load();
+    const at = data.todos.findIndex((t) => t.id === id), gone = data.todos[at];
+    if (!gone) return null;
+    data.todos.splice(at, 1);
+    const bin = await wegwerfen("notiz", [gone]); await save();
+    return { gone, at, bin };
+  }
+  async function insert(items) {
+    await load();
+    const have = new Set(data.todos.map((t) => t.id));
+    data.todos = [...data.todos, ...items.filter((t) => !have.has(t.id))].sort((a, b) => b.ts - a.ts);
+    await redraw();
+  }
+
+  /* Todoist-Haken: Kästchen füllt sich, Haken wischt ein, Zeile geht, Rest rückt nach */
+  function check(t, b, list) {
+    if (b.dataset.going) return;
+    b.dataset.going = "1"; busy++;
+    t.done = true; t.doneAt = Date.now(); save(); tick8();
+    b.setAttribute("aria-pressed", "true");
+    const timers = [], anims = [];
+    let open = true;
+    const free = () => { if (open) { open = false; busy--; } };
+    toast("Erledigt", { action: "Rückgängig", onAction: async () => {
+      timers.forEach(clearTimeout); anims.forEach((a) => a.cancel()); free();
+      t.done = false; delete t.doneAt; await redraw();
+    } });
+    if (!calm()) anims.push(b.querySelector(".tg-box").animate({ transform: ["scale(.8)", "scale(1.12)", "scale(1)"] }, { duration: 220, easing: "cubic-bezier(.23,1,.32,1)" }));
+    timers.push(setTimeout(async () => {
+      if (!calm()) { const a = b.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-out", fill: "forwards" }); anims.push(a); await a.finished.catch(() => {}); }
+      if (!open || !b.isConnected) return free();
+      const sec = list.parentElement, after = [];
+      for (let n = b.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
+      for (let n = sec.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
+      const was = after.map((n) => n.getBoundingClientRect().top);
+      b.remove();
+      if (!list.querySelector(".tg-todo")) list.append(emptyNote());
+      if (!calm()) after.forEach((n, i) => { const dy = was[i] - n.getBoundingClientRect().top; if (dy) n.animate({ transform: [`translateY(${dy}px)`, "none"] }, { duration: 240, easing: "cubic-bezier(.77,0,.175,1)" }); });
+      free();
+    }, 280));
+  }
+  const emptyNote = () => el("p.tg-empty", { text: data.todos.length ? "Alles erledigt. Abgehaktes liegt in den Einstellungen unter Archiv." : "Noch keine Notiz. Schreib unten eine, ein Tipp auf das Kästchen hakt sie ab." });
+
   function notesSec() {
-    let editing = null, sortT = 0;
-    const add = field({ placeholder: "Notiz schreiben", label: "Neue Notiz", max: 200 });
-    const inp = add.input, list = el("div.tg-list");
-    const plus = el("span.tg-plus", { "aria-hidden": "true", html: icon("add") }), send = el("button.tg-send", { type: "button", "aria-label": "Hinzufügen", html: icon("arrow-up") });
-    add.prepend(plus); add.append(send);
-    const sync = () => add.classList.toggle("has", !!inp.value.trim());
-    inp.addEventListener("input", sync); send.addEventListener("click", () => { put(); inp.focus(); });
-    /* Tastatur kommt: die Notizen rücken unter den Kopf, damit Feld und Liste darüber Platz haben */
-    inp.addEventListener("focus", () => setTimeout(() => {
-      if (document.activeElement !== inp || !document.documentElement.classList.contains("kb")) return;
-      const view = inp.closest(".view"), head = view?.querySelector(".tg-notes")?.previousElementSibling;
-      if (head) view.scrollBy({ top: head.getBoundingClientRect().top - view.getBoundingClientRect().top - 64, behavior: calm() ? "auto" : "smooth" });
-    }, 400));
-    inp.setAttribute("enterkeyhint", "done"); inp.setAttribute("autocapitalize", "sentences");
-    const idle = () => { editing = null; inp.value = ""; sync(); inp.placeholder = "Notiz schreiben"; add.classList.remove("edit"); };
-    const put = async () => {
-      const v = inp.value.trim();
-      if (!v) { if (editing) { idle(); paint(); } return; }
-      if (editing) {
-        const t = data.todos.find((x) => x.id === editing); if (t) t.t = v;
-        const id = editing; idle(); await save(); paint(id, false); return;
-      }
-      const t = { id: newId(), t: v, done: false, ts: Date.now() };
-      data.todos.unshift(t); inp.value = ""; sync(); await save(); paint(t.id, true);
-    };
-    inp.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); put(); }
-      if (e.key === "Escape" && editing) { idle(); }
-    });
-    const order = () => [...data.todos.filter((t) => !t.done), ...data.todos.filter((t) => t.done)];
-    function paint(fresh, grow) {
-      const rows = order().map((t) => {
-        const b = row({ title: t.t, check: true, pressed: !!t.done, cls: "tg-todo", onClick: () => {
-          t.done = !t.done; toggle(b, t.done); save(); tick8();
-          clearTimeout(sortT); sortT = setTimeout(() => { if (!list.querySelector(".swr")) paint(); }, 650);
-        } });
-        b.dataset.id = t.id;
-        if (t.id === fresh && !calm()) b.animate(grow ? { opacity: [0, 1], transform: ["translateY(-8px)", "none"] } : { opacity: [.4, 1] }, ENTER);
-        return b;
-      });
-      const doneN = data.todos.length - data.todos.filter((t) => !t.done).length;
-      list.replaceChildren(...rows);
-      if (!rows.length) list.append(el("p.tg-empty", { text: "Noch keine Notiz. Schreib oben eine, ein Tipp auf den Ring hakt sie ab." }));
-      if (doneN) list.append(row({ lead: "trash", title: `Erledigte löschen · ${doneN}`, cls: "act", onClick: async () => { const old = data.todos; data.todos = old.filter((t) => !t.done); await save(); paint(); toast(`${doneN === 1 ? "Eine Notiz" : `${doneN} Notizen`} gelöscht`, { action: "Rückgängig", onAction: async () => { data.todos = old; await save(); paint(); } }); } }));
+    const list = el("div.tg-list");
+    for (const t of data.todos.filter((x) => !x.done)) {
+      const box = el("span.tg-box", { "aria-hidden": "true", html: icon("checkmark") });
+      const b = el("button.opt.tg-todo", { type: "button", "aria-pressed": "false", onclick: () => check(t, b, list) }, box, el("span", {}, el("strong", { text: t.t })));
+      b.dataset.id = t.id;
+      list.append(b);
     }
-    paint();
+    if (!list.children.length) list.append(emptyNote());
     swipeRows(list, { rowSel: ".tg-todo", actions: (r) => {
       const id = r.dataset.id;
       return [
         { icon: "trash", title: "Löschen", danger: true, run: async () => {
-          const el0 = list.querySelector(`[data-id="${id}"]`), at = data.todos.findIndex((t) => t.id === id), gone = data.todos[at];
-          data.todos = data.todos.filter((t) => t.id !== id); await save();
-          toast(`Gelöscht: ${gone.t.length > 28 ? `${gone.t.slice(0, 28)}…` : gone.t}`, { action: "Rückgängig", onAction: async () => { data.todos.splice(Math.min(at, data.todos.length), 0, gone); await save(); paint(gone.id, true); } });
-          if (el0 && !calm()) await el0.animate({ opacity: [1, 0] }, { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
-          paint();
+          if (!calm()) await r.animate({ opacity: [1, 0] }, { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
+          const x = await trash(id); if (!x) return;
+          await app.refresh();
+          toast(`Gelöscht: ${short(x.gone.t)}`, { action: "Rückgängig", onAction: async () => { await entfernen(x.bin); await insert([x.gone]); } });
         } },
-        { icon: "pencil", title: "Bearbeiten", run: () => {
-          const t = data.todos.find((x) => x.id === id); if (!t) return;
-          editing = id; inp.value = t.t; sync(); inp.placeholder = "Ändern, mit Enter speichern"; add.classList.add("edit"); inp.focus();
-        } },
+        { icon: "pencil", title: "Bearbeiten", run: () => { const t = data.todos.find((x) => x.id === id); if (t) leiste.edit(id, t.t); } },
       ];
     } });
-    return [heading("Notizen"), el("div.seg.tg-notes", {}, add, list)];
+    return [heading("Notizen"), el("div.seg.tg-notes", {}, list)];
   }
+
+  /* ---------- Schreibleiste ---------- */
+  const leiste = createLeiste({
+    onEdit: async (id, text) => { await load(); const t = data.todos.find((x) => x.id === id); if (t) { t.t = text; await redraw(); } },
+    onSubmit: async (r, from, raw) => {
+      closeSwipe();
+      await load();
+      if (r.art === "notiz") {
+        const t = { id: newId(), t: r.titel, done: false, ts: Date.now() };
+        data.todos.unshift(t); await redraw();
+        return fliegen(t.t, from, document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
+      }
+      const frist = r.art === "frist";
+      const id = await kal.add(r);
+      await app.refresh();
+      const cell = document.querySelector(`#vBody .u-day[data-k="${r.datum}"]`);
+      toast(`${frist ? "Frist" : "Termin"} · ${wann(r)}`, { action: "Rückgängig", onAction: async () => { await kal.undoAdd(r.art, id); await app.refresh(); } });
+      if (cell) await fliegen(r.titel, from, cell);
+    },
+  });
 
   /* Welche Einheit heute dran ist: eine heute begonnene bleibt, sonst die andere als die zuletzt trainierte */
   function sessionToday() {
@@ -248,6 +275,19 @@ export function createTag(app) {
   }
 
   /* Solange der Tab offen ist, läuft die Statuszeile mit (nicht beim Tippen in der Notiz) */
-  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !document.activeElement?.closest?.("#vBody")) app.refresh(); }, 20_000);
-  return { nodes, startTimer, stopTimer };
+  setInterval(() => { if (document.visibilityState === "visible" && document.body.dataset.tab === "tag" && !busy && !document.activeElement?.closest?.("#vBody")) app.refresh(); }, 20_000);
+  /* Für Archiv, Papierkorb und Backup (Einstellungen) */
+  return {
+    nodes, startTimer, stopTimer, insert,
+    done: async () => (await load(), data.todos.filter((t) => t.done).sort((a, b) => (b.doneAt || b.ts) - (a.doneAt || a.ts))),
+    restore: async (id) => { await load(); const t = data.todos.find((x) => x.id === id); if (t) { t.done = false; delete t.doneAt; await redraw(); } },
+    trash: async (id) => { await trash(id); await app.refresh(); },
+    exportData: async () => (await load(), { todos: data.todos, fit: data.fit }),
+    merge: async (d) => {
+      if (!d) return;
+      await load();
+      data.fit = { ...(d.fit || {}), ...data.fit };
+      await insert((Array.isArray(d.todos) ? d.todos : []).filter((t) => t?.id && typeof t.t === "string"));
+    },
+  };
 }

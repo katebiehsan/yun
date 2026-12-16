@@ -1,6 +1,8 @@
 /* Yún: Einstellungen (Menü, Cloudflare, Modell- und Aufwandsauswahl, Guthaben, Schalter, Backup) */
 import { getFile, putFile, listFiles, delFile } from "./files.js";
-import { getKv, setKv } from "./db.js";
+import { getKv, setKv, setKvQuiet } from "./db.js";
+import { showArchiv } from "./archiv.js";
+import { inhalt, ergaenzen } from "./papierkorb.js";
 import { MODELS, READERS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
@@ -17,7 +19,7 @@ import { $, input, sheet, store, getReader, calm, memory, thinking, toBottom, ch
 import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
 import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
-import { skills, projects, artifacts, cmenu, kal, kartei } from "./dienste.js";
+import { skills, projects, artifacts, cmenu, kal, kartei, tag } from "./dienste.js";
 
 /* Menü */
 function chatText(c) { return c.messages.map((m) => `${m.role === "user" ? "Ich" : "Yún"}: ${typeof m.content === "string" ? m.content : ""}`).join("\n\n"); }
@@ -313,7 +315,7 @@ export function startEinstellungen() {
   markThink();
   $("bkSave").addEventListener("click", async () => {
     const day = new Date().toISOString().slice(0, 10), name = `yun-backup-${day}.json`;
-    const file = new File([JSON.stringify({ app: "yun", v: 3, date: new Date().toISOString(), chats: S.chats, files: backupFiles, skills: skills.exportList(), projects: projects.exportList(), saved: artifacts.exportList(), memory: memory.exportMemory(), prefs: memory.exportPrefs(), karten: await getKv("karten").catch(() => []), ...kal.exportData() })], name, { type: "application/json" });
+    const file = new File([JSON.stringify({ app: "yun", v: 3, date: new Date().toISOString(), chats: S.chats, files: backupFiles, skills: skills.exportList(), projects: projects.exportList(), saved: artifacts.exportList(), memory: memory.exportMemory(), prefs: memory.exportPrefs(), karten: await getKv("karten").catch(() => []), ...kal.exportData(), tag: await tag.exportData(), papierkorb: await inhalt() })], name, { type: "application/json" });
     const done = () => { store.set("aql.backup", String(Date.now())); bkState(); };
     try {
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); done(); return; }
@@ -323,6 +325,7 @@ export function startEinstellungen() {
   });
   $("bkLoad").addEventListener("click", () => $("bkFile").click());
   $("filesBtn").addEventListener("click", () => { setSheet(false); showFiles(); });
+  $("korbBtn").addEventListener("click", () => { setSheet(false); showArchiv({ tag, kal, back: toSettings }); });
   $("bkFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     try {
@@ -339,6 +342,7 @@ export function startEinstellungen() {
       S.chats.sort((a, b) => (b.ts || 0) - (a.ts || 0)); await S.vault.save(added, S.chats); renderList(); renderFiles(); S.tabs.refresh();
       const s = await skills.importList(d?.skills), p = await projects.importList(d?.projects), a = await artifacts.importList(d?.saved), g = await memory.importData(d?.memory, d?.prefs);
       await mergeList("karten", d?.karten); await mergeList("termine", d?.termine); await mergeList("fristen", d?.fristen);
+      await tag.merge(d?.tag); await ergaenzen(d?.papierkorb);
       const many = (k, one, more) => `${k} ${k === 1 ? one : more}`, old = list.length - n;
       $("bkState").textContent = `${many(n, "Chat", "Chats")} ergänzt, ${old} ${old === 1 ? "war" : "waren"} schon da.${s ? ` ${many(s, "Skill", "Skills")} ergänzt.` : ""}${p ? ` ${many(p, "Projekt", "Projekte")} ergänzt.` : ""}${a ? ` ${many(a, "Artefakt", "Artefakte")} ergänzt.` : ""}${g.added ? ` Gedächtnis um ${many(g.added, "Zeile", "Zeilen")} ergänzt.` : ""}${g.skipped ? ` ${many(g.skipped, "Zeile passte", "Zeilen passten")} nicht mehr ins Gedächtnis.` : ""}`;
     } catch (err) {
@@ -352,7 +356,8 @@ async function mergeList(k, list) {
   if (!Array.isArray(list) || !list.length) return;
   const have = await getKv(k).catch(() => null), arr = Array.isArray(have) ? have : [], ids = new Set(arr.map((x) => x?.id));
   const add = list.filter((x) => x?.id && !ids.has(x.id));
-  if (add.length) await setKv(k, [...arr, ...add]);
+  /* erst still (Kalender und Kartei laden neu), dann mit Meldung an den Abgleich */
+  if (add.length) { await setKvQuiet(k, [...arr, ...add]); await setKv(k, [...arr, ...add]); }
 }
 /* Sicherung aus Second Brain: Module werden Uni-Projekte, dazu Karten mit Lernstand, Termine und Fristen.
    Notizen gehören zu Quicknote, der Editor zu Ramz; beides bleibt draußen. */
