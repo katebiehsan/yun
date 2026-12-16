@@ -1142,6 +1142,8 @@ body[data-alay="raster"] #view .art-items .opt strong,body[data-alay="raster"] #
 .att-ring{position:absolute;left:50%;top:50%;width:1.75rem;height:1.75rem;margin:-.875rem 0 0 -.875rem;fill:none;stroke:rgba(255,255,255,.3);stroke-width:3;opacity:0;pointer-events:none;transition:opacity 200ms var(--ease-out);animation:attspin 1s linear infinite paused}
 .att-ring .arc{stroke:#fff;stroke-linecap:round}
 .att.busy .att-ring{opacity:1;animation-play-state:running}
+.att.part .att-ring{animation:none;transform:rotate(-90deg)}
+.att.part .att-ring .arc{transition:stroke-dasharray 300ms var(--ease-out)}
 @keyframes attspin{to{transform:rotate(1turn)}}
 .att-kind{position:absolute;bottom:.25rem;font-size:.6875rem;line-height:1.2;color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
 .att-kind{left:.25rem;padding:.125rem .25rem;border-radius:var(--r-field);background:rgba(0,0,0,.7);font-weight:500}

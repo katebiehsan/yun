@@ -84,8 +84,8 @@ function tile(key) {
   }
   return t;
 }
-function paint(t, { name, src, kind = "", busy, onTap, onX }) {
-  const [main, , kindEl, x] = t.children;
+function paint(t, { name, src, kind = "", busy, part, onTap, onX }) {
+  const [main, ring, kindEl, x] = t.children;
   const want = src || `doc:${name}`;
   if (t.shown !== want) {
     t.shown = want;
@@ -93,6 +93,9 @@ function paint(t, { name, src, kind = "", busy, onTap, onX }) {
     else { main.innerHTML = '<span class="att-doc"><svg class="ic" aria-hidden="true"><use href="#sf-text-document"/></svg><b></b></span>'; main.querySelector("b").textContent = name; }
   }
   t.classList.toggle("busy", !!busy);
+  /* Anteil bekannt (mehrere Seiten): der Bogen füllt sich, sonst dreht er. Nach dem Ende bleibt er voll, während er ausblendet. */
+  if (busy) { t.classList.toggle("part", part != null); ring.lastChild.style.strokeDasharray = part == null ? "" : `${Math.max(4, part * 100)} 100`; }
+  else if (t.classList.contains("part")) ring.lastChild.style.strokeDasharray = "100 100";
   kindEl.textContent = src ? kind : "";
   main.setAttribute("aria-label", [name, busy ? "wird geladen" : "", "ansehen"].filter(Boolean).join(", "));
   x.hidden = !onX; x.setAttribute("aria-label", `${name} entfernen`);
@@ -104,10 +107,12 @@ function fileTile(key, id, r, onX) {
   const t = tile(key);
   if (!r) return paint(t, { name: "Datei fehlt", onTap: () => $("fileIn").click(), onX });
   if (!r.thumb) makeThumb(r);
+  const job = ocr.get(id);
   return paint(t, {
     name: r.name,
     src: r.thumb || "",
-    busy: ocr.has(id),          /* Kreis läuft, bis auch das Abschreiben fertig ist */
+    busy: job,                  /* Kreis läuft, bis auch das Abschreiben fertig ist */
+    part: job?.total > 1 ? job.done / job.total : null,
     kind: r.kind === "foto" ? "" : r.kind === "zip" ? "ZIP" : "PDF",
     onTap: () => openFile(id), onX,
   });
