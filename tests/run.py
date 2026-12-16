@@ -331,6 +331,7 @@ async def main():
             t.ok("PG – Übung" in await pg.evaluate("document.querySelector('.u-st')?.innerText || ''"), "Statuszeile zeigt den laufenden Termin")
             t.ok("Übungsblatt 7" in await pg.evaluate("document.querySelector('.u-fr')?.innerText || ''"), "nächste Frist steht da")
             t.ok(await pg.evaluate("document.querySelectorAll('.u-day').length") == 7, "Wochenleiste mit 7 Tagen")
+            t.ok(await pg.evaluate("[...document.querySelectorAll('.u-day i')].every(i => !i.textContent)"), "Wochenleiste ohne Zahlen")
             await pg.screenshot(path="/tmp/shots/2-tag.png")
             korb = "async () => (await (await import('./db.js')).getKv('tag'))?.todos || []"
             async def tippen(text):
