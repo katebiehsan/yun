@@ -1421,7 +1421,9 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 /* Außerhalb des Chats fehlt die Unterlage der Eingabe: die Leiste bringt ihre eigene mit, sonst scheint die Liste durch die Symbole */
 body:not([data-tab="chat"]) .tabbar::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-1.25rem;bottom:calc(-1 * var(--nav));pointer-events:none;background:linear-gradient(transparent,var(--page) 1.25rem)}
 /* Tastatur offen: Leiste und Plus weichen dem Feld */
-html.kb body:not([data-tab="chat"]) :is(.tabbar,.vadd){opacity:0;pointer-events:none}
+/* Weg ohne Ausblenden: die Fläche wird sofort kürzer, eine noch sichtbare Leiste läge als Schatten über dem Inhalt */
+html.kb body:not([data-tab="chat"]) :is(.tabbar,.vadd){opacity:0;pointer-events:none;transition:none}
+body.typing .tabbar,html.kb .tabbar{transition:none}
 html.kb .view{padding-bottom:1rem}
 
 /* ---------- Schreibleiste im Tag-Bereich (leiste.js) ---------- */
