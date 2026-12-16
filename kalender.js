@@ -4,7 +4,8 @@
    Beides wird über den Worker zwischen den Geräten abgeglichen (abgleich.js). Dazu der islamische Kalender
    (tabellarisch, wie in Second Brain) mit den großen Ereignissen. */
 import { getKv, setKv, watchKv } from "./db.js";
-import { el, row, group, heading, foot, openPage, confirmRow, icon } from "./ui.js";
+import { el, row, group, heading, foot, openPage, confirmRow, icon, toast } from "./ui.js";
+import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 export const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -82,6 +83,32 @@ export function createKalender(app) {
   const minOf = (e) => { if (e.allDay || !e.start) return 0; const a = toMin(e.start), b = e.end ? toMin(e.end) : 0; return b > a ? b - a : 0; };
   const modKz = (id) => app.mods().find((m) => m.id === id)?.kz || "";
 
+  /* Aus der Schreibleiste: r = { art, titel, datum, start, ende } → ID */
+  async function add(r) {
+    await ready;
+    if (r.art === "frist") { const id = newId("f"); await saveFristen([...fristen, { id, titel: r.titel.slice(0, 120), datum: r.datum, zeit: r.start || "", modul: "", ts: Date.now() }]); return id; }
+    const id = newId("t");
+    await saveTermine([...termine, { id, title: r.titel.slice(0, 120), date: r.datum, allDay: !r.start, start: r.start || "", end: r.ende || "", cal: "claude", loc: "", note: "", ts: Date.now() }]);
+    return id;
+  }
+  const undoAdd = (art, id) => art === "frist" ? saveFristen(fristen.filter((f) => f.id !== id)) : saveTermine(termine.filter((e) => e.id !== id));
+  /* Löschen heißt: in den Papierkorb, mit Rückgängig */
+  async function loeschen(art, hit) {
+    await ready;
+    const ids = new Set(hit.map((x) => x.id));
+    const bin = await wegwerfen(art, hit);
+    await (art === "frist" ? saveFristen(fristen.filter((f) => !ids.has(f.id))) : saveTermine(termine.filter((e) => !ids.has(e.id))));
+    const was = art === "frist" ? "Frist" : hit.length > 1 ? `${hit.length} Termine` : "Termin";
+    toast(`${was} gelöscht`, { action: "Rückgängig", onAction: async () => { await entfernen(bin); await insert(art, hit); refreshOpen(); } });
+  }
+  /* Zurück aus dem Papierkorb: neuer Zeitstempel, damit der Abgleich die Einträge wieder verteilt */
+  async function insert(art, items) {
+    await ready;
+    const list = art === "frist" ? fristen : termine, have = new Set(list.map((x) => x.id));
+    const next = [...list, ...items.filter((x) => !have.has(x.id)).map((x) => ({ ...x, ts: Date.now() }))];
+    await (art === "frist" ? saveFristen(next) : saveTermine(next));
+  }
+
   /* Was gerade läuft und was danach kommt (für die Statuszeile im Uni-Tab) */
   function status() {
     const t = todayKey(), nm = nowMin(), list = day(t).filter((e) => !e.allDay && e.start);
@@ -100,48 +127,71 @@ export function createKalender(app) {
   };
   const fristTitle = (f) => `${f.modul && modKz(f.modul) ? `${modKz(f.modul)} – ` : ""}${f.titel}`;
 
-  /* ---------- Monat ---------- */
+  /* ---------- Monat mit Tagesform (Entwurf „Kalender B“): Striche im Feld stehen nach Uhrzeit ----------
+     Oben morgens, unten abends; orange = Yún, grau = privat, gelb ganz unten = Frist. Antippen wählt den Tag,
+     darunter stehen seine Einträge. */
+  let picked = null;
+  const timed = (e) => e.allDay ? "ganztägig" : `${e.start}${e.end ? `–${e.end}` : ""}`;
+  const eventRow = (e, again) => {
+    const r = row({ title: e.title, sub: [timed(e), e.loc, e.cal === "privat" ? "Privat" : ""].filter(Boolean).join(" · "), chevron: true, onClick: () => openEvent(e.id, e.date, again) });
+    r.prepend(el(`i.k-bar${e.cal === "privat" ? ".p" : ""}`));
+    return r;
+  };
+  const fristRow = (f, again) => row({ lead: "flag", title: fristTitle(f), sub: f.zeit ? `bis ${f.zeit}` : "ganzer Tag", chevron: true, onClick: () => openFrist(f.id, again) });
+  /* Lage im Feld: 8 Uhr oben, 19 Uhr unten */
+  const lage = (h) => `top:${(1.75 + (Math.min(19, Math.max(8, h)) - 8) / 11 * 2).toFixed(3)}rem`;
+
   function openMonth(ref = new Date(), opts = {}) {
     const y = ref.getFullYear(), m = ref.getMonth(), first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7;
-    const days = new Date(y, m + 1, 0).getDate(), today = todayKey();
+    const days = new Date(y, m + 1, 0).getDate(), today = todayKey(), month = key(first).slice(0, 7);
+    if (!picked?.startsWith(month)) picked = today.startsWith(month) ? today : key(first);
+    const again = () => openMonth(ref, opts);
     const grid = el("div.k-grid", { role: "grid", "aria-label": `${MONTHS[m]} ${y}` });
     for (const w of ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]) grid.append(el("span.k-wd", { text: w, "aria-hidden": "true" }));
     for (let i = 0; i < lead; i++) grid.append(el("span.k-pad"));
-    const feasts = [];
+    const feasts = [], sel = el("div.k-sel");
+    const paintSel = () => {
+      const k = picked, evs = day(k), fr = fristen.filter((f) => f.datum === k), isl = islamic(parse(k));
+      sel.replaceChildren(...[
+        heading(dayLong(k)),
+        foot([hijri(parse(k)).text, ...isl.map((x) => x.t)].join(" · ")),
+        evs.length || fr.length ? group(...fr.map((f) => fristRow(f, again)), ...evs.map((e) => eventRow(e, again))) : null,
+        group(row({ lead: "plus", title: "Neuer Termin", cls: "act", onClick: () => openEvent(null, picked, again) })),
+      ].filter(Boolean));
+    };
     for (let d = 1; d <= days; d++) {
-      const k = key(new Date(y, m, d)), evs = day(k), mins = evs.filter((e) => e.cal !== "privat").reduce((n, e) => n + (minOf(e) || (e.allDay ? 60 : 30)), 0);
-      const lvl = !mins ? 0 : mins <= 60 ? 1 : mins <= 180 ? 2 : mins <= 360 ? 3 : 4;
-      const priv = evs.some((e) => e.cal === "privat"), fr = fristen.some((f) => f.datum === k), isl = islamic(new Date(y, m, d)).filter((x) => x.major);
+      const k = key(new Date(y, m, d)), evs = day(k), fr = fristen.filter((f) => f.datum === k), isl = islamic(new Date(y, m, d)).filter((x) => x.major);
       for (const x of isl) feasts.push({ k, t: x.t });
-      const b = el(`button.k-day.l${lvl}${k === today ? ".now" : ""}${k < today ? ".past" : ""}`, { type: "button", "aria-label": `${d}. ${MONTHS[m]}${evs.length ? `, ${evs.length} ${evs.length === 1 ? "Termin" : "Termine"}` : ""}${fr ? ", Frist" : ""}`, onclick: () => openDay(k, () => openMonth(ref, opts)) });
-      b.append(el("b", { text: String(d) }), el("i.k-dots", {}, priv ? el("u.p") : null, fr ? el("u.f") : null, isl.length ? el("u.i") : null));
+      const b = el(`button.k-day${k === today ? ".now" : ""}${k < today ? ".past" : ""}`, { type: "button", "data-k": k, "aria-pressed": String(k === picked), "aria-label": `${d}. ${MONTHS[m]}${evs.length ? `, ${evs.length} ${evs.length === 1 ? "Termin" : "Termine"}` : ""}${fr.length ? ", Frist" : ""}`, onclick: () => {
+        picked = k;
+        for (const n of grid.querySelectorAll(".k-day")) n.setAttribute("aria-pressed", String(n === b));
+        paintSel();
+      } });
+      b.append(el("b", { text: String(d) }),
+        ...evs.map((e) => el(`u${e.cal === "privat" ? ".p" : ""}`, { style: lage(e.allDay ? 8 : toMin(e.start) / 60) })),
+        ...(fr.length ? [el("u.f", { style: lage(19) })] : []), ...(isl.length ? [el("i.k-isl")] : []));
       grid.append(b);
     }
+    paintSel();
     const nav = el("div.k-nav", {},
       el("button.circle", { type: "button", "aria-label": "Voriger Monat", html: icon("chevron-left"), onclick: () => openMonth(new Date(y, m - 1, 1), opts) }),
-      el("button.k-today", { type: "button", text: "Heute", onclick: () => openMonth(new Date(), opts) }),
+      el("button.k-today", { type: "button", text: "Heute", onclick: () => { picked = todayKey(); openMonth(new Date(), opts); } }),
       el("button.circle", { type: "button", "aria-label": "Nächster Monat", html: icon("chevron-right"), onclick: () => openMonth(new Date(y, m + 1, 1), opts) }));
-    const h1 = hijri(first), h2 = hijri(new Date(y, m, days));
-    reopen = () => openMonth(ref, opts);
+    reopen = again;
     openPage(`${MONTHS[m]} ${y}`, [
       nav, grid,
-      foot(h1.m === h2.m ? `${HM[h1.m - 1]} ${h1.y}` : `${HM[h1.m - 1]} – ${HM[h2.m - 1]} ${h2.y}`),
-      group(row({ lead: "plus", title: "Neuer Termin", cls: "act", onClick: () => openEvent(null, ref.getMonth() === new Date().getMonth() ? today : key(first), () => openMonth(ref, opts)) }),
-        row({ lead: "flag", title: "Fristen", chevron: true, onClick: () => openFristen(() => openMonth(ref, opts)) })),
+      el("p.k-legend", {}, el("span", { text: "Strich oben = morgens" }), el("span", { text: "unten = abends" })),
+      sel,
+      group(row({ lead: "flag", title: "Fristen", chevron: true, onClick: () => openFristen(again) })),
       feasts.length ? heading("Islamische Ereignisse") : null,
-      feasts.length ? group(...feasts.map((x) => row({ lead: "calendar", title: x.t, sub: dayLong(x.k), onClick: () => openDay(x.k, () => openMonth(ref, opts)) }))) : null,
+      feasts.length ? group(...feasts.map((x) => row({ lead: "calendar", title: x.t, sub: dayLong(x.k), onClick: () => openDay(x.k, again) }))) : null,
     ], { back: opts.back });
   }
 
   /* ---------- Tag ---------- */
   function openDay(k, back) {
     const d = parse(k), evs = day(k), fr = fristen.filter((f) => f.datum === k), isl = islamic(d);
-    const timed = (e) => e.allDay ? "ganztägig" : `${e.start}${e.end ? `–${e.end}` : ""}`;
-    const rows = evs.map((e) => {
-      const r = row({ title: e.title, sub: [timed(e), e.loc, e.cal === "privat" ? "Privat" : ""].filter(Boolean).join(" · "), chevron: true, onClick: () => openEvent(e.id, k, () => openDay(k, back)) });
-      r.prepend(el(`i.k-bar${e.cal === "privat" ? ".p" : ""}`));
-      return r;
-    });
+    const rows = evs.map((e) => eventRow(e, () => openDay(k, back)));
     const nav = el("div.k-nav", {},
       el("button.circle", { type: "button", "aria-label": "Voriger Tag", html: icon("chevron-left"), onclick: () => openDay(key(addDays(d, -1)), back) }),
       el("button.k-today", { type: "button", text: "Heute", onclick: () => openDay(todayKey(), back) }),
@@ -151,7 +201,7 @@ export function createKalender(app) {
       nav,
       foot([hijri(d).text, ...isl.map((x) => x.t)].join(" · ")),
       fr.length ? heading("Fristen") : null,
-      fr.length ? group(...fr.map((f) => row({ lead: "flag", title: fristTitle(f), sub: f.zeit ? `bis ${f.zeit}` : "ganzer Tag", chevron: true, onClick: () => openFrist(f.id, () => openDay(k, back)) }))) : null,
+      fr.length ? group(...fr.map((f) => fristRow(f, () => openDay(k, back)))) : null,
       heading("Termine"),
       rows.length ? group(...rows) : foot("Keine Termine."),
       group(row({ lead: "plus", title: "Neuer Termin", cls: "act", onClick: () => openEvent(null, k, () => openDay(k, back)) })),
@@ -203,9 +253,9 @@ export function createKalender(app) {
       } catch (err) { state.textContent = `Nicht gespeichert: ${err.message}`; }
     };
     const del = e ? (e.series
-      ? group(confirmRow({ title: "Nur diesen löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => saveTermine(termine.filter((x) => x.id !== e.id)).then(() => (back ? back() : openDay(e.date))) }),
-        confirmRow({ title: "Diesen und alle folgenden löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => saveTermine(termine.filter((x) => !(x.series === e.series && x.date >= e.date))).then(() => (back ? back() : openDay(e.date))) }))
-      : group(confirmRow({ title: "Termin löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => saveTermine(termine.filter((x) => x.id !== e.id)).then(() => (back ? back() : openDay(e.date))) }))) : null;
+      ? group(confirmRow({ title: "Nur diesen löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => loeschen("termin", [e]).then(() => (back ? back() : openDay(e.date))) }),
+        confirmRow({ title: "Diesen und alle folgenden löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => loeschen("termin", termine.filter((x) => x.series === e.series && x.date >= e.date)).then(() => (back ? back() : openDay(e.date))) }))
+      : group(confirmRow({ title: "Termin löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => loeschen("termin", [e]).then(() => (back ? back() : openDay(e.date))) }))) : null;
     reopen = null;
     openPage(e ? "Termin" : "Neuer Termin", [
       group(t), group(all, date, s, en), heading("Kalender"), group(...cals), group(loc, note), until ? group(until) : null,
@@ -247,7 +297,7 @@ export function createKalender(app) {
     openPage(f ? "Frist" : "Neue Frist", [
       group(t, date, time), mods.length ? heading("Modul") : null, mods.length ? group(...opts) : null,
       group(row({ lead: "checkmark", title: "Speichern", cls: "act", onClick: save })), state,
-      f ? group(confirmRow({ title: "Frist löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => saveFristen(fristen.filter((x) => x.id !== f.id)).then(() => (back ? back() : openFristen())) })) : null,
+      f ? group(confirmRow({ title: "Frist löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => loeschen("frist", [f]).then(() => (back ? back() : openFristen())) })) : null,
     ], { back });
     if (!f) setTimeout(() => t.input.focus(), 360);
   }
@@ -307,7 +357,7 @@ export function createKalender(app) {
 
   return {
     ready, day, status, upcoming, fristTitle, termine: () => termine, fristen: () => fristen,
-    openMonth, openDay, openEvent, openFristen, openFrist, tools, importSB,
+    openMonth, openDay, openEvent, openFristen, openFrist, tools, importSB, add, undoAdd, insert,
     exportData: () => ({ termine, fristen }),
   };
 }
