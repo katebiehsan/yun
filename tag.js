@@ -19,6 +19,8 @@ export const PLAN = {
     ["Ausfallschritte", "3 × 10 je Seite"], ["Face Pull mit Band", "3 × 15"], ["Pike-Liegestütze", "3 × 8"], ["Einbeiniges Kreuzheben", "3 × 10 je Seite"], ["Dead Bug", "3 × 10"]] },
 };
 const TIMER_S = 60;
+const SAETZE = 3; // jede Übung im PLAN hat 3 Sätze
+const OBEN = 7; // so viele Notizen stehen offen, der Rest klappt auf
 
 /* Timer: läuft über eine Endzeit, damit er nach dem Wegwischen und Zurückkommen richtig weiterzählt */
 let timer = null;
@@ -36,13 +38,15 @@ function tick() {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
   if (timer && left === 0) { timer = null; beep(); }
   for (const b of document.querySelectorAll(".tg-timer")) paintTimer(b);
-  for (const b of document.querySelectorAll(".tg-fit")) paintFit(b);
+  for (const b of document.querySelectorAll(".tg-card")) paintFit(b);
 }
-let fitSub = "";
+/* Fitness-Karte: die Pause läuft als feine Linie ab, darunter steht sonst die nächste Übung */
 function paintFit(b) {
-  const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
-  b.querySelector("small").textContent = timer ? `${fitSub} · Pause ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : fitSub;
-  b.classList.toggle("on", !!timer);
+  const ms = timer ? Math.max(0, timer.end - Date.now()) : 0;
+  b.querySelector(".tg-line i").style.transform = `scaleX(${ms / 1000 / TIMER_S})`;
+  const p = b.querySelector(".tg-rest");
+  p.textContent = timer ? `Kurz atmen · ${Math.ceil(ms / 1000)} s` : p.dataset.next;
+  p.disabled = !timer;
 }
 function paintTimer(b) {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
@@ -56,7 +60,7 @@ setInterval(() => { if (timer || document.querySelector(".tg-timer.on")) tick();
 /* app: { kal, kartei, mods() → [id], refresh() } */
 export function createTag(app) {
   const { kal, kartei } = app;
-  let data = null, loading = null, busy = 0, peek = null;
+  let data = null, loading = null, busy = 0, peek = null, alle = false;
   const load = () => (loading ||= getKv("tag").catch(() => null).then((v) => (data = { todos: [], fit: {}, ...(v || {}) })));
   const save = () => setKv("tag", data);
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -157,15 +161,25 @@ export function createTag(app) {
       if (!open || !b.isConnected) return free();
       const sec = list.parentElement, after = [];
       for (let n = b.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
+      for (let n = list.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
       for (let n = sec.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
       const was = after.map((n) => n.getBoundingClientRect().top);
       b.remove();
       if (!list.querySelector(".tg-todo")) list.append(emptyNote());
-      if (!calm()) after.forEach((n, i) => { const dy = was[i] - n.getBoundingClientRect().top; if (dy) n.animate({ transform: [`translateY(${dy}px)`, "none"] }, { duration: 240, easing: "cubic-bezier(.77,0,.175,1)" }); });
+      cut(list);
+      if (!calm()) after.forEach((n, i) => { const dy = was[i] - n.getBoundingClientRect().top; if (dy && was[i]) n.animate({ transform: [`translateY(${dy}px)`, "none"] }, { duration: 240, easing: "cubic-bezier(.77,0,.175,1)" }); });
       free();
     }, 280));
   }
   const emptyNote = () => el("p.tg-empty", { text: data.todos.length ? "Alles erledigt." : "Noch keine Notiz." });
+
+  function cut(list) {
+    const rows = [...list.querySelectorAll(".tg-todo")], more = list.parentElement.querySelector(".tg-mehr");
+    rows.forEach((r, i) => { r.hidden = !alle && i >= OBEN; });
+    more.hidden = rows.length <= OBEN;
+    more.querySelector("strong").textContent = alle ? "Weniger" : `${rows.length - OBEN} weitere`;
+    more.setAttribute("aria-expanded", String(alle));
+  }
 
   function notesSec() {
     const list = el("div.tg-list");
@@ -188,7 +202,13 @@ export function createTag(app) {
         { icon: "pencil", title: "Bearbeiten", run: () => { const t = data.todos.find((x) => x.id === id); if (t) leiste.edit(id, t.t); } },
       ];
     } });
-    return [heading("Notizen"), el("div.seg.tg-notes", {}, list)];
+    const more = row({ title: " ", cls: "tg-mehr", chevron: true, onClick: () => {
+      closeSwipe(); alle = !alle; cut(list);
+      if (alle && !calm()) [...list.querySelectorAll(".tg-todo")].slice(OBEN).forEach((r) => r.animate({ opacity: [0, 1] }, { duration: 160, easing: "ease-out" }));
+    } });
+    const box = el("div.seg.tg-notes", {}, list, more);
+    cut(list);
+    return [heading("Notizen"), box];
   }
 
   /* ---------- Schreibleiste ---------- */
@@ -222,9 +242,48 @@ export function createTag(app) {
   function fitSec() {
     const k = todayKey();
     let s = sessionToday();
-    const head = row({ lead: "timer", title: "Einheit A", sub: " ", cls: "tg-fit", chevron: true, onClick: () => {
-      data.fitOpen = !data.fitOpen; save(); setOpen();
-    } });
+    const head = el("button.tg-fit", { type: "button", onclick: () => { data.fitOpen = !data.fitOpen; save(); setOpen(); } });
+    head.innerHTML = `<span><strong></strong><small></small></span><span class="tg-n"></span>${icon("chevron-right", "go")}`;
+    const dots = el("button.tg-dots", { type: "button", "aria-label": "Letzten Satz zurücknehmen", onclick: () => back() });
+    for (let n = 0; n < SAETZE; n++) dots.append(el("i"));
+    const go = el("button.tg-go", { type: "button", onclick: () => satz() });
+    const act = el("div.tg-act", {}, dots, go);
+    const rest = el("button.tg-rest", { type: "button", onclick: () => stopTimer() });
+    const card = el("div.tg-card", {}, head, act, el("div.tg-line", {}, el("i")), rest);
+    let hold = 0;
+    /* die erste offene Übung ist dran; ihre Sätze liegen in data.fit[heute].c */
+    const dran = () => PLAN[s].ex.findIndex((_, i) => !data.fit[k].d.includes(i));
+    const saetze = (i) => (data.fit[k].c?.i === i ? data.fit[k].c.n : 0);
+    const satz = () => {
+      const i = dran(), n = saetze(i) + 1;
+      if (hold || i < 0) return;
+      tick8();
+      if (n < SAETZE) { data.fit[k].c = { i, n }; save(); startTimer(); return zeigen(); }
+      data.fit[k].d = [...data.fit[k].d, i]; delete data.fit[k].c; save();
+      [...dots.children].forEach((e) => e.classList.add("on"));
+      if (data.fit[k].d.length < PLAN[s].ex.length) startTimer(); else stopTimer();
+      hold = setTimeout(() => {
+        hold = 0; paint();
+        if (!calm()) head.firstElementChild.animate({ opacity: [0, 1], transform: ["translateY(.5rem)", "none"] }, { duration: 220, easing: "cubic-bezier(.23,1,.32,1)" });
+      }, 400);
+    };
+    const back = () => {
+      const i = dran(), n = saetze(i);
+      if (hold || i < 0 || !n) return;
+      data.fit[k].c = { i, n: n - 1 }; save(); stopTimer(); zeigen();
+    };
+    const zeigen = () => {
+      const plan = PLAN[s], i = dran(), done = data.fit[k].d.length, n = saetze(i);
+      head.querySelector("strong").textContent = i < 0 ? "Geschafft" : plan.ex[i][0];
+      head.querySelector("small").textContent = i < 0 ? `${plan.name} ist fertig` : `${plan.ex[i][1]} · ${plan.name}`;
+      head.querySelector(".tg-n").textContent = `${i < 0 ? done : done + 1} von ${plan.ex.length}`;
+      [...dots.children].forEach((e, x) => e.classList.toggle("on", x < n));
+      go.textContent = `Satz ${n + 1} erledigt`;
+      const next = plan.ex.find((_, x) => x > i && !data.fit[k].d.includes(x));
+      rest.dataset.next = i >= 0 && next ? `Danach: ${next[0]}` : "";
+      act.hidden = i < 0;
+      paintFit(card);
+    };
     const inner = el("div.tg-fold-in"), fold = el("div.tg-fold", {}, inner);
     const setOpen = () => {
       const on = !!data.fitOpen;
@@ -232,7 +291,7 @@ export function createTag(app) {
     };
     const paint = () => {
       const plan = PLAN[s], day = (data.fit[k] ||= { s, d: [] });
-      if (day.s !== s) { day.s = s; day.d = []; }
+      if (day.s !== s) { day.s = s; day.d = []; delete day.c; }
       const rows = plan.ex.map(([n, sub], i) => {
         const b = row({ title: n, sub, check: true, pressed: day.d.includes(i), cls: "tg-ex", onClick: () => {
           const on = !day.d.includes(i);
@@ -251,15 +310,10 @@ export function createTag(app) {
         el("p.foot", { text: "Der Timer meldet sich nur, solange Yún geöffnet ist." }));
       sum();
     };
-    /* Kopfzeile: Einheit und Fortschritt, damit man zugeklappt sieht, wo man steht */
-    const sum = () => {
-      const plan = PLAN[s], n = data.fit[k]?.d?.length || 0;
-      head.querySelector("strong").textContent = plan.name;
-      fitSub = n === plan.ex.length ? "geschafft" : `${n} von ${plan.ex.length}`;
-      paintFit(head);
-    };
+    /* die Karte folgt auch den Haken in der Liste darunter */
+    const sum = () => zeigen();
     paint(); setOpen();
-    return [heading("Fitness"), el("div.seg.tg-fitbox", {}, head, fold)];
+    return [heading("Fitness"), el("div.seg.tg-fitbox", {}, card, fold)];
   }
 
   async function nodes() {
