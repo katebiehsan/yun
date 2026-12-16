@@ -7,6 +7,29 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MIN = 1, MAX = 3;
 let open = null;
 
+/* ZIP: keine Vorschau, nur Name und Hinweis (wie in Claude, ohne den Knopf „Datei ansehen“) */
+export function showNone(name) {
+  open?.close(true);
+  const view = document.createElement("div");
+  view.className = "pv none"; view.setAttribute("role", "dialog"); view.setAttribute("aria-label", name);
+  view.innerHTML = `<div class="pv-none"><svg class="ic" aria-hidden="true"><use href="#sf-text-document"/></svg><strong></strong><small>ZIP</small><p>Dateivorschau nicht verfügbar</p></div>
+    <div class="pv-head"><button type="button" class="circle pv-x" aria-label="Schließen"><svg class="ic"><use href="#sf-xmark"/></svg></button><span class="pv-title"></span></div>`;
+  view.querySelector(".pv-title").textContent = name;
+  view.querySelector("strong").textContent = name.replace(/\.zip$/i, "");
+  document.body.append(view);
+  requestAnimationFrame(() => view.classList.add("on"));
+  const key = (e) => { if (e.key === "Escape") close(); };
+  const close = (now) => {
+    open = null; removeEventListener("keydown", key);
+    if (now || calm()) { view.remove(); return; }
+    view.classList.remove("on");
+    setTimeout(() => view.remove(), 200);
+  };
+  addEventListener("keydown", key);
+  open = { close };
+  view.querySelector(".pv-x").addEventListener("click", () => close());
+}
+
 /* photo: ein Bild, mittig. more: Knopf für das, was zur Datei noch dazugehört (Datei-Sheet). */
 export async function showPdf(blob, name, title, { photo, more } = {}) {
   open?.close(true);
