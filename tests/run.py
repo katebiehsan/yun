@@ -325,7 +325,7 @@ async def main():
 
             print("Tag-Tab")
             await pg.eval_on_selector("[data-tab=tag]", "e => e.click()"); await pg.wait_for_timeout(120)
-            t.ok(await pg.evaluate("document.querySelector('[data-tab=tag] .sun').getAnimations().length > 0 && document.querySelectorAll('#tabs [data-tab=tag] .l').length == 8 && [...document.querySelectorAll('#tabs [data-tab=tag] .l')].every(e => e.getAnimations().length > 0)"), "Sonne wird hochgeworfen, alle 8 Strahlen schwingen")
+            t.ok(await pg.evaluate("document.querySelector('#tabs [data-tab=tag] .star').getAnimations().length > 0"), "Stern dreht sich beim Antippen ein")
             await pg.wait_for_timeout(600)
             t.ok(await pg.evaluate("document.getElementById('vTitle').textContent") == "Tag", "Titel Tag")
             t.ok("PG – Übung" in await pg.evaluate("document.querySelector('.u-st')?.innerText || ''"), "Statuszeile zeigt den laufenden Termin")

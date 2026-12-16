@@ -617,6 +617,7 @@ body.temp:not(.flying) #ghostBtn .x{opacity:1}
 .tabbar .ti{position:relative;grid-area:1/1;overflow:visible;transition:transform 160ms var(--ease-out)}
 .tabbar button:active .ti{transform:scale(.97)}
 .ti *{transform-box:fill-box;transform-origin:center}
+.ti .star{transform-box:view-box;transform-origin:12px 12.7px}
 .ti rect[transform]{transform-box:view-box;transform-origin:0 0}
 .ti .s,.ti .o,.ti .f{stroke:currentColor;stroke-width:var(--sw);stroke-linejoin:round;stroke-linecap:round;transition:none}
 .ti .o,.ti .s{fill:none}
