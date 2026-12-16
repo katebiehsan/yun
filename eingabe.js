@@ -226,25 +226,43 @@ export function startEingabe() {
     const vv = window.visualViewport, root = document.documentElement;
     let closing = false, back = 0;
     let seen = "";
+    /* Vorausschauen: iOS meldet die Tastatur erst, wenn sie fast oder ganz oben ist. Yún merkt sich ihre Höhe (je Ausrichtung) und
+       fährt beim Antippen der Schreibleiste sofort mit hoch; die Meldung von iOS korrigiert danach nur noch. */
+    let guess = 0, guessEnd = 0, expire = 0, tapped = null, tappedAt = 0;
+    const HKEY = () => `yun.kb.${innerWidth}`;
     /* Die Schreibleiste springt nicht an ihren neuen Platz, sondern gleitet hin (nur translate, kein Layout pro Bild) */
+    let follow = 0;
+    /* War der Chat unten, bleibt er während der ganzen Bewegung unten, statt danach nachzuspringen */
+    const keepEnd = () => {
+      cancelAnimationFrame(follow);
+      const t0 = performance.now();
+      const tick = () => { toBottom(true); if (performance.now() - t0 < 350) follow = requestAnimationFrame(tick); };
+      tick();
+    };
+    chat.addEventListener("touchstart", () => cancelAnimationFrame(follow), { passive: true });
     const glide = (change) => {
+      const end = S.stick && document.body.dataset.tab === "chat" && chat.querySelector(".msg");
       const bar = document.querySelector(document.body.dataset.tab === "tag" ? "#tgDock" : ".composer");
       const from = bar?.getBoundingClientRect().bottom;
       change();
+      if (end) keepEnd();
       const d = bar ? from - bar.getBoundingClientRect().bottom : 0;
       if (Math.abs(d) > 24 && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) bar.animate([{ translate: `0 ${d}px` }, { translate: "0 0" }], { duration: 250, easing: "cubic-bezier(.32,.72,0,1)" });
     };
     const sync = () => {
-      const open = !closing && vv.height < innerHeight - 120;
+      const real = vv.height < innerHeight - 120;
+      if (real && !closing) { guess = 0; clearTimeout(expire); store.set(HKEY(), String(Math.round(vv.height))); }
+      const height = real ? vv.height : performance.now() < guessEnd ? guess : 0;
+      const open = !closing && height > 0;
       const top = open ? Math.max(0, (vv.pageTop ?? (scrollY + vv.offsetTop))) : 0;
-      const now = open ? `${vv.height} ${top}` : "";
+      const now = open ? `${height} ${top}` : "";
       if (now === seen) return;   /* sonst läuft das 2,5 s lang in jedem Bild ins Leere */
       seen = now;
       glide(() => {
       root.classList.toggle("kb", open);
       /* Die App liegt absolut im Dokument: oben gehört deshalb die Lage des sichtbaren Fensters im Dokument hin (Verschiebung der Seite + Versatz
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
-      if (open) { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", top + "px"); }
+      if (open) { root.style.setProperty("--vvh", height + "px"); root.style.setProperty("--vvt", top + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
       });
     };
@@ -259,6 +277,26 @@ export function startEingabe() {
       tick();
     };
     input.addEventListener("focus", watch); input.addEventListener("blur", watch); document.addEventListener("focusin", watch);
+    /* Nur nach einem echten Tipp auf eine der beiden Schreibleisten am Handy: programmatischer Fokus öffnet in iOS keine Tastatur */
+    const BARS = "#input, #tgInput";
+    document.addEventListener("pointerup", (e) => { tapped = e.target.closest?.(".box, #tgDock") || null; tappedAt = performance.now(); }, true);
+    document.addEventListener("focusin", (e) => {
+      if (!navigator.standalone || !matchMedia("(pointer: coarse)").matches || !e.target.matches?.(BARS)) return;
+      if (!tapped?.contains(e.target) || performance.now() - tappedAt > 700) return;
+      const known = +store.get(HKEY()) || 0;
+      if (!known || known >= innerHeight - 120) return;
+      guess = known; guessEnd = performance.now() + 1500; closing = false; clearTimeout(back);
+      clearTimeout(expire);
+      /* Kam gar keine Tastatur (z. B. Hardware-Tastatur), zurück und die gemerkte Höhe vergessen */
+      expire = setTimeout(() => { guess = 0; if (vv.height >= innerHeight - 120) store.set(HKEY(), ""); sync(); }, 1500);
+      sync();
+    });
+    /* Tag: Beim Schließen sofort mit nach unten (der Chat macht das über body.typing) */
+    document.addEventListener("focusout", (e) => {
+      if (!e.target.matches?.("#tgInput") || e.relatedTarget) return;
+      guess = 0; clearTimeout(expire); closing = true; sync();
+      clearTimeout(back); back = setTimeout(() => { closing = false; sync(); }, 700);
+    });
     /* Schließen in einem Schritt: verliert die Eingabe ihre Tastatur-Form, fährt die Fläche gleich mit nach unten,
        statt erst auf die spätere Meldung von iOS zu warten (sonst klappt erst das Feld zu und rutscht dann) */
     let typed = false;
@@ -267,6 +305,7 @@ export function startEingabe() {
       if (t === typed) return;
       typed = t; clearTimeout(back);
       closing = !t && !document.activeElement?.matches?.("input, textarea");
+      if (closing) { guess = 0; clearTimeout(expire); }
       sync();
       if (closing) back = setTimeout(() => { closing = false; sync(); }, 700);
     }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -308,7 +347,6 @@ export function startEingabe() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else keepAwake(); });
   addEventListener("pagehide", flush);
   loadText();
-  input.addEventListener("focus", () => { const end = S.stick; setTimeout(() => { if (end) toBottom(true); }, 300); });   /* wer oben liest, bleibt oben */
   /* Return: Mit Bildschirmtastatur (iPhone, iPad ohne Tastatur) macht es einen Zeilenumbruch, wie in Claude. Mit Hardware-Tastatur
      oder am Desktop sendet Enter; ⌘+Enter und Strg+Enter senden immer, Umschalt+Enter macht immer einen Umbruch. */
   input.addEventListener("keydown", (e) => {
