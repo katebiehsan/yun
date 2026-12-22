@@ -15,7 +15,11 @@
   --pad:max(1rem,calc((100% - 48rem)/2));
   --sans:-apple-system,system-ui,sans-serif;--serif:var(--sans);--mono:ui-monospace,Menlo,monospace}
 html{--page-rgb:25 25 25}
-html,body{height:100%;overflow:hidden;color-scheme:dark;background:var(--page);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{height:100%;overflow:hidden;color-scheme:dark;background:var(--page);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none;transition:background-color 250ms var(--ease-out)}
+/* Safari färbt Statusleiste und untere Leiste in der Seitenfarbe, die Abdunkelung reicht dort nicht hin.
+   Darum dunkelt die Seitenfarbe im selben Tempo mit (64 % wie hinter der Seitenleiste, 56 % wie hinter Blättern). */
+html:has(body.drawer-open),html:has(body.drawer-open) body{background-color:color-mix(in srgb,var(--page),#000 64%)}
+html:has(body:not(.wide):is(.sheet-open,.fsheet-open,.psheet-open)),html:has(body:not(.wide):is(.sheet-open,.fsheet-open,.psheet-open)) body{background-color:color-mix(in srgb,var(--page),#000 56%)}
 body{font:400 1.0625rem/1.3 var(--sans);color:var(--ink)}
 *{box-sizing:border-box;margin:0;touch-action:pan-x pan-y}
 /* kein Zoomen mit zwei Fingern, kein Doppeltipp-Zoom */
