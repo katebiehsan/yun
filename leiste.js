@@ -57,11 +57,10 @@ export function createLeiste({ onSubmit, onEdit }) {
     if (editing) { const id = editing; reset(); if (v) await onEdit(id, v); return; }
     if (!v) return;
     const r = asNote ? { art: "notiz", titel: v } : read();
-    const from = input.getBoundingClientRect();
     store.set(DRAFT, "");
     reset();   /* leert sofort, ein zweites Enter findet nichts mehr */
     /* Nacheinander speichern: so geht nichts verloren und zwei Einträge überschreiben sich nicht */
-    return (chain = chain.then(() => onSubmit(r.art === "notiz" ? { art: "notiz", titel: v } : r, from, v)).catch((e) => {
+    return (chain = chain.then(() => onSubmit(r.art === "notiz" ? { art: "notiz", titel: v } : r)).catch((e) => {
       if (!input.value) { input.value = v; store.set(DRAFT, v); paint(); }
       label.textContent = `Nicht gespeichert: ${e?.message || "Speicher voll?"}`; kind.classList.add("on");
     }));
@@ -88,22 +87,11 @@ export function createLeiste({ onSubmit, onEdit }) {
   };
 }
 
-/* Der Eintrag fliegt sichtbar vom Feld an seinen Platz */
-export function fliegen(text, from, target) {
-  if (!target || calm()) return Promise.resolve();
-  const view = target.closest(".view");
-  let to = target.getBoundingClientRect();
-  if (view) {
-    const v = view.getBoundingClientRect(), top = v.top + 64, bottom = from.top - 16;
-    if (to.top < top || to.bottom > bottom) { view.scrollTop += to.top - (top + Math.max(0, bottom - top - to.height) / 2); to = target.getBoundingClientRect(); }
-  }
-  const chip = document.createElement("div");
-  chip.className = "tg-fly"; chip.textContent = text; chip.setAttribute("aria-hidden", "true");
-  document.body.append(chip);
-  const w = chip.offsetWidth, h = chip.offsetHeight;
-  const a = `translate(${from.left}px,${from.top + (from.height - h) / 2}px) scale(1)`;
-  const b = `translate(${to.left + Math.min(to.width - w, 40) / (to.width < w ? 2 : 1)}px,${to.top + (to.height - h) / 2}px) scale(.94)`;
-  target.style.opacity = "0";
-  const done = () => { chip.remove(); target.style.opacity = ""; target.animate({ opacity: [.3, 1] }, { duration: 200, easing: "cubic-bezier(.23,1,.32,1)" }); };
-  return chip.animate([{ transform: a, opacity: 1 }, { transform: b, opacity: .5 }], { duration: 320, easing: "cubic-bezier(.77,0,.175,1)", fill: "forwards" }).finished.then(done, done);
+/* Der neue Eintrag erscheint an seinem Platz, die Zeilen darunter rücken nach. Kein Flug: bei offener iOS-Tastatur
+   stimmen die Bildschirm-Koordinaten nicht, die Pille flog oben aus dem Bild. */
+export function ankommen(row) {
+  if (!row || calm()) return;
+  const ease = "cubic-bezier(.23,1,.32,1)", h = row.offsetHeight;
+  for (let n = row.nextElementSibling; n; n = n.nextElementSibling) n.animate({ transform: [`translateY(${-h}px)`, "none"] }, { duration: 220, easing: ease });
+  row.animate({ opacity: [0, 1] }, { duration: 200, delay: 80, easing: "ease-out", fill: "backwards" });
 }

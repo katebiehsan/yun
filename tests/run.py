@@ -433,10 +433,10 @@ async def main():
             t.ok(len(await pg.evaluate(kv, "termine") or []) == 1, "Rückgängig holt den Termin zurück")
             await pg.evaluate("document.body.classList.remove('psheet-open')"); await pg.wait_for_timeout(300)
 
-            print("Notiz ändern, Flug, Backup, iPad")
+            print("Notiz ändern, neuer Eintrag, Backup, iPad")
             await pg.fill("#tgInput", "Alte Notiz"); await pg.press("#tgInput", "Enter"); await pg.wait_for_timeout(150)
-            await pg.screenshot(path="/tmp/shots/2d-flug.png")
-            t.ok(await pg.evaluate("document.querySelectorAll('.tg-fly').length") == 1, "Eintrag fliegt an seinen Platz")
+            await pg.screenshot(path="/tmp/shots/2d-neu.png")
+            t.ok(await pg.evaluate("document.querySelector('.tg-todo').getAnimations().length > 0 && !document.querySelector('.tg-fly')"), "Neuer Eintrag blendet an seinem Platz ein")
             await pg.wait_for_timeout(600)
             await pg.eval_on_selector(".tg-todo", "e => e.scrollIntoView({block:'center'})"); await pg.wait_for_timeout(200)
             box = await pg.evaluate("(() => { const r = document.querySelector('.tg-todo').getBoundingClientRect(); return [r.x, r.y + r.height / 2, r.width]; })()")
