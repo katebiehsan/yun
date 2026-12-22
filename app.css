@@ -32,9 +32,7 @@ body.drawer-open .drawer{visibility:visible;transition-delay:0s}
 /* Die Leiste blendet ein und wächst dabei leicht mit, Seite und Leiste laufen auf derselben Kurve. */
 body:not(.wide) .drawer{opacity:0;transform:scale(.95);transition:transform 350ms var(--ease-drawer),opacity 350ms var(--ease-drawer),visibility 0s 350ms}
 body:not(.wide).drawer-open .drawer{opacity:1;transform:none;transition-delay:0s}
-/* Die Kante gibt es nur, solange die Seite zur Seite geschoben ist; in Ruhe wäre sie in den Ecken zu sehen. */
-body:not(.wide) .main{border-radius:2.25rem;box-shadow:0 0 0 1px transparent;transition:transform 350ms var(--ease-drawer),box-shadow 0s 350ms}
-body:not(.wide).drawer-open .main,body:not(.wide) .main.zieht{box-shadow:0 0 0 1px var(--line);transition-delay:0s}
+body:not(.wide) .main{border-radius:2.25rem;transition:transform 350ms var(--ease-drawer)}
 body:not(.wide) .main::after{transition:opacity 350ms var(--ease-drawer),visibility 0s 350ms}
 body:not(.wide).drawer-open .main::after{transition-delay:0s}
 body:not(.wide).drawer-open .main{transform:translateX(var(--dw));touch-action:none}
@@ -266,7 +264,8 @@ body.sheet-open .scrim,body.fsheet-open .scrim,body.psheet-open .scrim{opacity:1
 /* Am Telefon liegt kein Schwarz darüber, sondern Graphit: Der Inhalt verblasst, der Grund bleibt bis in Statusleiste
    und untere Leiste derselbe. */
 body:not(.wide) .scrim{background:rgb(var(--page-rgb) / .65)}
-body:not(.wide) .main::after{background:rgb(var(--page-rgb) / .6)}
+/* Die Kartenkante liegt auf der Verblassung: So blendet sie mit der Bewegung ein und aus, ohne am Ende zu springen. */
+body:not(.wide) .main::after{background:rgb(var(--page-rgb) / .6);border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line)}
 body:not(.wide) .main.zieht::after{opacity:var(--auf);visibility:visible;transition:none}
 body.sheet-open #sheet,body.fsheet-open #fsheet,body.psheet-open #psheet{transform:none;visibility:visible;transition:transform 250ms var(--ease-out),visibility 0s}
 .grab{height:1.5rem;display:grid;place-items:center;touch-action:none;cursor:grab}
