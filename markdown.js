@@ -20,6 +20,8 @@ function inline(s) {
 }
 /* Farben des Codes nach Vorlage (Schlüsselwörter, Strings, Zahlen, Kommentare, Typen, Methoden, Namen); der Text ist schon maskiert */
 const KW = new Set("abstract as assert async await boolean break byte case catch char class const continue def default del do double elif else enum except export extends false final finally float fn for from function if implements import in instanceof int interface is lambda let long new nil none not null of or package pass private protected public pub raise return self short static struct super switch this throw throws true try typeof var void while with yield".split(" "));
+const CTRL = new Set("if else elif for while do switch case default break continue return yield new throw throws raise try catch except finally".split(" "));
+const PRIM = new Set("boolean byte char double float int long short void".split(" "));
 const HASH = new Set(["python", "py", "sh", "bash", "shell", "yaml", "yml", "ruby", "rb", "toml"]);
 function paint(code, lang) {
   const named = !["", "text", "txt", "md", "markdown"].includes(lang);
@@ -30,7 +32,7 @@ function paint(code, lang) {
     if (str) return `<i class="s">${str}</i>`;
     if (num) return `<i class="n">${num}</i>`;
     if (!id) return m;
-    if (KW.has(id.toLowerCase()) && (lang !== "java" || KW.has(id))) return `<i class="k">${id}</i>`;
+    if (KW.has(id.toLowerCase()) && (lang !== "java" || KW.has(id))) return `<i class="${CTRL.has(id.toLowerCase()) ? "x" : PRIM.has(id) ? "t" : "k"}">${id}</i>`;
     if (!named) return m;
     const rest = all.slice(at + m.length);
     /* Großgeschrieben ist ein Typ; vor einem Punkt und als KONSTANTE zählt es wie ein Name */
