@@ -1,4 +1,5 @@
 /* Artefakte: gesicherte Antworten und längerer Code aus den Chats. */
+import { codeLine } from "./markdown.js";
 import { el, row, group, foot, emptyState, openPage, closePage, confirmRow, anchorMenu, askText, toast, icon } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
 import { widgetDoc, widgetId, widgetTitle, diaTitle, diaSrc } from "./widgets.js";
@@ -86,7 +87,7 @@ export function createArtifacts(app) {
         chat ? row({ lead: "message", title: "Zum Chat", chevron: true, onClick: () => { closePage(); app.openChat(chat.id); } }) : null,
       ),
       state,
-      item.kind === "code" ? el("pre.art-code", { text: item.text }) : el("div.msg.bot.art-text", { html: app.render(item.text) }),
+      item.kind === "code" ? el("pre.art-code", { html: codeLine(item.text, item.lang || "") }) : el("div.msg.bot.art-text", { html: app.render(item.text) }),
       stored ? group(confirmRow({ title: "Aus Artefakten löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => commit(saved.filter((s) => s.id !== stored.id)).then(closePage, (e) => say(e.message)) })) : null,
     ]);
   }

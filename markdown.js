@@ -18,16 +18,24 @@ function inline(s) {
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)"'<>]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   return s.replace(/\u0002(\d+)\u0002/g, (_, i) => `<code>${codes[+i]}</code>`);
 }
-/* Farben des Codes: IntelliJ „Dark“ (Schlüsselwörter, Strings, Zahlen, Kommentare); der Text ist schon maskiert */
+/* Farben des Codes nach Vorlage (Schlüsselwörter, Strings, Zahlen, Kommentare, Typen, Methoden, Namen); der Text ist schon maskiert */
 const KW = new Set("abstract as assert async await boolean break byte case catch char class const continue def default del do double elif else enum except export extends false final finally float fn for from function if implements import in instanceof int interface is lambda let long new nil none not null of or package pass private protected public pub raise return self short static struct super switch this throw throws true try typeof var void while with yield".split(" "));
 const HASH = new Set(["python", "py", "sh", "bash", "shell", "yaml", "yml", "ruby", "rb", "toml"]);
 function paint(code, lang) {
-  const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?:^|\n)[ \t]*#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
-  return code.replace(re, (m, c, str, num, id) => {
+  const named = !["", "text", "txt", "md", "markdown"].includes(lang);
+  const re = /(&(?:amp|lt|gt);)|(\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?:^|\n)[ \t]*#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
+  return code.replace(re, (m, ent, c, str, num, id, at, all) => {
+    if (ent) return m;
     if (c) return !c.includes("//") && !c.includes("/*") && !HASH.has(lang) ? m : `<i class="c">${c}</i>`;
     if (str) return `<i class="s">${str}</i>`;
     if (num) return `<i class="n">${num}</i>`;
-    return id && KW.has(id.toLowerCase()) && (lang !== "java" || KW.has(id)) ? `<i class="k">${id}</i>` : m;
+    if (!id) return m;
+    if (KW.has(id.toLowerCase()) && (lang !== "java" || KW.has(id))) return `<i class="k">${id}</i>`;
+    if (!named) return m;
+    const rest = all.slice(at + m.length);
+    /* Großgeschrieben ist ein Typ; vor einem Punkt und als KONSTANTE zählt es wie ein Name */
+    const cls = /^[A-Z]/.test(id) ? (/^\s*\./.test(rest) || /^[A-Z][A-Z0-9_]+$/.test(id) ? "v" : "t") : /^\s*\(/.test(rest) ? "f" : "v";
+    return `<i class="${cls}">${id}</i>`;
   });
 }
 const LANG = { js: "JavaScript", javascript: "JavaScript", ts: "TypeScript", typescript: "TypeScript", py: "Python", python: "Python", java: "Java", sh: "Shell", bash: "Shell", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", c: "C", cpp: "C++", yaml: "YAML", yml: "YAML", md: "Markdown" };
