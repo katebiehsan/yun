@@ -11,9 +11,11 @@ function addDetail(list, d) {
 }
 
 /* totals wird laufend gefüllt (cost in Dollar, completion_tokens, searches), auch wenn abgebrochen wird.
-   tools: [{ def, run(args) → Text, quiet }]. Ruft das Modell nur "quiet"-Werkzeuge auf und hat schon
-   geantwortet, entfällt die Folgerunde: sie würde nur alles noch einmal senden und kosten. */
-export async function converse({ ask, body, tools = [], totals, onChunk, onRound, onTool, signal, maxRounds = 4 }) {
+   tools: [{ def, run(args) → Text, quiet, last }]. Ruft das Modell nur "quiet"-Werkzeuge auf und hat schon
+   geantwortet, entfällt die Folgerunde: sie würde nur alles noch einmal senden und kosten. "last" (PDF, Formular) beendet
+   den Zug auch ohne Text. Scheitert ein Werkzeug, gibt es die Folgerunde immer, damit das Modell es richten kann.
+   onWrite(name, zeichen): das Modell schreibt gerade am Aufruf (bei einem PDF der ganze Inhalt, das dauert). */
+export async function converse({ ask, body, tools = [], totals, onChunk, onRound, onTool, onWrite, signal, maxRounds = 4 }) {
   const messages = [...body.messages];
   const server = body.tools || [];
   let own = tools;
@@ -42,6 +44,7 @@ export async function converse({ ask, body, tools = [], totals, onChunk, onRound
           if (c.id) call.id = c.id;
           if (c.function?.name) call.function.name = c.function.name;
           if (c.function?.arguments) call.function.arguments += c.function.arguments;
+          if (call.function.name) onWrite?.(call.function.name, call.function.arguments.length);
         }
         onChunk(j);
       }, signal);
@@ -52,13 +55,14 @@ export async function converse({ ask, body, tools = [], totals, onChunk, onRound
     } finally { count(); }
     const mine = calls.filter((c) => c && own.some((t) => t.def.function.name === c.function.name));
     if (!mine.length || signal?.aborted) return;
-    const done = text.trim() && mine.every((c) => own.find((t) => t.def.function.name === c.function.name).quiet);
+    const toolOf = (c) => own.find((t) => t.def.function.name === c.function.name);
+    let done = mine.every((c) => toolOf(c).quiet) && (!!text.trim() || mine.every((c) => toolOf(c).last));
     messages.push({ role: "assistant", content: text || null, tool_calls: mine, ...(details.length ? { reasoning_details: details } : {}) });
     for (const c of mine) {
       let result;
       try { onTool?.(c.function.name, JSON.parse(c.function.arguments || "{}")); } catch {}
-      try { result = await own.find((t) => t.def.function.name === c.function.name).run(JSON.parse(c.function.arguments || "{}")); }
-      catch (e) { result = `Fehler: ${e?.message || e}`; }
+      try { result = await toolOf(c).run(JSON.parse(c.function.arguments || "{}")); }
+      catch (e) { result = `Fehler: ${e?.message || e}`; done = false; }
       messages.push({ role: "tool", tool_call_id: c.id, content: String(result) });
     }
     if (done) return;

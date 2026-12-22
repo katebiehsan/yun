@@ -29,7 +29,7 @@ ready.then(() => { resumeJobs(); startSync(); });
 
 /* Kein Zoom mit zwei Fingern: Safari ignoriert user-scalable, darum zusätzlich die Gesten abfangen */
 for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, (e) => e.preventDefault());
-document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });       /* Präferenzen, Profil, Notizen */
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 window.__yun = { MODELS, state: () => ({ choice: S.choice, busy: jobs.size > 0 }) };
 /* Schneller Start: Dateien kommen aus dem Speicher des Geräts, im Hintergrund wird nachgeladen.
    Gibt es eine neue Version, erscheint eine leise Zeile links in der Kreisreihe; ein Tipp lädt sie. */
@@ -39,6 +39,9 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   $("hints").prepend(updLine);
   updLine.addEventListener("click", () => location.reload());
   let upd = 0;
+  /* PDF-Bausteine in Ruhe vorab in den Speicher legen: das erste PDF wartet sonst auf rund 5 MB Download */
+  const vorab = () => navigator.serviceWorker.controller?.postMessage("pdf-vorab");
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(vorab) : vorab()), 6000);
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data !== "aql-update" || updLine.dataset.ready) return;
     clearTimeout(upd);

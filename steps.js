@@ -1,6 +1,6 @@
 /* Etappen-Anzeige: zeigt, was Yún gerade tut, und danach als Zeile über der Antwort, was es getan hat.
    Es zählen nur echte Ereignisse (Nachdenken, Werkzeuge, Schreiben), nichts Geplantes oder Erfundenes. */
-import { spinner, feed } from "./think3d.js";
+import { spinner } from "./think3d.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const BASIC = new Set(["Denkt nach", "Schreibt Antwort"]);   /* nur diese beiden: keine Zeile nach der Antwort, das wäre jedes Mal dasselbe */
@@ -27,7 +27,7 @@ export function runStatus(root, first) {
   root.innerHTML = `<details class="steps live"><summary>${spinner()}<span class="lbl"></span><span class="tm"></span></summary><div class="rows"></div></details><div class="rb"></div>`;
   root._rb = root.querySelector(".rb");
   const lbl = root.querySelector(".lbl"), tm = root.querySelector(".tm"), box = root.querySelector(".rows");
-  const t0 = performance.now(), list = [], dot = root.querySelector("canvas.think3d");
+  const t0 = performance.now(), list = [];
   let cur = null;
   const close = (now) => { if (!cur) return; const last = list[list.length - 1]; const ms = now - cur.t;
     if (last && last[0] === cur.l) last[1] += ms; else list.push([cur.l, ms]); };
@@ -47,8 +47,8 @@ export function runStatus(root, first) {
   set(first);
   return {
     set,
-    /* Text ist angekommen: das Zeichen füllt sich */
-    beat(chars) { feed(dot, chars); },
+    /* Zusatz zum laufenden Schritt (Seite 3 von 40, Zeilen …), ohne neuen Schritt und ohne Animation */
+    note(text) { if (cur) lbl.textContent = text ? `${cur.l} · ${text}` : cur.l; },
     stop() { clearInterval(timer); },
     /* Für die fertige Antwort: nur wenn mehr als Nachdenken und Schreiben passiert ist */
     result() {
@@ -64,11 +64,11 @@ export function toolLabel(name) {
   return ({
     projekt_lesen: "Liest im Projekt nach",
     skill_laden: "Lädt einen Skill",
-    pdf_erstellen: "Erstellt PDF",
+    pdf_erstellen: "Schreibt PDF",
     bild_erstellen: "Erstellt Bild",
     seite_lesen: "Liest eine Webseite",
     web_recherche: "Recherchiert im Web",
-    formular_erstellen: "Erstellt Formular",
+    formular_erstellen: "Schreibt Formular",
     chats_durchsuchen: "Durchsucht alte Chats",
     merken: "Merkt sich etwas", widget_regeln: "Liest die Widget-Regeln", gedaechtnis_lesen: "Liest im Gedächtnis nach",
   })[name] || "Nutzt ein Werkzeug";

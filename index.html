@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg?v=104" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=104">
 <!-- Einzige Stelle für die Version: der Name "aql-build" bleibt, weil schon installierte Service Worker genau dieses Meta lesen -->
-<meta name="aql-build" content="5.45.0">
+<meta name="aql-build" content="5.47.0">
 <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1206x2622.png">
 <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1320x2868.png">
 <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="splash/1179x2556.png">
@@ -71,6 +71,7 @@
 <link rel="modulepreload" href="worker.js">
 <link rel="modulepreload" href="sync.js">
 <link rel="modulepreload" href="pdf.js">
+<link rel="modulepreload" href="pdfformat.js">
 <link rel="modulepreload" href="forms.js">
 <link rel="modulepreload" href="chatmenu.js">
 <link rel="modulepreload" href="photo.js">
@@ -89,6 +90,7 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="sf-add" viewBox="2 2 20 20" overflow="visible"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M12 5V19M5 12H19"/></g></symbol>
+<symbol id="sf-minus" viewBox="2 2 20 20" overflow="visible"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M5 12H19"/></g></symbol>
 <symbol id="sf-cloud" viewBox="2 2 20 20" overflow="visible"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M7.300 18.600A4.300 4.300 0 0 1 6.800 10.050A5.500 5.500 0 0 1 17.400 9.700A4.500 4.500 0 0 1 16.900 18.600Z"/></g></symbol>
 <symbol id="sf-arrow-clockwise" viewBox="2 2 20 20" overflow="visible"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path vector-effect="non-scaling-stroke" d="M19.2 12.6A7.3 7.3 0 1 1 16.9 6.9L19.2 9M19.4 4.2V9.2H14.4"/></g></symbol>
 <symbol id="sf-arrow-down" viewBox="0 0 55.73046875 73.197265625"><path transform="scale(1,-1) translate(0,-73.197265625)" d="M 27.865234375,62.6484375 Q 28.767578125,62.6484375 29.3583984375,62.068359375 Q 29.94921875,61.48828125 29.94921875,60.5859375 L 29.94921875,22.794921875 L 29.712890625,14.99609375 L 28.4453125,15.447265625 L 37.533203125,25.30859375 L 45.16015625,32.849609375 Q 45.439453125,33.107421875 45.826171875,33.2578125 Q 46.212890625,33.408203125 46.642578125,33.408203125 Q 47.501953125,33.408203125 48.08203125,32.8173828125 Q 48.662109375,32.2265625 48.662109375,31.345703125 Q 48.662109375,30.5078125 48.017578125,29.841796875 L 29.43359375,11.2578125 Q 29.08984375,10.9140625 28.6923828125,10.7314453125 Q 28.294921875,10.548828125 27.865234375,10.548828125 Q 27.435546875,10.548828125 27.0380859375,10.7314453125 Q 26.640625,10.9140625 26.296875,11.2578125 L 7.712890625,29.841796875 Q 7.068359375,30.5078125 7.068359375,31.345703125 Q 7.068359375,32.2265625 7.6484375,32.8173828125 Q 8.228515625,33.408203125 9.087890625,33.408203125 Q 9.517578125,33.408203125 9.904296875,33.2578125 Q 10.291015625,33.107421875 10.5703125,32.849609375 L 18.197265625,25.30859375 L 27.263671875,15.447265625 L 26.017578125,14.99609375 L 25.78125,22.794921875 L 25.78125,60.5859375 Q 25.78125,61.48828125 26.3720703125,62.068359375 Q 26.962890625,62.6484375 27.865234375,62.6484375 Z" fill="currentColor" stroke="currentColor" style="stroke-width:var(--ic-b,2)"/></symbol>

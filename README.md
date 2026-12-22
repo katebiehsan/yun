@@ -32,10 +32,14 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen; Dateien bleiben auf dem Gerät |
 | `halten.js` | Halten im Eingabefeld wie in Claude: Plus öffnet die Fotoauswahl, der Sprechkreis nimmt auf, solange du hältst |
 | `tableiste.js` | Tableiste wie in Claude: Drücken, Wischen (Pille, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
-| `uni.js` | Tab „Uni“: Statuszeile, Jetzt lernen (50/10), nächste Frist, fällige Karten, Woche, Module (Projekte mit Uni-Schalter) |
+| `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
 | `db.js`, `files.js` | Chats und Dateien in IndexedDB |
+| `pdf.js`, `pdfbau.js`, `pdfworker.js` | PDF erstellen: Auftrag und Werkzeug, Bau aus Markdown, eigener Thread dafür |
+| `pdfformat.js`, `pdfpanel.js` | Format (Ränder, Schrift, Größe, Abstand …) und die Leiste dafür in der Vorschau |
+| `pdfview.js` | PDF-Vorschau: zeichnet nur Seiten in Sichtweite |
+| `widgets.js` | Zeichnungen (```` ```svg ````, erscheinen beim Schreiben) und Widgets zum Bedienen |
 | `sw.js` | Service Worker: startet aus dem Speicher, lädt neue Fassungen im Hintergrund vor |
 
 Die Module hängen gegenseitig voneinander ab (zum Beispiel braucht das Streaming die Seitenleiste und umgekehrt). Darum läuft Code, der beim Laden etwas starten würde, in je einer `start…()`-Funktion, die `app.js` aufruft, sobald alle Module geladen sind.

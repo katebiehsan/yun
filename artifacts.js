@@ -1,10 +1,10 @@
 /* Artefakte: gesicherte Antworten und längerer Code aus den Chats. */
 import { el, row, group, foot, emptyState, openPage, closePage, confirmRow, anchorMenu, askText, toast, icon } from "./ui.js";
 import { getKv, setKv, watchKv } from "./db.js";
-import { widgetDoc, widgetId, widgetTitle } from "./widgets.js";
+import { widgetDoc, widgetId, widgetTitle, diaTitle, diaSrc } from "./widgets.js";
 
 const MAX_ROWS = 100;
-const EXT = { java: "java", python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", html: "html", css: "css", json: "json", sql: "sql", c: "c", cpp: "cpp", kotlin: "kt", haskell: "hs", bash: "sh", sh: "sh", xml: "xml", markdown: "md", md: "md" };
+const EXT = { java: "java", python: "py", py: "py", javascript: "js", js: "js", typescript: "ts", html: "html", css: "css", json: "json", sql: "sql", svg: "svg", c: "c", cpp: "cpp", kotlin: "kt", haskell: "hs", bash: "sh", sh: "sh", xml: "xml", markdown: "md", md: "md" };
 const strip = (t) => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
 
 function codeBlocks(text) {
@@ -13,12 +13,14 @@ function codeBlocks(text) {
     const code = m[2].replace(/\n$/, ""), lang = m[1].toLowerCase();
     const html = lang === "html" || /^\s*(<!doctype html|<html)/i.test(code);
     if (lang === "karten") continue;                       /* Karteikarten stehen in der Kartei, nicht hier */
-    if (lang === "widget" || html || code.split("\n").length >= 8) out.push({ lang: lang === "widget" ? "widget" : html ? "html" : lang, code });
+    const svg = /^\s*(<\?xml[^\n]*\n)?\s*<svg[\s>]/i.test(code);
+    if (lang === "widget" || svg || html || code.split("\n").length >= 8) out.push({ lang: lang === "widget" ? "widget" : svg ? "svg" : html ? "html" : lang, code });
   }
   return out;
 }
 function titleOf(text, lang) {
   if (lang === "widget") return widgetTitle(text);
+  if (lang === "svg") return diaTitle(text);
   if (lang === "html") return text.match(/<title>([^<]{1,80})<\/title>/i)?.[1].trim() || "HTML-Seite";
   const line = text.split("\n").map((l) => l.trim()).find((l) => l && !/^(\/\/|\/\*|#!|import |package |```)/.test(l)) || "";
   return line.replace(/^#+\s*/, "").replace(/\*\*|`/g, "").replace(/\s*\{$/, "").slice(0, 60) || (lang === undefined ? "Antwort" : "Code");
@@ -79,7 +81,7 @@ export function createArtifacts(app) {
       group(
         row({ lead: "document-on-document", title: "Kopieren", cls: "act", onClick: () => copyText(item.text).then((ok) => say(ok ? "Kopiert." : "Kopieren ging nicht.")) }),
         row({ lead: "square-and-arrow-up", title: "Teilen", cls: "act", onClick: () => share(item).then(say) }),
-        item.lang === "html" || item.lang === "widget" ? row({ lead: "eye", title: item.lang === "widget" ? "Öffnen" : "Vorschau", cls: "act", onClick: () => preview(item) }) : null,
+        ["html", "widget", "svg"].includes(item.lang) ? row({ lead: "eye", title: item.lang === "html" ? "Vorschau" : "Öffnen", cls: "act", onClick: () => preview(item) }) : null,
         stored ? null : row({ lead: "bookmark", title: "Dauerhaft sichern", cls: "act", onClick: () => keep(item).then((s) => show(s), (e) => say(e.message)) }),
         chat ? row({ lead: "message", title: "Zum Chat", chevron: true, onClick: () => { closePage(); app.openChat(chat.id); } }) : null,
       ),
@@ -89,6 +91,7 @@ export function createArtifacts(app) {
     ]);
   }
   function preview(item) {
+    if (item.lang === "svg") { openPage(item.title, [el("img.dia", { src: diaSrc(item.text), alt: item.title })], { back: () => show(item) }); return; }
     const w = item.lang === "widget";
     const frame = el(w ? "iframe.art-frame.wdg.full" : "iframe.art-frame", { sandbox: "allow-scripts", title: item.title, "data-wid": w ? widgetId(item.text) : undefined });
     frame.srcdoc = w ? widgetDoc(item.text) : previewDoc(item.text);
@@ -103,8 +106,8 @@ export function createArtifacts(app) {
   const KINDS = [["alle", "Alle"], ["karten", "Karten"], ["widgets", "Widgets"], ["texte", "Texte"], ["code", "Code"]];
   const SORTS = [["neu", "Neueste zuerst"], ["name", "Name"]];
   const LEAD = { karten: "rectangle-stack", widgets: "play", texte: "bookmark", code: "text-document", summ: "text-bubble" };
-  const catOf = (x) => (x.lang === "widget" ? "widgets" : x.kind === "text" ? "texte" : "code");
-  const typeOf = (x) => (x.lang === "widget" ? "Widget" : x.kind === "text" ? "Antwort" : x.lang || "Code");
+  const catOf = (x) => (x.lang === "widget" || x.lang === "svg" ? "widgets" : x.kind === "text" ? "texte" : "code");
+  const typeOf = (x) => (x.lang === "widget" ? "Widget" : x.lang === "svg" ? "Zeichnung" : x.kind === "text" ? "Antwort" : x.lang || "Code");
   function age(ts) {
     const m = Math.max(0, (Date.now() - ts) / 6e4);
     if (m < 1) return "jetzt";
@@ -257,10 +260,10 @@ export function createArtifacts(app) {
     document.body.dataset.alay = layout;
     const pname = (id) => app.projectName?.(id) || "";
     const lines = (t) => { const n = t.split("\n").length; return `${n} ${n === 1 ? "Zeile" : "Zeilen"}`; };
-    const open = (x) => () => (x.lang === "widget" && !x.id ? preview(x) : show(x));
+    const open = (x) => () => ((x.lang === "widget" || x.lang === "svg") && !x.id ? preview(x) : show(x));
     const all = [
-      ...saved.map((s) => ({ key: s.id, title: s.title, cat: catOf(s), type: typeOf(s), ts: s.ts, pin: !!s.pin, folder: s.folder || "", saved: s, open: open(s), sub: s.kind === "code" && s.lang !== "widget" ? `${typeOf(s)} · ${lines(s.text)}` : "" })),
-      ...fromChats().map((f, i) => ({ key: `c${i}`, title: f.title, cat: catOf(f), type: typeOf(f), ts: f.ts, folder: "", saved: null, item: f, open: open(f), sub: [f.lang === "widget" ? "Widget" : `${typeOf(f)} · ${lines(f.text)}`, pname(f.pid)].filter(Boolean).join(" · ") })),
+      ...saved.map((s) => ({ key: s.id, title: s.title, cat: catOf(s), type: typeOf(s), ts: s.ts, pin: !!s.pin, folder: s.folder || "", saved: s, open: open(s), sub: s.kind === "code" && s.lang !== "widget" && s.lang !== "svg" ? `${typeOf(s)} · ${lines(s.text)}` : "" })),
+      ...fromChats().map((f, i) => ({ key: `c${i}`, title: f.title, cat: catOf(f), type: typeOf(f), ts: f.ts, folder: "", saved: null, item: f, open: open(f), sub: [f.lang === "widget" || f.lang === "svg" ? typeOf(f) : `${typeOf(f)} · ${lines(f.text)}`, pname(f.pid)].filter(Boolean).join(" · ") })),
     ];
     if (!openFolder) {
       for (const d of app.decks?.() || []) all.push({ key: `d${d.name}`, title: d.name, cat: "karten", type: "Karten", ts: 0, folder: "", fixed: "deck", open: d.open, sub: `${d.total} Karten · ${d.due ? `${d.due} fällig` : "nichts fällig"}` });

@@ -1,6 +1,6 @@
 /* Widgets: Das Modell schreibt einen Block ```widget mit eigenständigem HTML, CSS und JS.
    Yún zeigt ihn in einem abgeschotteten iframe: eigene Herkunft, kein Netz, kein Zugriff auf Yún.
-   Die Gestaltungsregeln gehen nicht mit jeder Frage mit; das Modell lädt sie bei Bedarf (widget_regeln). */
+   Einfache Zeichnungen kommen als Block ```svg: ohne Skript, als Bild gezeigt, und schon während das Modell schreibt. */
 import { getKv, setKv } from "./db.js";
 const KEY = "aql.widgets";
 export const widgetsOn = () => { try { return localStorage.getItem(KEY) !== "0"; } catch { return true; } };
@@ -10,7 +10,7 @@ const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</
 /* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, Höhe und Fehler an Yún melden */
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
-<style>:root{color-scheme:dark;--ink:#e3e3e3;--text-2:#8e8e8e;--line:#38383a;--card:#1c1c1e;--raised:#2c2c2e;--mark:#f0f0f0;--ease:cubic-bezier(.23,1,.32,1)}
+<style>:root{color-scheme:dark;--ink:#ededed;--text-2:#a1a1a1;--line:#2e2e2e;--card:#0a0a0a;--raised:#1a1a1a;--mark:#ededed;--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--ink);font:400 1rem/1.5 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{position:relative;padding:12px}button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
 button:active{transform:scale(.97)}input,select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
@@ -30,8 +30,36 @@ const unesc = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp
 export function widgetId(code) { let h = 0x811c9dc5; for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 0x01000193); } return `w${(h >>> 0).toString(36)}`; }
 export function widgetFrame(escapedCode, live) {
   if (live) return `<div class="wdg-wait">Baut ein Widget …</div>`;
-  return `<iframe class="wdg" sandbox="allow-scripts" title="Widget" loading="lazy" data-wid="${widgetId(unesc(escapedCode))}" srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
+  return `<iframe class="wdg" sandbox="allow-scripts" title="Widget" data-wid="${widgetId(unesc(escapedCode))}" srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
 }
+/* ---------- Zeichnungen (```svg) ----------
+   Gezeigt als <img>: darin laufen keine Skripte und nichts wird nachgeladen, egal was das Modell schreibt. */
+const DIA_STYLE = "<style>:root{--ink:#ededed;--text-2:#a1a1a1;--line:#454545;--card:#0a0a0a;--raised:#1a1a1a;--mark:#ededed;color:#ededed}text{font-family:-apple-system,system-ui,sans-serif;fill:#e3e3e3}</style>";
+/* Unfertiges SVG zeigbar machen: bis zum letzten ganzen Tag nehmen und schließen, was noch offen ist */
+export function healSvg(code) {
+  const from = code.search(/<svg[\s>]/i); if (from < 0) return "";
+  let s = code.slice(from).replace(/<!--[\s\S]*?(-->|$)/g, "");
+  s = s.slice(0, s.lastIndexOf(">") + 1);
+  const styleAt = s.lastIndexOf("<style"); if (styleAt > s.lastIndexOf("</style")) s = s.slice(0, styleAt);
+  const open = [];
+  for (const m of s.matchAll(/<(\/?)([a-zA-Z][\w:-]*)(?:"[^"]*"|'[^']*'|[^'">])*?(\/?)>/g)) {
+    if (m[1]) { const i = open.lastIndexOf(m[2]); if (i >= 0) open.length = i; } else if (!m[3]) open.push(m[2]);
+  }
+  if (!/<svg/i.test(s)) return "";
+  s += open.reverse().map((t) => `</${t}>`).join("");
+  s = s.replace(/&(?!#?\w+;)/g, "&amp;").replace(/&nbsp;/g, "\u00a0");   /* sonst ist es kein gültiges XML */
+  if (!/\sxmlns=/.test(s)) s = s.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return s.replace(/^<svg(?:"[^"]*"|'[^']*'|[^'">])*>/i, (tag) => tag + DIA_STYLE);
+}
+export const diaSrc = (code) => { const s = healSvg(code); return s ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}` : ""; };
+/* Seitenverhältnis aus der viewBox: der Platz steht sofort fest, nichts springt */
+export function diaRatio(code) { const m = code.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i); return m && +m[1] && +m[2] ? `${m[1]} / ${m[2]}` : ""; }
+export const diaTitle = (code) => (code.match(/<title>([^<]{1,80})<\/title>/i)?.[1] || code.match(/<text[^>]*>([^<]{2,60})/i)?.[1] || "Zeichnung").trim();
+export function diaFrame(escapedCode) {
+  const code = unesc(escapedCode), src = diaSrc(code), ratio = diaRatio(code);
+  return src ? `<img class="dia" alt="${attr(diaTitle(code))}" decoding="sync"${ratio ? ` style="aspect-ratio:${ratio}"` : ""} src="${attr(src)}">` : "";
+}
+
 /* Ganzes Dokument für die Vorschau in den Artefakten (Code ist hier nicht maskiert) */
 export const widgetDoc = (code) => `${HEAD}${code}`;
 export const widgetTitle = (code) => (code.match(/<!--\s*Titel:\s*([^>]{1,80}?)\s*-->/i)?.[1] || code.match(/<h[1-3][^>]*>([^<]{1,80})<\/h[1-3]>/i)?.[1] || "Widget").trim();
@@ -60,27 +88,9 @@ addEventListener("message", (e) => {
   }
 });
 
-export const WIDGET_PROMPT = "Widgets: Wenn ein Diagramm, eine Animation oder etwas zum Ausprobieren (Rechner, Regler, Ablauf zum Durchklicken) die Erklärung klar verbessert, kannst du in der Antwort einen Codeblock mit der Sprache widget schreiben. Er enthält eigenständiges HTML mit <style> und <script>, ohne Netz und ohne externe Dateien. Lade vorher einmal die Regeln mit widget_regeln. Nur, wenn es wirklich hilft; Text bleibt der Normalfall.";
-
-const RULES = `Regeln für Widgets in Yún:
-- Ein Block: \`\`\`widget … \`\`\`. Darin nur der Inhalt von <body> plus <style> und <script>. Kein <html>, <head>, kein Doctype.
-- Kein Netz: keine CDNs, keine Bilder von außen, kein fetch. Alles inline. Diagramme als <svg> oder <canvas>.
-- Hintergrund transparent. Farben über die CSS-Variablen: --ink (Text), --text-2 (Nebentext), --line (Linien, Rahmen), --card und --raised (Flächen), --mark (einzige Akzentfarbe, sparsam). Keine anderen Farben, keine Verläufe, keine Schatten.
-- Schrift: erbt die Systemschrift. Überschriften 600, Text 400. Keine Großbuchstaben-Beschriftungen.
-- Breite 100 %, Höhe ergibt sich aus dem Inhalt (keine festen Höhen über 600px, keine vh-Einheiten). Touch-Ziele mindestens 44px. Abstände aus 4, 8, 12, 16, 24, 32 px.
-- Bewegung: transform und opacity, 150–250 ms, cubic-bezier(.23,1,.32,1). Bei prefers-reduced-motion nur Opazität.
-- Kein alert, prompt, confirm, keine Formulare, die etwas absenden. Kein localStorage.
-- Erste Zeile: <!-- Titel: kurzer Name --> (so heißt das Widget in den Artefakten).
-- Soll sich das Widget Eingaben merken (Rechner, Listen, Fortschritt): yun.save(daten) speichert ein JSON-fähiges Objekt, yun.onLoad((daten) => …) liefert es beim nächsten Öffnen (null, wenn noch nichts gespeichert ist).
-- Beschriftungen auf Deutsch. Kurz halten: lieber ein klares Element als viele.
-- Für Java-Themen: Code im Widget nur als Text anzeigen; ausführen kann das Widget nur JavaScript.
-- Nach dem Block kurz in Worten sagen, was man im Widget sieht oder tun kann.`;
-
-export function widgetTool() {
-  if (!widgetsOn()) return [];
-  return [{
-    quiet: false,
-    def: { type: "function", function: { name: "widget_regeln", description: "Lädt die Gestaltungsregeln für Widgets. Einmal aufrufen, bevor du einen widget-Block schreibst.", parameters: { type: "object", properties: {} } } },
-    run: async () => RULES,
-  }];
-}
+/* Steht in jeder Frage mit drin (rund 450 Tokens). Früher holte das Modell die Regeln erst über ein Werkzeug: das kostete vor jeder
+   Zeichnung eine ganze zusätzliche Runde samt neuem Nachdenken. */
+export const WIDGET_PROMPT = `Veranschaulichen: Hilft ein Bild der Erklärung klar, zeichne es direkt in die Antwort. Text bleibt der Normalfall. Plane die Gestaltung nicht lange, schreib sofort los. Nimm immer die einfachste Form:
+1. Ablauf, Aufbau, Vergleich, Zusammenhang, Kurve: Codeblock mit der Sprache svg. Er erscheint schon beim Schreiben. Ein vollständiges <svg viewBox="0 0 360 H"> ohne width und height, höchstens etwa 30 Elemente, nur Formen und <text> (ab 12 px, Zeilen von Hand umbrechen, nichts überlappt), kein <script>, kein <foreignObject>, keine Bilder. Reihenfolge von oben nach unten.
+2. Nur wenn man etwas bedienen soll (Rechner, Regler, Schritte zum Durchklicken, Animation): Codeblock mit der Sprache widget. Eigenständiges HTML für den <body> mit <style> und <script>, ohne Netz, ohne externe Dateien. Kurz halten, möglichst unter 80 Zeilen. Erste Zeile <!-- Titel: kurzer Name -->. Breite 100 %, keine vh-Einheiten, Touch-Ziele ab 44 px, kein alert, kein localStorage. Merken: yun.save(objekt), beim Öffnen yun.onLoad((objekt oder null) => …).
+Farben in beiden nur über var(--ink) Text, var(--text-2) Nebentext, var(--line) Linien, var(--card) und var(--raised) Flächen, var(--mark) Akzent (Text darauf in var(--card)); Hintergrund durchsichtig, keine Verläufe, keine Schatten. Beschriftung deutsch. Danach höchstens ein Satz dazu.`;

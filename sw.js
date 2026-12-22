@@ -3,7 +3,7 @@
    lädt der Hintergrund sie komplett vor, meldet "aql-update" und schaltet erst beim nächsten Öffnen um.
    Bibliotheken ändern sich nie und liegen in einem eigenen, dauerhaften Speicher. */
 const META = "aql-meta", VENDOR = "aql-vendor";
-const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "camera.js", "breit.js", "tableiste.js", "halten.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "memory.js", "models.js", "pdf.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "kalender.js", "kartei.js", "tag.js", "wischen.js", "leiste.js", "erkennen.js", "papierkorb.js", "archiv.js"];
+const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "camera.js", "breit.js", "tableiste.js", "halten.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "memory.js", "models.js", "pdf.js", "pdfbau.js", "pdfworker.js", "pdfformat.js", "pdfpanel.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "kalender.js", "kartei.js", "tag.js", "wischen.js", "leiste.js", "erkennen.js", "papierkorb.js", "archiv.js"];
 let active = null;
 
 const scope = (p) => new URL(p, self.registration.scope).href;
@@ -23,11 +23,11 @@ const fetchFresh = (url) => fetch(url, { cache: "no-cache", credentials: "same-o
 async function prefetch(build, indexRes) {
   const cache = await caches.open(name(build));
   await cache.put(scope("index.html"), indexRes);
-  for (const f of FILES) {
+  await Promise.all(FILES.map(async (f) => {
     const res = await fetchFresh(scope(f));
     if (!res.ok) throw new Error(f);
     await cache.put(scope(f), res);
-  }
+  }));
   await setKey("pending", build);
   tell();
 }
@@ -52,6 +52,16 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+/* PDF-Bausteine vorab holen (app.js meldet sich in einer ruhigen Minute); liegt schon alles da, passiert nichts */
+const PDF = ["pdfjs/pdf.min.mjs", "pdfjs/pdf.worker.min.mjs", "pdfmake/pdfmake.min.js", "pdfmake/Inter-Regular.ttf", "pdfmake/Inter-SemiBold.ttf", "pdfmake/Inter-Italic.ttf"];
+self.addEventListener("message", (e) => {
+  if (e.data !== "pdf-vorab") return;
+  e.waitUntil((async () => {
+    const v = await caches.open(VENDOR);
+    for (const f of PDF) { const u = scope(`vendor/${f}`); if (!(await v.match(u))) { const r = await fetch(u); if (r.ok) await v.put(u, r); } }
+  })().catch(() => {}));
+});
 
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);

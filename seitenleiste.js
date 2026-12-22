@@ -129,10 +129,17 @@ export function markSeen() {
   for (const c of fresh) c.unread = "seen";
   persist(...fresh); renderList();
 }
+/* Neu gebaut wird die Liste nur, wenn sich an ihr etwas geändert hat. Beim Öffnen der Leiste (auch per Wischen) entstanden sonst
+   jedes Mal alle Zeilen neu, genau in dem Moment, in dem die Bewegung losgeht. */
+let listSig = "";
 export function renderList() {
   $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread === true && !c.archived && !c.temp));
   const q = $("dQuery").value.trim().toLowerCase(), list = $("dList");
   const rows = S.chats.filter((c) => !c.archived && (c.messages.length || (S.cur && S.cur.id === c.id))).filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)));
+  const homeName = (c) => (c.project && projects?.get(c.project)?.name) || "";
+  const sig = JSON.stringify([q, S.cur?.id, store.get("aql.pins"), rows.map((c) => [c.id, c.title, !!c.pinned, !!c.unread, homeName(c)])]);
+  if (sig === listSig && !list.querySelector(".swa,.swr")) return;
+  listSig = sig;
   list.innerHTML = rows.length ? "" : `<p class="d-none">${q ? "Nichts gefunden" : "Noch keine Chats"}</p>`;
   /* Angepinnte stehen oben, unter eigener Überschrift */
   const pinned = rows.filter((c) => c.pinned), others = rows.filter((c) => !c.pinned);
@@ -146,16 +153,17 @@ export function renderList() {
     fold.appendChild(document.createElement("div")).inert = !open;
     list.appendChild(fold);
   }
+  const rest = document.createDocumentFragment();
   for (const c of [...pinned, ...others]) {
-    if (pinned.length && c === others[0]) list.insertAdjacentHTML("beforeend", '<p class="d-label">Zuletzt verwendet</p>');
+    if (pinned.length && c === others[0]) rest.append(Object.assign(document.createElement("p"), { className: "d-label", textContent: "Zuletzt verwendet" }));
     const b = document.createElement("button");
     b.className = "d-row"; b.dataset.id = c.id;
     if (S.cur && S.cur.id === c.id) b.setAttribute("aria-current", "true");
-    const home = c.project && projects.get(c.project);
-    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`Projekt ${home.name}`)}"><use href="#sf-square-stack"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
-    b.addEventListener("click", () => openChat(c.id));
-    (c.pinned ? fold.firstChild : list).appendChild(b);
+    const home = homeName(c);
+    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`Projekt ${home}`)}"><use href="#sf-square-stack"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
+    (c.pinned ? fold.firstChild : rest).appendChild(b);
   }
+  list.append(rest);
 }
 /* Angepinnt: Tipp auf die Überschrift klappt die Liste ein und aus, der Zustand bleibt */
 function togglePins() {
@@ -180,6 +188,30 @@ function noteLine(cls, html) {
 const label = (k) => { const m = MODELS[k]; return m ? `${m.short}${m.ver ? " " + m.ver : ""}` : k; };
 export const switchLine = (now) => noteLine("wechsel", `Zu ${esc(label(now))} gewechselt`);
 export const squeezeLine = () => noteLine("sq", "Chat komprimiert");
+const FIRST = 12;
+let flushOlder = null;
+/* Für alles, was den ganzen Chat braucht (Suche): fehlende ältere Nachrichten sofort einsetzen */
+export const wholeChat = () => flushOlder?.();
+/* Nachrichten from bis to als Fragment; Modellwechsel richtet sich nach allem, was davor steht */
+function drawMsgs(c, from, to) {
+  const out = document.createDocumentFragment();
+  let lastModel = "", lastUser = null;
+  c.messages.forEach((m, i) => {
+    if (i >= to) return;
+    const bot = m.role === "assistant" && !m.pending, k = bot ? modelOf(m) : "", swap = k && lastModel && k !== lastModel;
+    if (k) lastModel = k;
+    if (i < from) return;
+    if (bot && lastUser) {
+      if (swap) lastUser.before(switchLine(k));
+      if (m.squeezed) lastUser.before(squeezeLine());
+    }
+    const node = (cls, html) => { const n = document.createElement("div"); n.className = `msg ${cls}`; n.innerHTML = html; return n; };
+    if (m.role === "user") { lastUser = node("user", esc(m.content)); showSent(lastUser, m); out.append(lastUser); }
+    else if (m.pending && jobs.get(c)?.bot) out.append(jobs.get(c).bot);   /* läuft noch: live weiter zeigen */
+    else out.append(decorate(node("bot", botHtml(m)), m, c));
+  });
+  return out;
+}
 export function openChat(id) {
   const c = S.chats.find((x) => x.id === id); if (!c) return;
   saveText();
@@ -192,17 +224,24 @@ export function openChat(id) {
   chat.classList.add("still");
   chat.innerHTML = "";
   adoptFiles(c);
-  let lastModel = "", lastUser = null;
-  for (const m of c.messages) {
-    if (m.role === "assistant" && !m.pending) {
-      const k = modelOf(m);
-      if (k && lastModel && k !== lastModel && lastUser) lastUser.before(switchLine(k, lastModel));
-        if (m.squeezed && lastUser) lastUser.before(squeezeLine());
-      if (k) lastModel = k;
-    }
-    if (m.role === "user") { lastUser = add("user", esc(m.content)); showSent(lastUser, m); }
-    else if (m.pending && jobs.get(c)?.bot) chat.appendChild(jobs.get(c).bot);   /* läuft noch: live weiter zeigen */
-    else decorate(add("bot", botHtml(m)), m, c);
+  /* Erst der Schluss, den du siehst, dann im nächsten Atemzug der Rest darüber: lange Chats öffnen so schnell wie kurze */
+  flushOlder = null;
+  const start = (i) => { while (i > 0 && c.messages[i].role !== "user") i--; return i; };   /* Frage und Antwort bleiben zusammen */
+  const cut = c.messages.length > FIRST + 6 ? start(c.messages.length - FIRST) : 0;
+  chat.append(drawMsgs(c, cut, c.messages.length));
+  if (cut) {
+    let at = cut;
+    const more = (all) => {
+      if (S.cur !== c || !at) { flushOlder = null; return; }
+      const from = all ? 0 : start(Math.max(0, at - 24)), part = drawMsgs(c, from, at), before = chat.scrollHeight, top = chat.scrollTop, stay = !S.stick;
+      for (const n of part.children) n.style.transition = "none";
+      chat.prepend(part); at = from;
+      if (stay && chat.scrollTop === top) chat.scrollTop = top + chat.scrollHeight - before;   /* Browser ohne Scroll-Anker: selbst nachrücken */
+      else if (!stay) toBottom(true);
+      if (at) setTimeout(more, 0); else flushOlder = null;
+    };
+    flushOlder = () => more(true);
+    requestAnimationFrame(() => setTimeout(more, 30));
   }
   if (c.error) { add("error", esc(c.error)); delete c.error; }
   if (isWide()) closePage();
@@ -290,12 +329,21 @@ export function setDrawer(on) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
   document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); }
 }
+/* Tempo beim Loslassen: gezählt werden die letzten 100 ms. Über die ganze Geste gemittelt ging ein langsamer Anfang mit
+   schnellem Schluss nicht als Schnipsen durch. */
+export function tempo() {
+  const pts = [];
+  return {
+    add(v) { const t = performance.now(); pts.push([t, v]); while (pts.length > 2 && t - pts[0][0] > 100) pts.shift(); },
+    get() { if (pts.length < 2) return 0; const a = pts[0], b = pts[pts.length - 1]; return performance.now() - b[0] > 100 ? 0 : (b[1] - a[1]) / Math.max(8, b[0] - a[0]); },
+  };
+}
 let md = null;
 const drawer = document.getElementById("drawer");
 const endMd = () => {
   if (!md) return;
-  const v = -md.dx / Math.max(1, performance.now() - md.t), tap = Math.abs(md.dx) < 6;
-  drawer.style.transition = ""; drawer.style.transform = ""; const close = tap || -md.dx > 60 || v > 0.11; md = null;
+  const v = -md.v.get(), tap = Math.abs(md.dx) < 6;
+  drawer.style.transition = ""; drawer.style.transform = ""; const close = tap || (-md.dx > 60 && v > -.1) || v > 0.3; md = null;
   if (close) setDrawer(false);
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
@@ -311,7 +359,10 @@ export function startSeitenleiste() {
     setMenu(false); removeChat(S.cur);
   });
   $("menuBtn").addEventListener("click", () => setDrawer(!isDrawer()));
-  $("dQuery").addEventListener("input", renderList);
+  $("dList").addEventListener("click", (e) => { const b = e.target.closest(".d-row"); if (b) openChat(b.dataset.id); });   /* ein Lauscher statt einem je Zeile */
+  /* Die Suche geht durch alle Nachrichten: erst, wenn du kurz innehältst */
+  let suche = 0;
+  $("dQuery").addEventListener("input", () => { clearTimeout(suche); suche = setTimeout(renderList, S.chats.length > 60 ? 140 : 0); });
   /* Wischen an Chats in der Leiste: Archivieren und Anpinnen wie in der Claude-App */
   swipeRows($("dList"), { rowSel: ".d-row", actions: (r) => {
     const c = S.chats.find((x) => x.id === r.dataset.id);
@@ -321,8 +372,8 @@ export function startSeitenleiste() {
       { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },
     ];
   } });
-  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, t: performance.now(), dx: 0 }; main.setPointerCapture(e.pointerId); drawer.style.transition = "none"; });
-  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); drawer.style.transform = `translateX(${md.dx}px)`; });
+  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, dx: 0, v: tempo() }; main.setPointerCapture(e.pointerId); drawer.style.transition = "none"; });
+  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); md.v.add(md.dx); drawer.style.transform = `translateX(${md.dx}px)`; });
   main.addEventListener("pointerup", endMd); main.addEventListener("pointercancel", endMd);
   main.addEventListener("click", (e) => { if (isDrawer()) { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -342,7 +393,7 @@ export function startSeitenleiste() {
     const target = (m) => (m === "page" ? $("pBody") : drawer);
     edge.addEventListener("pointerdown", (e) => {
       if (g) return;                                  /* weitere Finger ignorieren */
-      g = { mode: modeNow(), x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, live: false, id: e.pointerId };
+      g = { mode: modeNow(), x: e.clientX, y: e.clientY, v: tempo(), dx: 0, live: false, id: e.pointerId };
       edge.setPointerCapture(e.pointerId);
     });
     edge.addEventListener("pointermove", (e) => {
@@ -357,6 +408,7 @@ export function startSeitenleiste() {
         t.style.transition = "none";
         if (g.mode === "drawer") { renderList(); t.style.visibility = "visible"; }
       }
+      g.v.add(dx);
       /* Die Leiste kommt von links: Weg = ihre Breite plus der Abstand zum Rand */
       const w = g.w = g.mode === "drawer" ? drawer.offsetWidth + drawer.offsetLeft : innerWidth;
       g.dx = Math.max(0, Math.min(dx, w)) + (dx > w ? (dx - w) * 0.35 : 0);
@@ -373,8 +425,8 @@ export function startSeitenleiste() {
         under?.closest("button, a, [role=button], input, textarea, label")?.click?.();
         return;
       }
-      const t = target(s.mode), v = s.dx / Math.max(1, performance.now() - s.t);
-      const go = s.dx > s.w * 0.35 || (v > 0.11 && s.dx > 24);
+      const t = target(s.mode), v = s.v.get();
+      const go = e.type === "pointerup" && ((s.dx > s.w * 0.35 && v > -.1) || (v > 0.3 && s.dx > 24));   /* zurückgeschnipst heißt: doch nicht */
       if (s.mode === "drawer") {
         if (go) setDrawer(true);
         t.style.transition = ""; t.style.transform = ""; t.style.visibility = "";
