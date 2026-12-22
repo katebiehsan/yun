@@ -32,7 +32,9 @@ body.drawer-open .drawer{visibility:visible;transition-delay:0s}
 /* Die Leiste blendet ein und wächst dabei leicht mit, Seite und Leiste laufen auf derselben Kurve. */
 body:not(.wide) .drawer{opacity:0;transform:scale(.95);transition:transform 350ms var(--ease-drawer),opacity 350ms var(--ease-drawer),visibility 0s 350ms}
 body:not(.wide).drawer-open .drawer{opacity:1;transform:none;transition-delay:0s}
-body:not(.wide) .main{border-radius:2.25rem;box-shadow:0 0 0 1px var(--line);transition:transform 350ms var(--ease-drawer)}
+/* Die Kante gibt es nur, solange die Seite zur Seite geschoben ist; in Ruhe wäre sie in den Ecken zu sehen. */
+body:not(.wide) .main{border-radius:2.25rem;box-shadow:0 0 0 1px transparent;transition:transform 350ms var(--ease-drawer),box-shadow 0s 350ms}
+body:not(.wide).drawer-open .main,body:not(.wide) .main.zieht{box-shadow:0 0 0 1px var(--line);transition-delay:0s}
 body:not(.wide) .main::after{transition:opacity 350ms var(--ease-drawer),visibility 0s 350ms}
 body:not(.wide).drawer-open .main::after{transition-delay:0s}
 body:not(.wide).drawer-open .main{transform:translateX(var(--dw));touch-action:none}
