@@ -20,17 +20,33 @@ export const memory = createMemory();
 
 export const emptyEl = $("empty");
 export const thinking = (label) => `<span class="thinking">${spinner()}<span>${label}</span></span>`;
-chat.addEventListener("scroll", () => { S.stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80; }, { passive: true });
-export const toBottom = (force) => { if (force || S.stick) chat.scrollTop = chat.scrollHeight; markJump(); };
-/* Pfeil nach unten, sobald du mehr als eine halbe Bildschirmhöhe hochgescrollt hast */
-function markJump() {
-  const b = $("jump"), on = chat.scrollHeight - chat.scrollTop - chat.clientHeight > chat.clientHeight / 2 && !!chat.querySelector(".msg");
-  b.classList.toggle("on", on); b.inert = !on;
+/* Pfeil nach unten, sobald du mehr als eine halbe Bildschirmhöhe hochgescrollt hast. Gemessen wird einmal je Bild, nicht je Ereignis:
+   jede Messung zwingt den Browser sonst mitten im Scrollen zu einem neuen Layout. */
+let measured = 0, jumpOn = null;
+function setJump(on) {
+  if (on === jumpOn) return;
+  const b = $("jump"); jumpOn = on; b.classList.toggle("on", on); b.inert = !on;
 }
-chat.addEventListener("scroll", markJump, { passive: true });
-/* Auch beim Wechsel oder Leeren des Chats neu prüfen: dort feuert oft kein Scroll-Ereignis, und der Pfeil bliebe aus dem vorigen Chat stehen */
-new MutationObserver(markJump).observe(chat, { childList: true });
-new ResizeObserver(markJump).observe(chat);
+function measure() {
+  measured = 0;
+  const left = chat.scrollHeight - chat.scrollTop - chat.clientHeight;
+  setJump(left > chat.clientHeight / 2 && !main.classList.contains("leer"));
+  return left;
+}
+const soon = () => { measured ||= requestAnimationFrame(measure); };
+chat.addEventListener("scroll", () => { S.stick = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80; soon(); }, { passive: true });
+export const toBottom = (force) => { if (force || S.stick) { chat.scrollTop = 1e7; setJump(false); } else soon(); };
+/* Beim Wechsel oder Leeren des Chats: leerer Chat und letzte Antwort als Klasse (statt :has im Stil), Pfeil neu prüfen */
+let lastMsg = null;
+function markMsgs() {
+  const all = chat.querySelectorAll(".msg.user,.msg.bot"), last = all[all.length - 1] || null;
+  main.classList.toggle("leer", !chat.querySelector(".msg"));
+  if (last !== lastMsg) { lastMsg?.classList.remove("last"); last?.classList.add("last"); lastMsg = last; }
+  soon();
+}
+new MutationObserver(markMsgs).observe(chat, { childList: true });
+new ResizeObserver(soon).observe(chat);
+markMsgs();
 $("jump").addEventListener("pointerdown", (e) => e.preventDefault());
 $("jump").addEventListener("click", () => {
   const last = [...chat.querySelectorAll(".msg.bot")].pop(), pad = parseFloat(getComputedStyle(chat).paddingTop) || 0;

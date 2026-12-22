@@ -1,12 +1,13 @@
 /* Wischen an Zeilen wie in der Claude-App (Aufnahme vom 15.12.2026): Die Zeile gleitet mit dem Finger nach links, rechts dahinter
    wachsen runde Knöpfe nacheinander ein, der rechte zuerst, jeder aus kleiner, blasser Gestalt. Loslassen rastet offen oder zu ein
-   (Schwelle oder Tempo über 0,11 px/ms, Emil-Weg: Transition 250 ms ease-out, hinter dem Anschlag nur Widerstand).
+   (Schwelle oder Tempo über 0,3 px/ms am Ende, Emil-Weg: Transition 250 ms ease-out, hinter dem Anschlag nur Widerstand).
    Ganz durchziehen: der rechte Knopf wird mit dem Finger zur breiten Pille, die anderen weichen; Loslassen führt ihn aus.
    Ein Tipp auf die offene Zeile schließt sie, ein Tipp daneben auch; es ist immer nur eine Zeile offen.
    swipeRows(host, { rowSel, actions(row) → [{ icon, title, run(), danger? }] | null }), von rechts nach links gezählt: der erste Knopf sitzt ganz rechts. */
 import { el, icon } from "./ui.js";
+import { tempo } from "./seitenleiste.js";
 
-const SIZE = 48, GAP = 8, PAD = 12, SLACK = 8, FLICK = .11;
+const SIZE = 48, GAP = 8, PAD = 12, SLACK = 8, FLICK = .3;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const EASE = "cubic-bezier(.23,1,.32,1)";
@@ -62,7 +63,7 @@ export function swipeRows(host, { rowSel, actions }) {
   host.addEventListener("pointerdown", (e) => {
     const row = e.target.closest(rowSel);
     if (g || e.button > 0 || e.pointerType === "mouse" || !row || e.target.closest(".swb, input, textarea")) return;
-    g = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), row, S: null, drag: false, from: 0 };
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, v: tempo(), row, S: null, drag: false, from: 0 };
     if (openRow && openRow.row !== row) openRow.close();
     if (row._S?.bar.isConnected) {   /* mitten in der Bewegung greifen: ab dem echten Stand weiterziehen */
       const S = row._S; clearTimeout(S.done);
@@ -79,19 +80,19 @@ export function swipeRows(host, { rowSel, actions }) {
       if (!g.S) { g.S = build(g.row); if (!g.S) { g = null; return; } }
       g.drag = true;
       try { host.setPointerCapture(e.pointerId); } catch {}
-      g.x = e.clientX; g.t = performance.now();   /* ab hier zählt die Strecke ab Start der Geste */
+      g.x = e.clientX;   /* ab hier zählt die Strecke ab Start der Geste */
       return;
     }
     const S = g.S, raw = g.from + (e.clientX - g.x);
     /* Nach links folgt die Zeile 1:1 (ganz durchziehen), nach rechts über Zu hinaus nur mit Widerstand */
     const x = raw > 0 ? raw * .25 : Math.max(raw, -S.row.offsetWidth);
-    S.x = x; paint(S, x, false);
+    S.x = x; g.v.add(x); paint(S, x, false);
     const full = -x > armedAt(S);
     if (full !== !!S.full) { S.full = full; S.btns[0].classList.toggle("armed", full); if (full) try { navigator.vibrate?.(8); } catch {} }
   });
   const end = (e, cancel) => {
     if (!g || e.pointerId !== g.id) return;
-    const { S, drag, t, from } = g; g = null;
+    const { S, drag, v: g0 } = g; g = null;
     if (!drag) return;
     try { host.releasePointerCapture(e.pointerId); } catch {}
     host.dataset.swiped = "1"; setTimeout(() => delete host.dataset.swiped, 350);
@@ -102,7 +103,7 @@ export function swipeRows(host, { rowSel, actions }) {
       return;
     }
     S.btns[0].classList.remove("armed");
-    const moved = S.x, v = (S.x - from) / Math.max(1, performance.now() - t);
+    const moved = S.x, v = g0.get();
     const open = cancel ? S.open : (v < -FLICK ? true : v > FLICK ? false : moved < -S.w * .4);
     if (open) { S.open = true; openRow = S; S.bar.style.pointerEvents = "auto"; paint(S, -S.w, true); } else S.close();
   };

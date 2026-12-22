@@ -126,10 +126,10 @@ export async function buildForm(rawSpec) {
 /* Werkzeug für das Modell */
 export function formTool(onMade) {
   return {
-    quiet: true,
+    quiet: true, last: true,
     def: { type: "function", function: {
       name: "formular_erstellen",
-      description: "Erstellt ein AUSFÜLLBARES Formular als PDF (Textfelder, Ankreuzfelder, Auswahllisten, Unterschriftszeile), zum Beispiel für Betriebsvorlagen, Protokolle, Anträge oder Checklisten. Nur aufrufen, wenn der Nutzer ein Formular oder eine Vorlage zum Ausfüllen will. Für normale Texte stattdessen pdf_erstellen nehmen. Das PDF erscheint unter deiner Antwort.",
+      description: "Erstellt ein AUSFÜLLBARES Formular als PDF (Textfelder, Ankreuzfelder, Auswahllisten, Unterschriftszeile), zum Beispiel für Betriebsvorlagen, Protokolle, Anträge oder Checklisten. Nur aufrufen, wenn der Nutzer ein Formular oder eine Vorlage zum Ausfüllen will. Für normale Texte stattdessen pdf_erstellen nehmen. Schreib VOR dem Aufruf, was du dem Nutzer sagen willst; danach kommst du nicht mehr zu Wort. Das PDF erscheint unter deiner Antwort.",
       parameters: { type: "object", properties: {
         titel: { type: "string", description: "Titel des Formulars, kurz" },
         einleitung: { type: "string", description: "Optional: ein bis zwei Sätze, wofür das Formular ist" },

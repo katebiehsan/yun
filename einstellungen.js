@@ -16,7 +16,7 @@ import { copyText } from "./artifacts.js";
 import { stopSpeaking, configureSpeech } from "./voice.js";
 import { fcKey, fcSet, fcValid } from "./firecrawl.js";
 import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
-import { ready, warn, persist, renderList, setDrawer } from "./seitenleiste.js";
+import { ready, warn, persist, renderList, setDrawer, tempo, wholeChat } from "./seitenleiste.js";
 import { add, jobs, setBusy } from "./stream.js";
 import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, cmenu, kal, kartei, tag } from "./dienste.js";
@@ -74,11 +74,11 @@ export const creditSoon = (ms = 5000) => { clearTimeout(creditTimer); creditTime
 export const toSettings = () => setSheet(true);
 export function draggable(grab, el, shut) {
   let drag = null;
-  grab.addEventListener("pointerdown", (e) => { if (drag || e.target.closest("button") || el.matches("body.wide .inline")) return; grab.setPointerCapture(e.pointerId); drag = { y: e.clientY, t: performance.now(), dy: 0 }; el.style.transition = "none"; });
-  grab.addEventListener("pointermove", (e) => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); el.style.transform = `translateY(${drag.dy}px)`; });
+  grab.addEventListener("pointerdown", (e) => { if (drag || e.target.closest("button") || el.matches("body.wide .inline")) return; grab.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: tempo(), dy: 0 }; el.style.transition = "none"; });
+  grab.addEventListener("pointermove", (e) => { if (!drag) return; drag.dy = Math.max(0, e.clientY - drag.y); drag.v.add(drag.dy); el.style.transform = `translateY(${drag.dy}px)`; });
   const end = () => {
     if (!drag) return;
-    const v = drag.dy / Math.max(1, performance.now() - drag.t), close = drag.dy > 80 || (v > 0.11 && drag.dy > 10);
+    const v = drag.v.get(), close = (drag.dy > 80 && v > -.1) || (v > 0.3 && drag.dy > 10);
     el.style.transition = ""; el.style.transform = ""; drag = null;
     if (close) shut();
   };
@@ -178,7 +178,7 @@ function bkState() {
 export function startEinstellungen() {
   const chatFind = createChatFind({ bar: $("cfind"), list: $("cfres"), chat, messages: () => (S.cur?.messages || []) });
   $("mPin").addEventListener("click", () => { if (!S.cur) return; setMenu(false); if (S.cur.pinned) delete S.cur.pinned; else S.cur.pinned = true; persist(S.cur); renderList(); });
-  $("mFind").addEventListener("click", () => { setMenu(false); chatFind.open(); });
+  $("mFind").addEventListener("click", () => { setMenu(false); wholeChat(); chatFind.open(); });
   $("mShare").addEventListener("click", async () => {
     if (!S.cur) return; setMenu(false);
     const text = chatText(S.cur);

@@ -21,7 +21,7 @@ class Mock(BaseHTTPRequestHandler):
         if self.headers.get("authorization") != "Bearer sk-or-geheim":
             self.send_response(401); self.end_headers(); return
         sysmsg = (body.get("messages") or [{}])[0].get("content", "")
-        if "Titel" in sysmsg:   # Titel-Anfrage: kurz
+        if "kurzen deutschen Titel" in sysmsg:   # Titel-Anfrage: kurz
             parts = ["Testtitel"]; gap = 0
         else:
             parts = [w + (" " if i < len(WORDS) - 1 else "") for i, w in enumerate(WORDS)]; gap = 0.1

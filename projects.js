@@ -316,7 +316,7 @@ export function createProjects(app) {
       heading("Text"), group(field({ value: d.text, placeholder: "Text", rows: 18, onInput: edit("text") })),
       state,
       s && d.text.trim() ? group(row({ lead: "text-document", title: "Als PDF ansehen", cls: "act", onClick: async () => {
-        try { const { pdfJob } = await import("./pdf.js"); const t = d.title.trim() || summaryTitle(d.text); await pdfJob(() => ({ title: t.replace(/^PDF:\s*/, ""), text: d.text }))({ busy() {}, ready() {}, error: (m) => { state.textContent = `PDF nicht erstellt: ${m}`; } }); }
+        try { const { pdfJob } = await import("./pdf.js"); const t = d.title.trim() || summaryTitle(d.text); await pdfJob(() => ({ title: t.replace(/^PDF:\s*/, ""), text: d.text, format: s.format }), (f) => { s.format = f; commit().catch(complain); })({ busy() {}, ready() {}, error: (m) => { state.textContent = `PDF nicht erstellt: ${m}`; } }); }
         catch (e) { state.textContent = `PDF nicht erstellt: ${e.message}`; }
       } })) : null,
       s ? group(confirmRow({ title: "Zusammenfassung löschen", again: "Nochmal tippen zum Löschen", onConfirm: () => {

@@ -34,6 +34,7 @@ export function createCoach(host, head, app) {
   }
   /* Kopf: Zurück nur in einem neuen Chat, der von der Projektseite kommt */
   function headRow(p) {
+    head.parentElement.classList.toggle("zurueck", !!p?.back);   /* Klasse statt :has, das prüfte die ganze Hauptfläche bei jeder Änderung */
     head.replaceChildren(...(p ? [
       p.back ? el("button.circle.pback", { type: "button", "aria-label": `Zurück zu ${p.name}`, html: icon("chevron-left"), onclick: () => app.backToProject() }) : null,
       el("button.ppill", { type: "button", "aria-label": `Projekt ${p.name} öffnen`, onclick: () => app.openProject() },

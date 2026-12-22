@@ -49,6 +49,8 @@ export function contextText(recs) {
 }
 
 /* ---------- PDF ---------- */
+/* Schon beim Öffnen des Plus-Menüs laden, dann ist der Baustein da, wenn die Datei kommt */
+export const warmPdf = () => { pdfjs().catch(() => {}); };
 let pdfjsP = null;
 function pdfjs() {
   return (pdfjsP ||= import("./vendor/pdfjs/pdf.min.mjs").then((lib) => {
@@ -81,13 +83,18 @@ export async function openPdf(data) {
     throw new Error(e?.name === "PasswordException" ? "PDF ist passwortgeschützt." : "PDF lässt sich nicht öffnen.");
   }
 }
+/* JPEG im Hintergrund packen: toDataURL hielt dafür jedes Mal die ganze App an */
+const jpegUrl = (canvas, quality) => new Promise((ok, fail) => canvas.toBlob((b) => {
+  if (!b) return fail(new Error("Seite lässt sich nicht zeichnen."));
+  const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(b);
+}, "image/jpeg", quality));
 export async function renderPage(pdf, n, longSide, quality = 0.85) {
   const page = await pdf.getPage(n);
   const v1 = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: longSide / Math.max(v1.width, v1.height) });
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
   await page.render({ canvas, viewport, background: "#fff" }).promise;
-  const url = canvas.toDataURL("image/jpeg", quality);
+  const url = await jpegUrl(canvas, quality);
   canvas.width = canvas.height = 0; page.cleanup();
   return url;
 }
@@ -99,43 +106,59 @@ const MATH_CHAR = /[∑∏∫∮√∂∇∀∃∄∈∉∋⊂⊃⊆⊇⊄∪∩
 const BROKEN = /[\u0001-\u0008--�]/g;
 const count = (s, re) => s.match(re)?.length || 0;
 
-async function readPdf(data, signal, progress) {
+/* Der Text einer Seite kommt schnell. Teuer ist die Zeichenliste (sie entpackt jedes Bild der Seite); sie wird nur geholt, wenn sie etwas
+   entscheidet: bei einer Schrift, deren Namen Yún noch nicht kennt (Formeln), und bei Seiten mit kaum Text (Scan oder Bild?). */
+async function readPdf(data, signal, progress, onThumb) {
   const { lib, task, pdf } = await openPdf(data);
   try {
-    const raw = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
+    const total = pdf.numPages, raw = [], O = lib.OPS, isMath = new Map();
+    let done = 0;
+    const drawing = async (page, p) => {
+      const { fnArray } = await page.getOperatorList();
+      p.images = p.paths = 0;
+      for (const f of fnArray) {
+        if (f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject) p.images++;
+        else if (f === O.constructPath) p.paths++;
+      }
+    };
+    const readOne = async (n) => {
       signal?.throwIfAborted();
-      progress(n, pdf.numPages);
-      const page = await pdf.getPage(n);
-      const ops = await page.getOperatorList(), tc = await page.getTextContent();
-      let text = "", mathFont = 0;
-      const isMath = new Map();
-      for (const it of tc.items) {
+      const page = await pdf.getPage(n), { items } = await page.getTextContent(), p = { n, text: "", images: -1, paths: -1, formula: false };
+      const fonts = new Set(items.map((it) => it.fontName).filter(Boolean));
+      if ([...fonts].some((f) => !isMath.has(f))) {
+        await drawing(page, p);
+        for (const f of fonts) if (!isMath.has(f)) { let name = ""; try { if (page.commonObjs.has(f)) name = page.commonObjs.get(f)?.name || ""; } catch {} isMath.set(f, MATH_FONT.test(name)); }
+      }
+      let mathFont = 0;
+      const parts = [];
+      for (const it of items) {
         if (typeof it.str !== "string") continue;
-        text += it.str + (it.hasEOL ? "\n" : "");
-        if (!isMath.has(it.fontName)) {
-          let name = ""; try { if (page.commonObjs.has(it.fontName)) name = page.commonObjs.get(it.fontName)?.name || ""; } catch {}
-          isMath.set(it.fontName, MATH_FONT.test(name));
-        }
+        parts.push(it.str); if (it.hasEOL) parts.push("\n");
         if (isMath.get(it.fontName)) mathFont += it.str.replace(NOT_MATH, "").length;
       }
-      const O = lib.OPS;
-      const images = ops.fnArray.filter((f) => f === O.paintImageXObject || f === O.paintInlineImageXObject || f === O.paintImageMaskXObject).length;
-      const paths = ops.fnArray.filter((f) => f === O.constructPath).length;
-      text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-      raw.push({ n, text, images, paths, formula: mathFont >= 3 || count(text, MATH_CHAR) >= 3 || count(text, BROKEN) >= 3 });
+      p.text = parts.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      p.formula = mathFont >= 3 || count(p.text, MATH_CHAR) >= 3 || count(p.text, BROKEN) >= 3;
       page.cleanup();
-    }
+      raw[n - 1] = p; progress(++done, total);
+    };
+    /* Seite 1 zuerst (lernt die Schriften, liefert gleich die Vorschau), dann vier nebeneinander: der PDF-Thread hat so immer Arbeit */
+    await readOne(1);
+    if (onThumb) try { onThumb(await renderPage(pdf, 1, 720, 0.7)); } catch {}
+    let at = 2;
+    await Promise.all(Array.from({ length: 4 }, async () => { while (at <= total) await readOne(at++); }));
     /* Kopf- und Fußzeilen zählen nicht als Inhalt: erste und letzte zwei Zeilen, die auf der Hälfte der Seiten stehen */
     const norm = (l) => l.replace(/\d+/g, "#").trim(), seen = new Map();
     const edge = (i, all) => i < 2 || i >= all.length - 2;
     for (const p of raw) for (const l of new Set(p.text.split("\n").filter((_, i, a) => edge(i, a)).map(norm))) seen.set(l, (seen.get(l) || 0) + 1);
-    return raw.map((p) => {
+    const out = [];
+    for (const p of raw) {
       const own = p.text.split("\n").filter((l, i, a) => raw.length < 4 || !edge(i, a) || seen.get(norm(l)) < raw.length / 2).join("").replace(/\s/g, "").length;
+      if (own < 80 && p.images < 0) { signal?.throwIfAborted(); const page = await pdf.getPage(p.n); await drawing(page, p); page.cleanup(); }
       /* Ohne Bild und Zeichnung gibt es nichts abzulesen */
       const empty = own < 10 ? p.images + p.paths > 0 : own < 80 && (p.images > 0 || p.paths > 40);
-      return { n: p.n, text: p.text, flag: empty ? "leer" : p.formula ? "formel" : "", ocr: false };
-    });
+      out.push({ n: p.n, text: p.text, flag: empty ? "leer" : p.formula ? "formel" : "", ocr: false });
+    }
+    return out;
   } finally { task.destroy(); }
 }
 
@@ -149,7 +172,8 @@ async function sha(bytes) {
 }
 
 /* Datei einlesen. Gleiche Datei noch einmal: gespeicherter Stand (inkl. Kimi-Abschriften) wird genutzt. */
-export async function importFile(file, signal, progress) {
+/* progress(Text, Anteil 0–1); onThumb(Bild) meldet die Vorschau, sobald Seite 1 gelesen ist */
+export async function importFile(file, signal, progress, onThumb) {
   const zip = /\.zip$/i.test(file.name), isPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf", isImg = file.type === "image/jpeg";
   if (!zip && !isPdf && !isImg) throw new Error("Nur PDF, ZIP und Fotos.");
   if (file.size > MAX_FILE) throw new Error("Größer als 80 MB.");
@@ -160,7 +184,7 @@ export async function importFile(file, signal, progress) {
     const rec = { id, name: file.name, kind: "foto", ts: Date.now(), docs: [{ name: file.name, paged: true, pages: [{ n: 1, text: "", flag: "leer", ocr: false }], data: bytes }], skipped: [], ocrCost: 0 };
     await putFile(rec); return rec;
   }
-  const docs = [], skipped = [];
+  const docs = [], skipped = []; let thumb = "";
   let entries = [[file.name, bytes]];
   if (zip) {
     let total = 0;
@@ -190,7 +214,7 @@ export async function importFile(file, signal, progress) {
     signal?.throwIfAborted();
     if (/\.pdf$/i.test(name) || !zip) {
       try {
-        const pages = await readPdf(data, signal, (n, of) => progress(zip ? `${i + 1}/${entries.length} · Seite ${n} von ${of}` : `Seite ${n} von ${of}`));
+        const pages = await readPdf(data, signal, (n, of) => progress(zip ? `${i + 1}/${entries.length} · Seite ${n} von ${of}` : `Seite ${n} von ${of}`, (i + n / of) / entries.length), zip ? null : (url) => { thumb = url; onThumb?.(url); });
         docs.push({ name, paged: true, pages, ...(pages.some((p) => p.flag) ? { data } : {}) });
       } catch (e) {
         if (!zip || e?.name === "AbortError") throw e;
@@ -203,7 +227,7 @@ export async function importFile(file, signal, progress) {
     }
   }
   if (!docs.length) throw new Error("Keine lesbare Datei darin.");
-  const rec = { id, name: file.name, kind: zip ? "zip" : "pdf", ts: Date.now(), docs, skipped, ocrCost: 0, ...(!zip && !docs[0].data && bytes.length <= KEEP_ORIG ? { orig: bytes } : {}) };
+  const rec = { id, name: file.name, kind: zip ? "zip" : "pdf", ts: Date.now(), docs, skipped, ocrCost: 0, ...(thumb ? { thumb } : {}), ...(!zip && !docs[0].data && bytes.length <= KEEP_ORIG ? { orig: bytes } : {}) };
   await putFile(rec);
   return rec;
 }

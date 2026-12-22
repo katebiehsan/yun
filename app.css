@@ -84,7 +84,7 @@ body.drawer-open .main::after{opacity:1;visibility:visible;pointer-events:auto;t
 .ppill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .phead .pback{box-sizing:border-box;border:1px solid rgba(255,255,255,.12);background:var(--surface)}
 body:not(.wide) .phead:has(.pback){left:1rem}
-body:not(.wide) .main:has(.pback) #menuBtn{display:none}
+body:not(.wide) .main.zurueck #menuBtn{display:none}
 body.wide.side-off .phead{left:4.25rem}
 body.wide:not(.side-off) .phead{left:1rem}
 .hbar{position:absolute;top:var(--top);right:1rem;z-index:7;display:flex;gap:.5rem;align-items:flex-start}
@@ -99,9 +99,11 @@ body.wide:not(.side-off) .phead{left:1rem}
 .menu button:active{background:var(--press)}
 .menu button:disabled{opacity:.3}
 .chat{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 4.5rem) var(--pad) calc(var(--ch,4.5rem) + env(safe-area-inset-bottom,0px) + 1.5rem);display:flex;flex-direction:column;gap:1.5rem}
-.chat:has(.msg){-webkit-mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem));mask-image:linear-gradient(to bottom,transparent calc(env(safe-area-inset-top,0px) + 1rem),rgba(0,0,0,.2) calc(env(safe-area-inset-top,0px) + 3rem),#000 calc(env(safe-area-inset-top,0px) + 4.5rem))}
+/* Text läuft oben ins Schwarz aus. Früher eine Maske auf dem ganzen Chat plus Weichzeichner: beides musste der Browser bei jedem Bild des Scrollens
+   neu rechnen. Auf schwarzem Grund sieht ein einfacher Verlauf darüber genauso aus und kostet nichts. */
+body[data-tab="chat"] .fade{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-image:none;mask-image:none;background:linear-gradient(var(--page) calc(env(safe-area-inset-top,0px) + 1rem),rgb(var(--page-rgb) / .88) calc(env(safe-area-inset-top,0px) + 3rem),rgb(var(--page-rgb) / .05) calc(env(safe-area-inset-top,0px) + 4.5rem),rgb(var(--page-rgb) / 0))}
 /* display:none statt nur unsichtbar: iOS zeichnet den Weichzeichner sonst trotzdem über Knöpfe und 云 (war schon einmal so gelöst, PR #30; PR #31 hatte es nur wegen des Layoutversatzes zurückgenommen, der aber eine andere Ursache hatte) */
-body[data-tab="chat"] .main:not(:has(.msg)) .fade{display:none}
+body[data-tab="chat"] .main.leer .fade{display:none}
 @media (prefers-reduced-transparency:reduce){.shead::before{background:var(--page)}:root{--blur:none;--g-field:#1c1c1c;--g-circle:#1c1c1c;--g-btn:#262626;--g-bubble:#1f1f1f}}
 .empty{flex-direction:column;align-items:center;gap:.5rem}
 .empty svg{position:fixed;left:50%;top:calc(var(--top,.5rem) + 1.375rem - 2.25rem);margin-left:-2.25rem;width:4.5rem;height:4.5rem;fill:var(--mark);overflow:visible;pointer-events:none}
@@ -402,6 +404,8 @@ img,svg{-webkit-user-drag:none}
 @media (prefers-reduced-motion:reduce){.swl{animation:none}}
 .msg iframe.wdg{display:block;width:100%;height:12rem;margin:.75rem 0 0;border:1px solid var(--sep);border-radius:var(--r-button);background:var(--card)}
 .msg .wdg-wait{margin:.75rem 0 0;padding:.75rem;border:1px dashed var(--sep);border-radius:var(--r-button);font:400 .9375rem/1.4 var(--sans);color:var(--text-2)}
+/* Zeichnung (```svg): wächst beim Schreiben, der Platz steht über das Seitenverhältnis sofort fest */
+:is(.msg,.cm-msg,#pBody) .dia{display:block;width:100%;max-width:30rem;height:auto;margin:.75rem 0 0}
 .msg .wdg-err{margin:.375rem 0 0;font:400 .8125rem/1.4 var(--sans);color:var(--err)}
 .memo.auto{padding:.5rem .75rem;background:none;border:1px solid var(--sep)}
 .memo.auto p{font-size:.9375rem;color:var(--label)}
@@ -445,7 +449,26 @@ img,svg{-webkit-user-drag:none}
 .pv.on{opacity:1;transform:none}
 .pv-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;padding:calc(var(--top,.5rem) + 3.75rem) .75rem calc(env(safe-area-inset-bottom,0px) + 1.5rem)}
 .pv-pages{width:100%}
-.pv-page{display:block;width:100%;height:auto;background:#fff;border-radius:.25rem;margin-bottom:.75rem}
+.pv-page{width:100%;background:#fff;border-radius:.25rem;margin-bottom:.75rem;overflow:hidden;contain:layout paint style}
+.pv-page :is(canvas,img){display:block;width:100%;height:100%}
+/* Format-Leiste unter der Vorschau */
+.pf{position:absolute;left:0;right:0;bottom:0;max-width:34rem;max-height:min(24rem,46%);margin:0 auto;display:flex;flex-direction:column;border-radius:var(--r-group) var(--r-group) 0 0;background:var(--surface);transform:translateY(102%);transition:transform 250ms var(--ease-out)}
+.pv.fmt .pf{transform:none}
+.pv.fmt .pv-scroll{bottom:min(24rem,46%)}
+.pf-in{overflow-y:auto;overscroll-behavior:contain;padding:1rem 1rem calc(env(safe-area-inset-bottom,0px) + 1rem)}
+.pf-state{position:absolute;left:0;right:0;bottom:calc(100% + .5rem);text-align:center;font-size:.8125rem;color:var(--text-2);pointer-events:none}
+.pf-state:not(:empty){width:fit-content;margin:0 auto;padding:.375rem .875rem;border-radius:var(--r-pill);background:var(--raised);color:var(--ink)}
+.pf-seg{display:flex;gap:.125rem;padding:.125rem;margin-bottom:.75rem;border-radius:var(--r-pill);background:var(--raised)}
+.pf-seg button{flex:1;min-height:2.25rem;border-radius:var(--r-pill);font:500 .9375rem/1 var(--sans);color:var(--text-2);transition:background-color 160ms ease,color 160ms ease}
+.pf-seg button[aria-checked="true"]{background:var(--line-hard);color:var(--ink)}
+.pf-row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:3rem;padding:0;text-align:left;font:400 1.0625rem/1.3 var(--sans);color:var(--ink)}
+.pf-row[hidden]{display:none}
+.pf-step{display:flex;align-items:center}
+.pf-step output{min-width:4.25rem;text-align:center;font-variant-numeric:tabular-nums;color:var(--label)}
+.pf-step button{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--raised);transition:transform 160ms var(--ease-out)}
+.pf-step button:active{transform:scale(.94)}
+.pf-link{color:var(--blue)}
+@media (prefers-reduced-motion:reduce){.pf{transition:none}}
 .gen-img{display:block;width:100%;max-width:26rem;margin-top:.75rem;padding:0;border-radius:var(--r-button);overflow:hidden;background:var(--g-btn);box-shadow:0 0 0 .5px rgba(255,255,255,.12);transition:transform 160ms var(--ease-out)}
 .gen-img:active{transform:scale(.97)}
 .gen-img img{display:block;width:100%;height:auto}
@@ -491,11 +514,11 @@ img,svg{-webkit-user-drag:none}
 .send{text-shadow:none}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){:is(.box,#menuBtn,.hp){background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* Neu antworten nur unter der letzten Antwort */
-.msg:has(~ .msg:is(.user,.bot)) .actions .redo{display:none}
+.msg:not(.last) .actions .redo{display:none}
 /* Nach unten */
-.jump{position:absolute;left:50%;bottom:calc(100% + .75rem);width:2.375rem;height:2.375rem;margin-left:-1.1875rem;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:rgba(38,38,38,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 2px 10px rgba(0,0,0,.25);opacity:0;transform:scale(.9);pointer-events:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+.jump{position:absolute;left:50%;bottom:calc(100% + .75rem);width:2.375rem;height:2.375rem;margin-left:-1.1875rem;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:rgba(38,38,38,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 2px 10px rgba(0,0,0,.25);opacity:0;transform:scale(.9);pointer-events:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 .jump .ic{width:1.1875rem;height:1.3125rem;--ic-b:0}
-.jump.on{opacity:1;transform:none;pointer-events:auto}
+.jump.on{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);opacity:1;transform:none;pointer-events:auto}
 .jump.on:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.jump{transform:none}}
 @media (prefers-reduced-transparency:reduce){.jump{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}

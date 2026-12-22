@@ -88,12 +88,11 @@ function startSort() {
     setTimeout(() => {
       for (const el of s.all) { el.style.transition = "none"; el.style.transform = ""; }
       host.classList.remove("sorting"); s.t.classList.remove("drag");
-      if (e.type === "pointerup") moveFile(s.from, s.to); else renderFiles2();
+      if (e.type === "pointerup") moveFile(s.from, s.to); 
       requestAnimationFrame(() => { for (const el of s.all) el.style.transition = ""; });
       setTimeout(() => { eat = false; }, 300);
     }, 200);
   };
-  const renderFiles2 = () => {};
   host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
   host.addEventListener("contextmenu", (e) => e.preventDefault());
   host.addEventListener("click", (e) => { if (eat) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);

@@ -87,7 +87,8 @@ export function startDienste() {
     refresh: () => S.tabs?.refresh(),
   });
   /* Karteikarten im Chat: jeder fertige ```karten-Block wird zu Karten und landet in der Kartei des Projekts */
-  const hydrate = () => { for (const n of $("chat").querySelectorAll(".kdeck[data-src]:not([data-on])")) kartei.hydrate(n, S.cur); };
+  const decks = $("chat").getElementsByClassName("kdeck");   /* lebende Liste: leer kostet nichts, auch wenn sich beim Schreiben ständig etwas ändert */
+  const hydrate = () => { if (decks.length) for (const n of [...decks]) if (n.dataset.src !== undefined && !n.dataset.on) kartei.hydrate(n, S.cur); };
   new MutationObserver(hydrate).observe($("chat"), { childList: true, subtree: true });
   artifacts = createArtifacts({
     chats: () => S.chats, openChat, render, persist,

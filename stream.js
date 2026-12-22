@@ -4,8 +4,8 @@ import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFO
 import { el, icon } from "./ui.js";
 import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
-import { widgetsOn, WIDGET_PROMPT, widgetTool } from "./widgets.js";
-import { render, esc } from "./markdown.js";
+import { widgetsOn, WIDGET_PROMPT, diaSrc, diaRatio } from "./widgets.js";
+import { render, esc, codeShell, codeLine } from "./markdown.js";
 import { ask, askBg, resumeJob } from "./api.js";
 import { bgOn, workerOn, wFetch } from "./worker.js";
 import { due, compact, context as pastContext } from "./compact.js";
@@ -13,7 +13,7 @@ import { copyText } from "./artifacts.js";
 import { memoCard } from "./memory.js";
 import { searchTool } from "./chatsearch.js";
 import { canSpeak, toggleSpeak, stopSpeaking } from "./voice.js";
-import { pdfJob, pdfTool } from "./pdf.js";
+import { pdfJob, pdfTool, prebuild } from "./pdf.js";
 import { formTool } from "./forms.js";
 import { imageTool, imageCard } from "./imagegen.js";
 import { firecrawlTools } from "./firecrawl.js";
@@ -43,7 +43,7 @@ export function botHtml(m) {
    neu laden (es flackert, Eingaben darin wären weg). Nur der Rest ringsum wird ersetzt. */
 function finishBot(bot, m) {
   const box = bot._rb, s = box?._s; delete bot._rb;
-  if (!s || !box.contains(s.head) || !s.head.querySelector("iframe.wdg") || m.content.length < s.cut) { bot.innerHTML = botHtml(m); return; }
+  if (!s || !box.contains(s.head) || !s.head.querySelector("iframe.wdg") || m.content.length < s.cut || m.content.includes("<think>")) { bot.innerHTML = botHtml(m); return; }
   s.k.innerHTML = ""; s.tail.innerHTML = render(m.content.slice(s.cut));
   for (const n of [...bot.childNodes]) if (n !== box) n.remove();
   box.className = "sx";
@@ -69,8 +69,8 @@ function actionButton(icon, label, onClick) {
 }
 const pdfTitle = (t, fallback) => (t.match(/^#{1,3}\s+(.+)$/m)?.[1] || fallback || "Antwort").replace(/[*_`#]/g, "").trim().slice(0, 90);
 /* PDF aus einer Antwort mit Werkzeug-Aufruf: liegt als Karte unter der Antwort */
-function pdfCard(p) {
-  const b = document.createElement("button"), run = pdfJob(() => p);
+function pdfCard(p, keep) {
+  const b = document.createElement("button"), run = pdfJob(() => p, keep);
   b.type = "button"; b.className = "act-btn";
   const set = (icon, label) => { b.innerHTML = `<svg class="ic"><use href="#sf-${icon}"/></svg><span></span>`; b.lastChild.textContent = label; };
   const idle = () => set("text-document", `${p.title} · ${p.form ? "Formular" : "PDF"}`);
@@ -97,7 +97,7 @@ export function decorate(node, m, chatObj) {
     try { m.savedId = (await artifacts.keep({ text: text(), chatId: chatObj.id })).id; persist(chatObj); }
     catch (e) { warn(`Nicht gesichert: ${e.message}`); }
   };
-  const makePdf = pdfJob(() => ({ title: pdfTitle(text(), chatObj.title), text: text() }));
+  const makePdf = pdfJob(() => ({ title: pdfTitle(text(), chatObj.title), text: text(), format: m.format }), (f) => { m.format = f; persist(chatObj); });
   /* Teilen bündelt, was seltener gebraucht wird: Teilen-Menü von iOS, Artefakte, PDF */
   const share = actionButton("square-and-arrow-up", "Teilen", (b) => {
     const saved = !!(m.savedId && artifacts?.get(m.savedId));
@@ -139,7 +139,7 @@ export function decorate(node, m, chatObj) {
   if (/^\s*#{1,3}\s*Zusammenfassung\b/i.test(m.content)) node.insertBefore(summaryButton(m, chatObj), row);
   for (const memo of m.memo || []) node.insertBefore(memoCard(memo, { memory, changed: () => persist(chatObj), project: () => projects.memApi(chatObj.project) }), row);
   for (const im of m.images || []) node.insertBefore(imageCard(im), row);
-  for (const p of m.pdf || []) node.insertBefore(pdfCard(p), row);
+  for (const p of m.pdf || []) node.insertBefore(pdfCard(p, () => persist(chatObj)), row);
   return node;
 }
 function summaryButton(m, chatObj) {
@@ -169,26 +169,62 @@ export function add(cls, html) {
 /* Streaming: höchstens ein Neuzeichnen pro Bild, sonst ruckelt es */
 let raf = 0;
 const dirty = new Set();             /* Antworten, die im nächsten Bild neu gezeichnet werden (mehrere Chats können parallel laufen) */
-/* Beim Streamen wird nur der Teil nach dem letzten fertigen Absatz neu gezeichnet; fertige Absätze
-   kommen einmal dazu. Sonst wächst die Arbeit pro Bild mit der Länge der Antwort. */
-function safeCut(t) {
-  if (t.includes("<think>")) return 0;
-  for (let i = t.lastIndexOf("\n\n"); i > 0; i = t.lastIndexOf("\n\n", i - 1)) {
-    if ((t.slice(0, i).match(/```/g) || []).length % 2 === 0) return i + 2;
-  }
-  return 0;
-}
+/* Beim Streamen wird nur der Teil nach dem letzten fertigen Absatz neu gezeichnet; fertige Absätze kommen einmal dazu.
+   Ein offener Block (Code, Zeichnung, Widget, Karten) wächst an Ort und Stelle weiter, statt in jedem Bild neu zu entstehen.
+   So bleibt die Arbeit pro Bild gleich klein, egal wie lang die Antwort wird. */
+const FENCE = /^[ \t]*```([a-zA-Z]*)[^\n]*\n/;
 function paintInto(box, t, r) {
+  if (t.includes("<think>")) t = t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
   let s = box._s;
   if (!s || !box.contains(s.head) || t.length < s.cut) {
     box.innerHTML = '<div class="sx sx-k"></div><div class="sx sx-h"></div><div class="sx sx-t"></div>';
     const [k, head, tail] = box.children;
-    s = box._s = { k, head, tail, cut: 0, r: null };
+    s = box._s = { k, head, tail, cut: 0, r: null, f: null };
   }
   if (r !== s.r) { s.k.innerHTML = thinkBox(r); s.r = r; }
-  const cut = safeCut(t);
-  if (cut > s.cut) { s.head.insertAdjacentHTML("beforeend", render(t.slice(s.cut, cut))); s.cut = cut; }
+  const settle = (to) => { if (to > s.cut) { s.head.insertAdjacentHTML("beforeend", render(t.slice(s.cut, to))); s.cut = to; } };
+  for (;;) {
+    const rest = t.slice(s.cut), m = FENCE.exec(rest);
+    if (m) {                                         /* wir stehen am Anfang eines Blocks */
+      const end = rest.indexOf("```", m[0].length);
+      if (end < 0) { drawOpen(s, m[1].toLowerCase(), rest.slice(m[0].length)); return; }
+      s.f = null; s.tail.textContent = ""; settle(s.cut + end + 3); continue;
+    }
+    const at = rest.search(/^[ \t]*```/m);
+    if (at > 0) { s.tail.textContent = ""; settle(s.cut + at); continue; }   /* Text davor ist fertig */
+    if (at === 0) { s.tail.textContent = ""; return; }       /* erst die drei Striche, die Sprache fehlt noch */
+    const par = rest.lastIndexOf("\n\n");
+    if (par > 0 && !rest.includes("```")) settle(s.cut + par + 2);
+    break;
+  }
   s.tail.innerHTML = render(t.slice(s.cut), true);
+}
+/* Offener Block: nur das Neue kommt dazu */
+function drawOpen(s, lang, code) {
+  const dia = widgetsOn() && /^\s*(<\?xml|<svg[\s>])/i.test(code), kind = dia ? "dia" : lang === "widget" && widgetsOn() ? "widget" : lang === "karten" ? "karten" : "code";
+  let f = s.f;
+  if (!f || f.kind !== kind) {
+    f = s.f = { kind, n: 0, at: 0 };
+    s.tail.innerHTML = kind === "code" ? codeShell(lang) : kind === "dia" ? '<img class="dia" alt="">' : kind === "widget" ? '<div class="wdg-wait">Baut ein Widget …</div>' : '<div class="kdeck wait">Erstellt Karteikarten …</div>';
+  }
+  if (kind === "code") {
+    const pre = s.tail.querySelector("pre"), last = Math.max(0, code.lastIndexOf("\n"));   /* fertige Zeilen stehen fest, die letzte wächst */
+    f.live?.remove();
+    if (last > f.n) { pre.insertAdjacentHTML("beforeend", codeLine(code.slice(f.n, last), lang)); f.n = last; }
+    f.live = document.createElement("span"); f.live.innerHTML = codeLine(code.slice(f.n).replace(/\n?`*$/, ""), lang); pre.append(f.live);
+  } else if (kind === "widget") {
+    const n = code.split("\n").length;
+    if (n !== f.n) { f.n = n; s.tail.firstChild.textContent = `Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`; }
+  } else if (kind === "dia") {
+    const img = s.tail.firstChild, now = performance.now();
+    if (!img.style.aspectRatio) { const q = diaRatio(code); if (q) img.style.aspectRatio = q; }
+    if (now - f.at < 160 || f.busy) return;          /* höchstens sechs neue Stände je Sekunde */
+    const src = diaSrc(code); if (!src || src === f.src) return;
+    /* erst fertig laden, dann tauschen: sonst blitzt es */
+    f.at = now; f.src = src; f.busy = true;
+    const next = new Image(); next.src = src;
+    next.decode().then(() => { if (img.isConnected) img.src = src; }, () => {}).finally(() => { f.busy = false; });
+  }
 }
 function paint(el, text, th) {
   el._p = [text, th]; dirty.add(el);
@@ -197,7 +233,7 @@ function paint(el, text, th) {
     for (const e of dirty) {
       const [t, r] = e._p, box = e._rb || e;
       if (t) paintInto(box, t, r);
-      else { box._s = null; box.innerHTML = e._rb ? "" : thinking("denkt nach …"); }
+      else if (box._s || !box.firstChild) { box._s = null; box.innerHTML = e._rb ? "" : thinking("denkt nach …"); }
       if (e.isConnected) shown = true;
     }
     dirty.clear();
@@ -308,7 +344,8 @@ export async function onSubmit(e, item = null) {
   const extra = () => ({ sources: [...sources.values()], searches: totals.searches, skills: loadedNow, compacted, memos, pdfs, images, searched });
   const done = (more) => finish({ job, answer, q, out, t0, first, usage: totals, reas, tThink, cut, extra: extra(), cfg, ...more });
   try {
-    await whenRead(used, job.abort.signal);
+    await whenRead(used, job.abort.signal, (n, of) => { run.set("Liest Seiten"); run.note(`${n} von ${of}`); });
+    run.set("Denkt nach");
     const material = contextText(used);
     /* Lange Chats: Älteres einmal zusammenfassen. Klappt das nicht, gehen die letzten Nachrichten mit. */
     let squeezeFailed = false;
@@ -338,11 +375,14 @@ export async function onSubmit(e, item = null) {
     const earlier = [...here.messages.flatMap((m) => m.images || []).map((im) => ({ title: im.title, url: async () => im.url })),
       ...used.filter((r) => r.kind === "foto" && r.docs[0]?.data).map((r) => ({ title: r.name, url: async () => bytesUrl(r.docs[0].data) }))];
     const pool = () => [...earlier, ...images.map((im) => ({ title: im.title, url: async () => im.url }))];
-    const system = [SYSTEM, `Heute ist ${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`, incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
+    /* Unterlagen stehen vorn: der Anbieter merkt sich den gleichen Anfang, Folgefragen zum selben PDF starten schneller und billiger.
+       Claude und Qwen brauchen dafür eine ausdrückliche Marke, die anderen machen es von selbst. */
+    const front = [SYSTEM, `Heute ist ${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`, material].filter(Boolean).join("\n\n");
+    const system = [incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
-      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", material, past.note].filter(Boolean).join("\n\n");
+      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
-    const tools = [...onDemand.tools, ...(project?.tools || []), ...widgetTool(), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
     const askHere = bg ? (body, onChunk, signal) => askBg(body, onChunk, signal, true, (id) => {
       bgIds.push(id); answer.content = out;
@@ -350,8 +390,10 @@ export async function onSubmit(e, item = null) {
     }) : ask;
     await converse({ ask: askHere, tools, totals, signal: job.abort.signal,
       onRound: () => { if (out) out += "\n\n"; if (reas) reas += "\n\n"; run.set("Denkt nach"); },
-      onTool: (name) => { run.beat(40); run.set(toolLabel(name)); },
-      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: system }, ...past.messages, { role: "user", content: item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q }],
+      onTool: (name) => run.set(toolLabel(name)),
+      onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
+      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: material.length > 6000 && /^(anthropic|qwen)\//.test(MODELS[cfg.choice]?.slug || "")
+          ? [{ type: "text", text: front, cache_control: { type: "ephemeral" } }, { type: "text", text: system }] : [front, system].filter(Boolean).join("\n\n") }, ...past.messages, { role: "user", content: item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q }],
         max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}) },
       onChunk: (j) => {
       for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
@@ -363,7 +405,6 @@ export async function onSubmit(e, item = null) {
       if (!r && Array.isArray(dl.reasoning_details)) r = dl.reasoning_details.map((x) => x?.text || x?.summary || "").join("");
       if (r) { if (!tThink) tThink = performance.now(); run.set("Denkt nach"); reas += r; if (!out) paint(bot, "", reas); }
       const d = dl.content || "";
-      run.beat(r.length + d.length);
       if (d) {
         if (!first) first = performance.now();
         run.set("Schreibt Antwort");
@@ -456,6 +497,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   const sec = reas && tThink ? Math.max(1, Math.round(((first || end) - tThink) / 1000)) : 0;
   delete answer.pending; delete answer.job;
   Object.assign(answer, { content: out, model: cfg.choice, meta, ...(broken || cut ? { partial: true } : {}), ...stepInfo, ...(reas ? { think: reas, thinkSec: sec } : {}), ...(extra.sources?.length ? { sources: extra.sources } : {}), ...(extra.memos?.length ? { memo: extra.memos } : {}), ...(extra.pdfs?.length ? { pdf: extra.pdfs } : {}), ...(extra.images?.length ? { images: extra.images } : {}) });
+  for (const p of extra.pdfs || []) prebuild(p);   /* bis du tippst, ist das PDF meist schon fertig */
   c.ts = Date.now();
   const visible = S.cur === c;
   if (!visible || !chatShown()) c.unread = true;       /* fertig, während du woanders warst: blauer Punkt */
@@ -533,7 +575,7 @@ async function resumeOne(c, answer) {
       const r = typeof dl.reasoning === "string" ? dl.reasoning : "";
       if (r) reas += r;
       if (dl.content) { out += dl.content; answer.content = out; }
-      run.beat((r || "").length + (dl.content || "").length); run.set(dl.content ? "Schreibt Antwort" : "Denkt nach");
+      run.set(dl.content ? "Schreibt Antwort" : "Denkt nach");
       paint(bot, out, reas);
     }, job.abort.signal);
   } catch (e) { err = e; }

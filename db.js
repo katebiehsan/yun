@@ -73,9 +73,10 @@ export async function openChats() {
   let safe = false, chats = wanted;
   try {
     if (gone.length) await dropChats(gone);
-    const changed = mergeChats(await readChats(), wanted);
-    if (changed.length) await writeChats(changed);
-    const stored = await readChats(), ids = new Set(stored.map((c) => c.id));
+    let stored = await readChats();
+    const changed = wanted.length ? mergeChats(stored, wanted) : [];
+    if (changed.length) { await writeChats(changed); stored = await readChats(); }   /* nur nach einem Umzug noch einmal lesen */
+    const ids = new Set(stored.map((c) => c.id));
     if (!wanted.every((c) => ids.has(c.id))) throw new Error("Umzug unvollständig.");
     chats = newestFirst(stored); safe = true;
     try { localStorage.removeItem(GONE); localStorage.setItem(MOVED, "1"); } catch {}

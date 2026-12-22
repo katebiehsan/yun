@@ -339,15 +339,22 @@ export function startEingabe() {
     }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     /* Web-App: Die Seite selbst darf sich nie mit dem Finger verschieben lassen. Sonst blendet iOS oben seinen Weichzeichner über Knöpfe und 云
        und schiebt beim Tippen alles mit. Gesperrt wird nur, wenn unter dem Finger nichts liegt, das selbst scrollen kann (Chat, Listen, Felder). */
-    if (navigator.standalone) document.addEventListener("touchmove", (e) => {
-      if (e.touches.length > 1 || !e.cancelable) return;
-      for (let n = e.target; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
-        const cs = getComputedStyle(n);
-        if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return;
-        if (/(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1) return;
-      }
-      e.preventDefault();
-    }, { passive: false });
+    /* Ob gesperrt wird, steht beim Aufsetzen des Fingers fest. Früher lief diese Suche mit Stil- und Höhenabfragen bei jeder Fingerbewegung,
+       und zwar nur in der Web-App: genau dort ruckelte das Scrollen deshalb mehr als in Safari. */
+    if (navigator.standalone) {
+      let frei = true;
+      const scrolls = (n) => {
+        for (; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+          const y = n.scrollHeight > n.clientHeight + 1, x = n.scrollWidth > n.clientWidth + 1;
+          if (!y && !x) continue;
+          const cs = getComputedStyle(n);
+          if ((y && /(auto|scroll)/.test(cs.overflowY)) || (x && /(auto|scroll)/.test(cs.overflowX))) return true;
+        }
+        return false;
+      };
+      document.addEventListener("touchstart", (e) => { if (e.touches.length === 1) frei = scrolls(e.target); }, { passive: true });
+      document.addEventListener("touchmove", (e) => { if (!frei && e.touches.length === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    }
     /* Web-App: iOS kann das Fenster ohne Tastatur um die Statusleistenhöhe verschieben (alles rutscht ca. 60 pt nach oben); ohne Tastatur bleibt es immer bei 0 */
     const pin = () => { if (!root.classList.contains("kb") && (scrollY || scrollX)) scrollTo(0, 0); };
     addEventListener("scroll", pin, { passive: true }); addEventListener("pageshow", pin); addEventListener("resize", pin);

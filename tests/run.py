@@ -138,9 +138,8 @@ async def main():
             W = ("Hier zum Ausprobieren:\n\n```widget\n<p id=o>0</p><button id=b>Plus eins</button>\n<div style=\"height:180px\"></div>\n"
                  "<script>let n=0;b.onclick=()=>{o.textContent=++n};fetch('https://example.com').then(()=>document.body.dataset.net='offen',()=>document.body.dataset.net='zu');"
                  "try{parent.document.title}catch(e){document.body.dataset.aql='zu'}</script>\n```\n\nTipp auf den Knopf.")
-            await pg.evaluate("p => window.__plan.push(...p)", [
-                {"chunks": [{"tool_calls": [{"index": 0, "id": "w1", "function": {"name": "widget_regeln", "arguments": "{}"}}]}], "finish": "tool_calls"},
-                {"chunks": words(W, 2), "gap": 20}])
+            vorher = await pg.evaluate("window.__calls.length")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words(W, 2), "gap": 20})
             await send(pg, "Zeig mir einen Zähler"); 
             wait_seen = False
             for _ in range(120):
@@ -159,7 +158,7 @@ async def main():
             t.ok(await fr.evaluate("document.body.dataset.net") == "zu", "kein Netz im Widget")
             t.ok(await fr.evaluate("document.body.dataset.aql") == "zu", "kein Zugriff auf Yún")
             sysmsg = await pg.evaluate("window.__calls[window.__calls.length-1].messages[0].content")
-            t.ok("widget_regeln" in sysmsg and "Regeln für Widgets" not in sysmsg, "Regeln nur bei Bedarf, nicht im System-Prompt")
+            t.ok("Sprache svg" in sysmsg and "Sprache widget" in sysmsg and await pg.evaluate("window.__calls.length") == vorher + 1, "Regeln stehen in der Frage: nur eine Runde bis zum Widget")
 
             print("Neu laden")
             await pg.reload(); await pg.wait_for_timeout(3000)
@@ -242,16 +241,15 @@ async def main():
             await send(pg, "Mal mir eine rote Katze"); await idle(pg)
             await pg.wait_for_timeout(2500)
             await pg.evaluate("p => window.__plan.push(...p)", [
-                {"chunks": [{"tool_calls": [{"index": 0, "id": "p1", "function": {"name": "pdf_erstellen", "arguments": json.dumps({"titel": "Katzenbericht", "inhalt": "# Katzenbericht\n\nDie Katze sitzt auf dem Sofa und schaut aus dem Fenster.\n\n![Die rote Katze](bild:1)\n\nEnde des Berichts."})}}]}], "finish": "tool_calls"},
-                {"chunks": words("Das PDF ist fertig.")}])
+                {"chunks": [{"tool_calls": [{"index": 0, "id": "p1", "function": {"name": "pdf_erstellen", "arguments": json.dumps({"titel": "Katzenbericht", "inhalt": "# Katzenbericht\n\nDie Katze sitzt auf dem Sofa und schaut aus dem Fenster.\n\n![Die rote Katze](bild:1)\n\nEnde des Berichts."})}}]}], "finish": "tool_calls"}])
             await send(pg, "Mach daraus ein PDF mit dem Bild"); await idle(pg)
-            sysmsg = await pg.evaluate("window.__calls.slice(-2)[0].messages[0].content")
+            sysmsg = await pg.evaluate("window.__calls.slice(-1)[0].messages[0].content")
             t.ok("1 = Rote Katze" in sysmsg, "Bildliste steht in den Hinweisen")
-            pdfmsg = await pg.evaluate("(()=>{const c=window.__calls.slice(-1)[0].messages;return c[c.length-1].content})()")
-            t.ok("ist erstellt" in pdfmsg, f"PDF-Werkzeug meldet Erfolg ({pdfmsg[:80]!r})")
+            pdfmsg = await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().innerText")
+            t.ok("Das PDF liegt bereit" in pdfmsg, "PDF ist ohne zweite Runde fertig")
             await pg.click(".msg.bot:last-of-type .act-btn"); await pg.wait_for_selector(".pv.on canvas", timeout=15000)
             await pg.wait_for_timeout(1200)
-            red = await pg.evaluate("(()=>{const c=document.querySelector('.pv-page');const g=c.getContext('2d');const d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>170&&d[i+1]<90&&d[i+2]<90)n++;return n})()")
+            red = await pg.evaluate("(()=>{const c=document.querySelector('.pv-page canvas');const g=c.getContext('2d');const d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>170&&d[i+1]<90&&d[i+2]<90)n++;return n})()")
             t.ok(red > 5000, f"Das Bild steht im PDF (rote Pixel: {red})")
             await pg.click(".pv-x"); await pg.wait_for_timeout(400)
 
@@ -726,6 +724,33 @@ async def main():
             await pg.click("#pX"); await pg.wait_for_timeout(600)
             await pg.evaluate("document.querySelector('#tabs [data-tab=chat]').click()"); await pg.wait_for_timeout(400)
             t.ok(await pg.evaluate("document.body.dataset.tab") == "chat", "danach wirkt ein normaler Klick")
+
+            print("Zeichnung beim Schreiben, PDF in einer Runde, Format")
+            await pg.evaluate("document.querySelector('[data-tab=chat]').click(); import('./seitenleiste.js').then(m => m.newChat())"); await pg.wait_for_timeout(300)
+            SVG = "So läuft es:\n\n```svg\n<svg viewBox=\"0 0 360 200\"><title>Ablauf</title>" + "".join(f'<rect x="20" y="{10+i*36}" width="320" height="28" fill="var(--card)" stroke="var(--line)"/><text x="30" y="{29+i*36}">Schritt {i} &amp; mehr</text>' for i in range(5)) + "</svg>\n```\n\nDas war der Ablauf."
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"content": SVG[i:i+14]} for i in range(0, len(SVG), 14)], "gap": 25})
+            await send(pg, "Zeig den Ablauf"); live = 0
+            for _ in range(60):
+                await pg.wait_for_timeout(40)
+                live = max(live, await pg.evaluate("(()=>{const i=document.querySelector('.msg.bot .rb .sx-t img.dia');return i&&i.src&&i.naturalWidth?i.src.split('rect').length-1:0})()"))
+            await idle(pg)
+            t.ok(live >= 1, f"Zeichnung wächst schon beim Schreiben ({live} Formen gesehen)")
+            t.ok(await pg.evaluate("(()=>{const i=document.querySelector('.msg.bot img.dia');return i.complete&&i.naturalWidth>0&&Math.abs(i.offsetWidth/i.offsetHeight-1.8)<.02})()"), "am Ende steht sie im richtigen Seitenverhältnis")
+            await pg.evaluate("p => window.__plan.push(...p)", [{"chunks": [{"tool_calls": [{"index": 0, "id": "k1", "function": {"name": "pdf_erstellen", "arguments": json.dumps({"titel": "Kaputt", "inhalt": "Mit Bild, das es nicht gibt.\n\n![x](bild:9)"})}}]}], "finish": "tool_calls"},
+                {"chunks": [{"tool_calls": [{"index": 0, "id": "k2", "function": {"name": "pdf_erstellen", "arguments": json.dumps({"titel": "Hausarbeit", "inhalt": "# Einleitung\n\n" + "Ein Absatz über den Betrieb. " * 60 + "\n\n[Seitenumbruch]\n\n# Schluss\n\nEnde.", "format": {"links": 3, "rechts": 2.5, "schrift": "Times New Roman", "groesse": 12, "zeilen": "1,5", "block": True}})}}]}], "finish": "tool_calls"}])
+            n0 = await pg.evaluate("window.__calls.length")
+            await send(pg, "Mach ein PDF"); await idle(pg)
+            t.ok(await pg.evaluate("window.__calls.length") == n0 + 2, "gescheitertes PDF: das Modell darf es richten; gelungenes: keine weitere Runde")
+            t.ok(await pg.evaluate("document.querySelectorAll('.msg.bot:last-child .act-btn').length") == 1, "eine PDF-Karte")
+            await pg.click(".msg.bot:last-child .act-btn"); await pg.wait_for_selector(".pv.on .pv-page canvas", timeout=20000); await pg.wait_for_timeout(300)
+            t.ok(await pg.evaluate("document.querySelectorAll('.pv-page').length") == 2, "zwei Seiten durch [Seitenumbruch]")
+            await pg.click(".pv-fmt"); await pg.wait_for_timeout(350)
+            fmt = await pg.evaluate("[...document.querySelectorAll('.pf output')].map(x=>x.textContent)")
+            t.ok(fmt[:2] == ["12 pt", "1,5"] and "3 cm" in fmt and "2,5 cm" in fmt, f"Format aus der Bitte: {fmt}")
+            await pg.click('.pf [aria-label="Schriftgröße größer"]'); await pg.wait_for_function("document.querySelector('.pf-state').textContent===''&&document.querySelector('.pf output').textContent==='12,5 pt'", timeout=15000); await pg.wait_for_timeout(900)
+            kept = await pg.evaluate("import('./state.js').then(({S}) => S.cur.messages.at(-1).pdf[0].format)")
+            t.ok(kept["groesse"] == 12.5 and kept["schrift"] == "Times" and kept["block"] is True, f"Änderung bleibt am PDF gespeichert ({kept['groesse']})")
+            await pg.click(".pv-x"); await pg.wait_for_timeout(300)
 
             print("Abgleich der Daten")
             await pg.evaluate("""() => { const f = window.fetch; window.__data = []; window.fetch = async (u, o) => { if (String(u).includes('/data') && o?.method === 'POST') window.__data.push(JSON.parse(o.body)); return f(u, o); }; localStorage.setItem('yun.sync','1'); }""")
