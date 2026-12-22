@@ -340,10 +340,21 @@ export function tempo() {
 }
 let md = null;
 const drawer = document.getElementById("drawer");
+/* Die Seite folgt dem Finger, ihr Verblassen auch; ohne Wert gilt wieder die CSS-Regel. */
+function ziehen(x, w) {
+  const m = document.getElementById("main"), an = x !== undefined;
+  m.classList.toggle("zieht", an);
+  m.style.transition = an ? "none" : ""; m.style.transform = an ? `translateX(${x}px)` : "";
+  const t = an ? Math.max(0, Math.min(1, x / w)) : 0;
+  if (an) m.style.setProperty("--auf", t.toFixed(3));
+  drawer.style.transition = an ? "none" : "";
+  drawer.style.opacity = an ? t.toFixed(3) : "";
+  drawer.style.transform = an ? `scale(${(.95 + .05 * t).toFixed(4)})` : "";
+}
 const endMd = () => {
   if (!md) return;
   const v = -md.v.get(), tap = Math.abs(md.dx) < 6;
-  drawer.style.transition = ""; drawer.style.transform = ""; const close = tap || (-md.dx > 60 && v > -.1) || v > 0.3; md = null;
+  ziehen(); const close = tap || (-md.dx > 60 && v > -.1) || v > 0.3; md = null;
   if (close) setDrawer(false);
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
@@ -372,8 +383,8 @@ export function startSeitenleiste() {
       { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },
     ];
   } });
-  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, dx: 0, v: tempo() }; main.setPointerCapture(e.pointerId); drawer.style.transition = "none"; });
-  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); md.v.add(md.dx); drawer.style.transform = `translateX(${md.dx}px)`; });
+  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, dx: 0, v: tempo(), w: drawer.offsetWidth }; main.setPointerCapture(e.pointerId); });
+  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); md.v.add(md.dx); ziehen(Math.max(0, md.w + md.dx), md.w); });
   main.addEventListener("pointerup", endMd); main.addEventListener("pointercancel", endMd);
   main.addEventListener("click", (e) => { if (isDrawer()) { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -390,7 +401,7 @@ export function startSeitenleiste() {
       if (blocked() || isWide()) return null;
       return "drawer";
     };
-    const target = (m) => (m === "page" ? $("pBody") : drawer);
+    const target = (m) => (m === "page" ? $("pBody") : main);
     edge.addEventListener("pointerdown", (e) => {
       if (g) return;                                  /* weitere Finger ignorieren */
       g = { mode: modeNow(), x: e.clientX, y: e.clientY, v: tempo(), dx: 0, live: false, id: e.pointerId };
@@ -406,13 +417,13 @@ export function startSeitenleiste() {
         const t = target(g.mode);
         t.getAnimations().forEach((x) => x.cancel());
         t.style.transition = "none";
-        if (g.mode === "drawer") { renderList(); t.style.visibility = "visible"; }
+        if (g.mode === "drawer") { renderList(); drawer.style.visibility = "visible"; }
       }
       g.v.add(dx);
-      /* Die Leiste kommt von links: Weg = ihre Breite plus der Abstand zum Rand */
-      const w = g.w = g.mode === "drawer" ? drawer.offsetWidth + drawer.offsetLeft : innerWidth;
+      /* Die Seite gibt die Leiste frei: Weg = deren Breite */
+      const w = g.w = g.mode === "drawer" ? drawer.offsetWidth : innerWidth;
       g.dx = Math.max(0, Math.min(dx, w)) + (dx > w ? (dx - w) * 0.35 : 0);
-      target(g.mode).style.transform = `translateX(${g.mode === "drawer" ? g.dx - w : g.dx}px)`;
+      if (g.mode === "drawer") ziehen(g.dx, w); else target(g.mode).style.transform = `translateX(${g.dx}px)`;
     });
     const end = (e) => {
       if (!g || e.pointerId !== g.id) return;
@@ -429,7 +440,7 @@ export function startSeitenleiste() {
       const go = e.type === "pointerup" && ((s.dx > s.w * 0.35 && v > -.1) || (v > 0.3 && s.dx > 24));   /* zurückgeschnipst heißt: doch nicht */
       if (s.mode === "drawer") {
         if (go) setDrawer(true);
-        t.style.transition = ""; t.style.transform = ""; t.style.visibility = "";
+        ziehen(); drawer.style.visibility = "";
         return;
       }
       t.style.transition = ""; t.style.transform = "";

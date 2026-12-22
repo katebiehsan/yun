@@ -10,7 +10,7 @@
   --rim:inset 0 0 0 1px #373737;--rim-in:inset 0 0 0 1px #373737;--pop:inset 0 0 0 1px #373737,0 8px 24px -8px #000;
   --r-field:.5rem;--r-button:.875rem;--r-group:1.6875rem;--r-pill:999px;
   --bar-fill:#191919;--bar-ctl:#2a2a2a;--bar-sel:#2a2a2a;--bar-white:#eeeeee;--bar-ink:#000000;
-  --ease-out:cubic-bezier(0.23,1,0.32,1);--tb:3.625rem;--dw:min(88.6vw,22.25rem);--top:max(env(safe-area-inset-top,0px),.5rem);
+  --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1);--tb:3.625rem;--dw:min(88.6vw,22.25rem);--top:max(env(safe-area-inset-top,0px),.5rem);
   --nav:1.75rem;/* untere Leiste knapp über dem Home-Balken; fest statt env(), weil iOS-Standalone dort einen viel größeren Wert meldet */
   --pad:max(1rem,calc((100% - 48rem)/2));
   --sans:-apple-system,system-ui,sans-serif;--serif:var(--sans);--mono:ui-monospace,Menlo,monospace}
@@ -26,8 +26,16 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 #addBtn .ic{width:.9375rem;height:.9375rem;--ic-b:1}
 /* Seitenleiste */
 /* Seitenleiste: schwebende, durchsichtige Fläche über dem Chat, ohne Rand (13.12.2026). Geschlossen liegt sie links außerhalb. */
-.drawer{position:absolute;left:.5rem;top:.5rem;bottom:.5rem;z-index:2;width:var(--dw);display:flex;flex-direction:column;padding:max(1.25rem,calc(var(--top) - .5rem)) 1rem max(1rem,calc(env(safe-area-inset-bottom,0px) - .5rem));border-radius:2.25rem;background:var(--drawer);box-shadow:0 0 0 1px var(--line);transform:translateX(calc(-100% - .5rem));visibility:hidden;transition:transform 250ms var(--ease-out),visibility 0s 250ms}
-body.drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
+/* Wie bei Claude: Die Leiste ist der Graphit-Grund selbst, die Seite schiebt sich als Karte nach rechts und gibt sie frei. */
+.drawer{position:absolute;left:0;top:0;bottom:0;z-index:0;width:var(--dw);display:flex;flex-direction:column;padding:max(1.75rem,var(--top)) 1rem max(1.5rem,env(safe-area-inset-bottom,0px)) 1.5rem;background:var(--drawer);visibility:hidden;transition:visibility 0s 250ms}
+body.drawer-open .drawer{visibility:visible;transition-delay:0s}
+/* Die Leiste blendet ein und wächst dabei leicht mit, Seite und Leiste laufen auf derselben Kurve. */
+body:not(.wide) .drawer{opacity:0;transform:scale(.95);transition:transform 350ms var(--ease-drawer),opacity 350ms var(--ease-drawer),visibility 0s 350ms}
+body:not(.wide).drawer-open .drawer{opacity:1;transform:none;transition-delay:0s}
+body:not(.wide) .main{border-radius:2.25rem;box-shadow:0 0 0 1px var(--line);transition:transform 350ms var(--ease-drawer)}
+body:not(.wide) .main::after{transition:opacity 350ms var(--ease-drawer),visibility 0s 350ms}
+body:not(.wide).drawer-open .main::after{transition-delay:0s}
+body:not(.wide).drawer-open .main{transform:translateX(var(--dw));touch-action:none}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.drawer{background:var(--drawer)}}
 .d-top{display:flex;align-items:center;min-height:2.75rem}
 .d-top .ic{width:1.375rem;height:1.375rem;color:var(--label);--ic-b:.5}
@@ -78,7 +86,7 @@ body.drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
 .avatar{flex:none;width:3rem;height:3rem;border-radius:50%;background:var(--g-circle);box-shadow:var(--rim);display:grid;place-items:center;font-weight:500;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .avatar:active{transform:scale(.97);opacity:.7}
 /* Hauptfläche */
-.main{position:absolute;inset:0;bottom:auto;top:var(--vvt,0px);height:var(--vvh,100%);display:flex;flex-direction:column;z-index:1;isolation:isolate;background:var(--page);transition:transform 250ms var(--ease-out),opacity 250ms var(--ease-out);overflow:hidden}
+.main{position:absolute;inset:0;bottom:auto;top:var(--vvt,0px);height:var(--vvh,100%);display:flex;flex-direction:column;z-index:1;isolation:isolate;background:var(--page);transition:transform 250ms var(--ease-out);overflow:hidden}
 .main::after{content:"";position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.64);opacity:0;visibility:hidden;pointer-events:none;transition:opacity 250ms var(--ease-out),visibility 0s 250ms}
 body.drawer-open .main::after{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .fade{position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 4.75rem);background:linear-gradient(var(--page) calc(env(safe-area-inset-top,0px) + 3rem),transparent);pointer-events:none;z-index:5}
@@ -253,11 +261,11 @@ textarea::placeholder{color:var(--hint);white-space:nowrap;overflow:hidden;text-
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;max-width:48rem;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 2.5rem);overflow-y:auto;overscroll-behavior:contain;margin:0 auto;background:var(--sheet);border-radius:var(--r-group) var(--r-group) 0 0;padding:0 1rem calc(env(safe-area-inset-bottom,0px) + 1rem);transform:translateY(100%);visibility:hidden;transition:transform 250ms var(--ease-out),visibility 0s 250ms}
 body.sheet-open .composer,body.fsheet-open .composer,body.psheet-open .composer{opacity:0}
 body.sheet-open .scrim,body.fsheet-open .scrim,body.psheet-open .scrim{opacity:1;pointer-events:auto}
-/* Am Telefon liegt kein Schwarz darüber: Safari färbt Statusleiste und untere Leiste nicht verlässlich mit.
-   Stattdessen verblasst nur der Inhalt dahinter, der Grund bleibt überall dasselbe Graphit.
-   Die durchsichtigen Flächen fangen weiter den Tipp daneben ab. */
-body:not(.wide) .scrim,body:not(.wide) .main::after{background:transparent}
-body:not(.wide):is(.drawer-open,.sheet-open,.fsheet-open,.psheet-open) .main{opacity:.35}
+/* Am Telefon liegt kein Schwarz darüber, sondern Graphit: Der Inhalt verblasst, der Grund bleibt bis in Statusleiste
+   und untere Leiste derselbe. */
+body:not(.wide) .scrim{background:rgb(var(--page-rgb) / .65)}
+body:not(.wide) .main::after{background:rgb(var(--page-rgb) / .6)}
+body:not(.wide) .main.zieht::after{opacity:var(--auf);visibility:visible;transition:none}
 body.sheet-open #sheet,body.fsheet-open #fsheet,body.psheet-open #psheet{transform:none;visibility:visible;transition:transform 250ms var(--ease-out),visibility 0s}
 .grab{height:1.5rem;display:grid;place-items:center;touch-action:none;cursor:grab}
 .grab i{width:2.25rem;height:.25rem;border-radius:2px;background:var(--hint)}
@@ -782,11 +790,11 @@ html.voll,html.voll body{height:100vh}
 /* Kopfknöpfe 8 pt tiefer (wie in der alten Version): unterhalb der obersten Zone, in der iOS 27 abdunkelt */
 html.voll{--top:calc(env(safe-area-inset-top,0px) + .5rem)}
 html.voll .drawer,html.voll .edge{bottom:auto;height:100vh}
-html.voll .drawer{height:calc(100vh - 1rem)}
+html.voll .drawer{height:100vh}
 html.voll .scrim,html.voll .cm,html.voll .pv,html.voll .qm,html.voll .pop{bottom:auto;height:100vh}
 html.voll .sheet{bottom:calc(100% - 100vh)}
 /* Offene Tastatur: die Seitenleiste ist nur so hoch wie das sichtbare Fenster, sonst liegt das Suchfeld dahinter */
-html.kb .drawer{top:calc(var(--vvt,0px) + .5rem);bottom:auto;height:calc(var(--vvh,100%) - 1rem);padding-bottom:.75rem}
+html.kb .drawer{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%);padding-bottom:.75rem}
 /* Die Hauptfläche folgt 100vh wie Seitenleiste und Sheets: meldet iOS das Fenster zu kurz (innerHeight 812 statt 874), schaute sonst die Seitenleiste unter der Tab-Leiste hervor */
 html.voll .main{height:var(--vvh,100vh)}
 /* iPhone-App, die unter der Statusleiste beginnt: kein Zusatzabstand oben, sonst sitzt alles 8 pt tiefer als in Claude */
@@ -1081,7 +1089,7 @@ body.cam-on .tabbar{visibility:hidden}
 .d-nav,.d-side,.d-sub{display:none}
 body.wide{--side:17.5rem;--tb:0rem}
 body.wide.side-off{--side:0rem}
-body.wide .drawer{left:0;top:0;bottom:0;width:17.5rem;padding:max(.75rem,env(safe-area-inset-top,0px)) .75rem max(.75rem,env(safe-area-inset-bottom,0px));border-radius:0;border-right:1px solid var(--line);background:var(--page);box-shadow:none;transform:none;visibility:visible;transition:transform 250ms cubic-bezier(.32,.72,0,1),visibility 0s}
+body.wide .drawer{z-index:2;left:0;top:0;bottom:0;width:17.5rem;padding:max(.75rem,env(safe-area-inset-top,0px)) .75rem max(.75rem,env(safe-area-inset-bottom,0px));border-radius:0;border-right:1px solid var(--line);background:var(--page);box-shadow:none;transform:none;visibility:visible;transition:transform 250ms cubic-bezier(.32,.72,0,1),visibility 0s}
 body.wide.side-off .drawer{transform:translateX(-100%);visibility:hidden;transition:transform 250ms cubic-bezier(.32,.72,0,1),visibility 0s 250ms}
 html.voll body.wide .drawer{bottom:auto;height:100vh}
 html.kb body.wide .drawer{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%);padding-bottom:.75rem}
