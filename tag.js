@@ -5,7 +5,7 @@ import { getKv, setKv } from "./db.js";
 import { el, row, heading, icon, toast } from "./ui.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
 import { key, parse, todayKey, relShort, minutesText, dayLong, WD } from "./kalender.js";
-import { createLeiste, fliegen, wann, zeigeNotizen } from "./leiste.js";
+import { createLeiste, ankommen, wann, zeigeNotizen } from "./leiste.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -216,22 +216,22 @@ export function createTag(app) {
   /* ---------- Schreibleiste ---------- */
   const leiste = createLeiste({
     onEdit: async (id, text) => { await load(); const t = data.todos.find((x) => x.id === id); if (t) { t.t = text; await redraw(); } },
-    onSubmit: async (r, from, raw) => {
+    onSubmit: async (r) => {
       closeSwipe();
       await load();
       if (r.art === "notiz") {
         const t = { id: newId(), t: r.titel, done: false, ts: Date.now() };
         data.todos.unshift(t); await redraw();
         zeigeNotizen(document.documentElement.classList.contains("kb"), false);
-        fliegen(t.t, from, document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
+        ankommen(document.querySelector(`#vBody .tg-todo[data-id="${t.id}"]`));
         return;
       }
       const frist = r.art === "frist";
       const id = await kal.add(r);
       await app.refresh();
-      const cell = document.querySelector(`#vBody .u-day[data-k="${r.datum}"]`);
       toast(`${frist ? "Frist" : "Termin"} · ${wann(r)}`, { action: "Rückgängig", onAction: async () => { await kal.undoAdd(r.art, id); await app.refresh(); } });
-      if (cell) fliegen(r.titel, from, cell);
+      const cell = document.querySelector(`#vBody .u-day[data-k="${r.datum}"]`);
+      if (cell && !calm()) cell.animate({ transform: ["scale(1)", "scale(1.14)", "scale(1)"] }, { duration: 320, easing: "ease-out" });
     },
   });
 

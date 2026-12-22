@@ -1440,7 +1440,6 @@ body:not([data-tab="tag"]) .tdock{display:none}
 .tdock[data-art="termin"] .tdock-kind span{color:var(--uni)}
 .tdock-kind button{flex:none;height:2.75rem;padding:0 .75rem;font:500 .875rem/1 var(--sans);color:var(--text-2);transition:transform 160ms var(--ease-out)}
 .tdock-kind button:active{transform:scale(.97)}
-.tg-fly{position:fixed;left:0;top:0;z-index:17;max-width:70vw;padding:.5rem .875rem;border-radius:var(--r-pill);background:var(--ink);color:#000;font:500 .9375rem/1.25 var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transform-origin:left center}
 body[data-tab="tag"] .view{padding-bottom:calc(var(--nav) + var(--tb) + 8rem)}
 body[data-tab="tag"] .toast{bottom:calc(var(--nav) + var(--tb) + 4.5rem)}
 body[data-tab="tag"]:has(.tdock-kind.on) .toast{bottom:calc(var(--nav) + var(--tb) + 7.25rem)}
