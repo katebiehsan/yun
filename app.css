@@ -1,12 +1,12 @@
 /* Geist (Vercel), dunkel: Graphit (#191919) als Grund, Flächen mit 1px-Rand statt Glas, runde Formen, ein Blau für Fokus und Links. */
 :root{color-scheme:dark;
-  --page:#191919;--drawer:#191919;--surface:#1f1f1f;--card:#1f1f1f;--sheet:#1f1f1f;
+  --page:#191919;--drawer:#191919;--surface:#202020;--card:#202020;--sheet:#202020;
   --raised:#2a2a2a;--field:#2a2a2a;--bubble:#2a2a2a;--row:#2a2a2a;
   --line:#2d2d2d;--line-hard:#373737;--sep:#2d2d2d;--ring:#373737;--line-strong:#4d4d4d;
   --ink:#eeeeee;--typed:#efefef;--mark:#eeeeee;--label:#9c9c9c;--text-2:#9c9c9c;--hint:#959595;
   --blue:#52a8ff;--red:#ff6669;--err:#ff6669;--err-bg:#22090b;--err-line:#4a1619;--uni:#9dbbaa;--privat:#aca6c8;
   --code-bg:#191919;--code:#eeeeee;--press:rgba(255,255,255,.06);
-  --g-field:#1f1f1f;--g-circle:#1f1f1f;--g-btn:#2a2a2a;--g-bubble:#2a2a2a;
+  --g-field:#202020;--g-circle:#202020;--g-btn:#2a2a2a;--g-bubble:#2a2a2a;
   --rim:inset 0 0 0 1px #373737;--rim-in:inset 0 0 0 1px #373737;--pop:inset 0 0 0 1px #373737,0 8px 24px -8px #000;
   --r-field:.5rem;--r-button:.875rem;--r-group:1.6875rem;--r-pill:999px;
   --bar-fill:#191919;--bar-ctl:#2a2a2a;--bar-sel:#2a2a2a;--bar-white:#eeeeee;--bar-ink:#000000;
@@ -846,9 +846,9 @@ html.bar{--top:0px}
 body.temp:not(.flying) .eghost{opacity:1}
 .flyg .fl{color:var(--label)}
 /* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Rand heller und Lücke für den Geist */
-#form .box{position:relative;background:var(--surface);box-shadow:none}
+#form .box{position:relative;background:#1c1c1c;box-shadow:none}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);background:var(--surface)}
-#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none;background:var(--raised)}
+#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none;background:#2e2e2e}
 #form .box :is(#addBtn,.mic){border:0}
 .tabbar button[aria-current]::before{opacity:1;transform:none;transition:opacity 80ms ease,transform 380ms cubic-bezier(.3,1.4,.5,1);background:var(--surface)}
 /* Tableiste wie in Claude (tableiste.js): Drücken lässt die Pille wachsen, Wischen zieht sie mit, Halten öffnet ein Menü */
@@ -1314,7 +1314,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 :is(#sheet,#psheet,.view,.d-sub-body) .foot a{color:#3f8ef7}
 :is(#sheet,#psheet,.view,.d-sub-body) .foot+.seg{margin-top:2.5rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.danger,:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger .lead{color:#ef8883}
-:is(#sheet,#psheet) .shead .circle{background:#1f1f1f;box-shadow:inset 0 0 0 1px #313131}
+:is(#sheet,#psheet) .shead .circle{background:#202020;box-shadow:inset 0 0 0 1px #313131}
 /* Schalter wie iOS 26 in den Screenshots: 61 × 28 pt, Knopf als Kapsel, grün */
 .sw{width:3.8125rem;height:1.75rem;background:#5d5d60;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .sw::after{top:.0625rem;left:.0625rem;width:2.125rem;height:1.625rem;border-radius:var(--r-pill);box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -1486,3 +1486,6 @@ body[data-tab="tag"] #view .seg .opt::after{left:0}
 
 /* Grautext auf Gruppen und Feldern ist eine Stufe heller als auf dem Hintergrund (Werte aus der Claude-App). */
 :is(#sheet,#psheet,.view,.d-sub-body) .opt{--text-2:#9f9f9f;--label:#9f9f9f}
+/* Suche und Zahnrad in der Seitenleiste wie in der Claude-App */
+.drawer .d-search{background:#383838}
+.drawer .d-bottom .avatar{background:#373737}
