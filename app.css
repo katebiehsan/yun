@@ -846,6 +846,7 @@ body.temp:not(.flying) .eghost{opacity:1}
 #form .box{position:relative;background:var(--surface);box-shadow:none}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);background:var(--surface)}
 #form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none;background:var(--raised)}
+#form .box :is(#addBtn,.mic){border:0}
 .tabbar button[aria-current]::before{opacity:1;transform:none;transition:opacity 80ms ease,transform 380ms cubic-bezier(.3,1.4,.5,1);background:var(--surface)}
 /* Tableiste wie in Claude (tableiste.js): Drücken lässt die Pille wachsen, Wischen zieht sie mit, Halten öffnet ein Menü */
 .tabbar{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
