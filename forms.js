@@ -1,7 +1,7 @@
 /* Ausfüllbare Formulare als PDF. Das Modell liefert nur die Felder, Yún legt sie im festen Design aus (A4, 20 mm Rand, Inter).
    Die Bibliotheken (pdf-lib, fontkit) laden erst beim ersten Formular. Text in den Feldern ist Helvetica, weil Inter dort nicht zuverlässig ist. */
 const dir = (f) => new URL(`vendor/${f}`, document.baseURI).href;
-const INK = [0.09, 0.09, 0.09], GREY = [0.435, 0.435, 0.435], HINT = [0.56, 0.56, 0.56], LINE = [0.886, 0.886, 0.886], FIELD = [0.78, 0.78, 0.78], SURFACE = [0.973, 0.973, 0.973];
+const INK = [0.09, 0.09, 0.09], GREY = [0.435, 0.435, 0.435], HINT = [0.56, 0.56, 0.56], LINE = [0.886, 0.886, 0.886], FIELD = [0.78, 0.78, 0.78];
 const W = 595.28, H = 841.89, M = 57, CW = W - 2 * M, BOTTOM = 64, GAP = 16;
 
 const scripts = {};
@@ -53,7 +53,7 @@ export async function buildForm(rawSpec) {
     if (line) out.push(line); return out;
   };
 
-  let page, y, n = 0, id = 0;
+  let page, y, id = 0;
   const newPage = () => {
     page = doc.addPage([W, H]); y = H - M;
     if (doc.getPageCount() > 1) { page.drawText(fr(cut(reg, 8, spec.title, CW)), { x: M, y: H - 34, size: 8, font: reg, color: col(GREY) }); }

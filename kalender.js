@@ -80,7 +80,6 @@ export function createKalender(app) {
 
   const sortDay = (a, b) => (b.allDay - a.allDay) || String(a.start || "").localeCompare(String(b.start || "")) || String(a.title).localeCompare(String(b.title));
   const day = (k) => termine.filter((e) => e.date === k).sort(sortDay);
-  const minOf = (e) => { if (e.allDay || !e.start) return 0; const a = toMin(e.start), b = e.end ? toMin(e.end) : 0; return b > a ? b - a : 0; };
   const modKz = (id) => app.mods().find((m) => m.id === id)?.kz || "";
 
   /* Aus der Schreibleiste: r = { art, titel, datum, start, ende } → ID */

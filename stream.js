@@ -261,6 +261,7 @@ export async function keepAwake() {
   } catch { wake = null; }
 }
 /* item: eine Nachricht aus der Warteschlange (Text und Einstellungen von damals); sonst gilt das Eingabefeld */
+let sentAt = 0;   /* der Senden-Knopf wird sofort zum Stopp: ein Doppeltipp soll die Antwort nicht abbrechen */
 export async function onSubmit(e, item = null) {
   e?.preventDefault();
   if (!item) {
@@ -269,7 +270,7 @@ export async function onSubmit(e, item = null) {
     if (S.busy) {
       const t = input.value.trim();
       if (t) enqueue(t);
-      else { const l = qOf(S.cur); if (l) { l.paused = true; keepQueue(); } jobs.get(S.cur)?.abort.abort(); }
+      else if (Date.now() - sentAt > 400) { const l = qOf(S.cur); if (l) { l.paused = true; keepQueue(); } jobs.get(S.cur)?.abort.abort(); }
       return;
     }
   }
@@ -309,7 +310,7 @@ export async function onSubmit(e, item = null) {
   delete here.error; delete here.unread; delete here.archived; delete here.archivedAt;   /* wer weiterschreibt, holt den Chat aus dem Archiv */
   if (!item) { delete S.texts[here.id]; delete S.texts.new; keepTexts(); }
   const incog = !!here.temp, cfg = item?.cfg || { choice: S.choice, think: S.think, effort: S.effort, web: S.web };   /* gilt für diese Antwort, auch wenn du danach umstellst */
-  if (!item) { input.value = ""; fit(); markSend(); }
+  if (!item) { input.value = ""; fit(); markSend(); sentAt = Date.now(); }
   renderList(); markTemp();
   S.coach.render();
   stopSpeaking();
@@ -394,7 +395,7 @@ export async function onSubmit(e, item = null) {
       onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
       body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: material.length > 6000 && /^(anthropic|qwen)\//.test(MODELS[cfg.choice]?.slug || "")
           ? [{ type: "text", text: front, cache_control: { type: "ephemeral" } }, { type: "text", text: system }] : [front, system].filter(Boolean).join("\n\n") }, ...past.messages, { role: "user", content: item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q }],
-        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}) },
+        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}), session_id: here.id },
       onChunk: (j) => {
       for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
         const c = a?.url_citation; if (c?.url && !sources.has(c.url)) sources.set(c.url, { url: c.url, title: c.title || "" });

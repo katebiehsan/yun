@@ -1,4 +1,5 @@
-/* OpenRouter: eine Anfrage mit Streaming (SSE), direkt oder über den eigenen Worker (worker.js).
+/* Keine eigenen Kopfzeilen außer Content-Type: der Worker erlaubt im Browser nur authorization und content-type.
+   OpenRouter: eine Anfrage mit Streaming (SSE), direkt oder über den eigenen Worker (worker.js).
    askBg: dieselbe Anfrage als Hintergrund-Auftrag beim Worker; läuft weiter, wenn die App schläft. */
 import { orFetch, wFetch } from "./worker.js";
 
@@ -9,7 +10,7 @@ const post = async (body, stream, signal) => {
   try {
     return await orFetch("chat/completions", {
       method: "POST", signal,
-      headers: { "Content-Type": "application/json", "X-Title": "Yun" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...body, stream, usage: { include: true } }),
     });
   } catch (e) {
