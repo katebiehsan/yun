@@ -3,7 +3,7 @@
   --page:#191919;--drawer:#191919;--surface:#1f1f1f;--card:#1f1f1f;--sheet:#1f1f1f;
   --raised:#2a2a2a;--field:#2a2a2a;--bubble:#2a2a2a;--row:#2a2a2a;
   --line:#2d2d2d;--line-hard:#373737;--sep:#2d2d2d;--ring:#373737;--line-strong:#4d4d4d;
-  --ink:#eeeeee;--typed:#efefef;--mark:#eeeeee;--label:#a1a1a1;--text-2:#a1a1a1;--hint:#8f8f8f;
+  --ink:#eeeeee;--typed:#efefef;--mark:#eeeeee;--label:#9c9c9c;--text-2:#9c9c9c;--hint:#959595;
   --blue:#52a8ff;--red:#ff6669;--err:#ff6669;--err-bg:#22090b;--err-line:#4a1619;--uni:#9dbbaa;--privat:#aca6c8;
   --code-bg:#1f1f1f;--code:#eeeeee;--press:rgba(255,255,255,.06);
   --g-field:#1f1f1f;--g-circle:#1f1f1f;--g-btn:#2a2a2a;--g-bubble:#2a2a2a;
@@ -809,7 +809,7 @@ html.bar{--top:0px}
 .tabbar [data-tab="projects"] .ti{height:1.53rem;width:1.53rem;--sw:1.463;translate:-.21px -.333px}
 .tabbar [data-tab="projects"] .ti .l{stroke-width:1.47}
 .ti .slash{stroke-width:1.5}
-.tabbar button{color:var(--text-2)}
+.tabbar button{color:#818181}
 .tabbar button[aria-current]{transition:color 100ms ease;color:var(--mark)}
 .tabbar [data-tab="chat"] .ti{width:1.49rem;height:1.49rem;translate:.021px -.163px;margin-top:-1px}
 .tabbar [data-tab="chat"][aria-current] .ti{--sw:1.736}
@@ -824,7 +824,7 @@ html.bar{--top:0px}
 #form .mic-ln path{stroke-width:1.495}
 #form .send .ic.stop{width:.75rem;height:.75rem}
 #form .send .ic.stop rect{fill:#eeeeee}
-.d-search input::placeholder{color:var(--label)}
+.d-search input::placeholder{color:#a9a9a9}
 /* Glanzrand wie in Claude: oben und unten gleich, Zeile für Zeile nach den gemessenen Werten */
 .d-search,.d-bottom .avatar{background:rgba(255,255,255,.1);box-sizing:border-box;border:1px solid rgba(255,255,255,.12);box-shadow:none}
 .d-new{color:var(--page);background:var(--mark);box-shadow:none}
@@ -883,7 +883,7 @@ body.morph :is(.sheet,.scrim){transition:none!important}
 @media (prefers-reduced-motion:reduce){.tmenu,.tmenu.on,.tmenu.off{transform:none;transition:opacity 120ms ease}.tlabel,.tlabel.on{scale:1;translate:0 0;transition:opacity 120ms ease}.tpill.settle{transition:none}}
 @media (prefers-reduced-transparency:reduce){.tmenu{background:var(--surface);box-shadow:var(--pop)}}
 #form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid rgba(255,255,255,.28);pointer-events:none;--igap:0px;-webkit-mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;opacity:1;border-color:var(--line-hard);transition:border-color 250ms var(--ease-out),--igap 200ms var(--ease-out)}
-body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:var(--line-strong)}
+body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:var(--line)}
 body.temp #form .box{background:#141414}
 body.temp #form .box :is(.circle,.mic){background:var(--surface)}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
@@ -1297,17 +1297,17 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 /* ---------- Einstellungen und Listen im Look der ChatGPT-Screenshots (3x gemessen: Karte #212121 mit 1 pt Rand #424242, Radius 27 pt, Zeile 54 pt, Text 21 pt eingerückt, Abstand zwischen Karten 32 pt) ---------- */
 :is(#sheet,#psheet,.view,.d-sub-body) .seg{background:var(--card);border:1px solid var(--ring);border-radius:var(--r-group);box-shadow:none}
 :is(#sheet,#psheet,.view,.d-sub-body) .seg+.seg{margin-top:2rem}
-:is(#sheet,#psheet,.view,.d-sub-body) h2{font-size:1.0625rem;font-weight:600;color:#afafaf;padding:0 1.3125rem .125rem}
+:is(#sheet,#psheet,.view,.d-sub-body) h2{font-size:1.0625rem;font-weight:600;color:#9c9c9c;padding:0 1.3125rem .125rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .h2k{padding-top:2rem!important;padding-bottom:.625rem!important}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt{min-height:3.25rem;padding:.625rem 1.3125rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead){padding-left:1.3125rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.area{padding:.75rem 1.3125rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt strong{color:#eeeeee}
-:is(#sheet,#psheet,.view,.d-sub-body) .opt small{color:#8d8d92}
-:is(#sheet,#psheet,.view,.d-sub-body) .opt>.val,.opt .val{color:#9a9a9f}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt small{color:#9f9f9f}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt>.val,.opt .val{color:#9f9f9f}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt:not(:last-child)::after{left:1.3125rem;right:0;height:.5px;background:var(--line-hard)}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead):not(:last-child)::after{left:3.5625rem}
-:is(#sheet,#psheet,.view,.d-sub-body) .foot{font-size:.8125rem;line-height:1.35;color:#8d8d92;padding:.5rem 1.3125rem 0}
+:is(#sheet,#psheet,.view,.d-sub-body) .foot{font-size:.8125rem;line-height:1.35;color:#9c9c9c;padding:.5rem 1.3125rem 0}
 :is(#sheet,#psheet,.view,.d-sub-body) .foot a{color:#3f8ef7}
 :is(#sheet,#psheet,.view,.d-sub-body) .foot+.seg{margin-top:2.5rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.danger,:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger .lead{color:#ef8883}
@@ -1480,3 +1480,6 @@ body[data-tab="tag"] #view .seg .opt::after{left:0}
 .msg .cb{border:1px solid var(--line-hard)}
 
 #input,textarea,input{color:var(--typed)}
+
+/* Grautext auf Gruppen und Feldern ist eine Stufe heller als auf dem Hintergrund (Werte aus der Claude-App). */
+:is(#sheet,#psheet,.view,.d-sub-body) .opt{--text-2:#9f9f9f;--label:#9f9f9f}
