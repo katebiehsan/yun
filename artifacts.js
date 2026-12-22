@@ -108,14 +108,6 @@ export function createArtifacts(app) {
   const LEAD = { karten: "rectangle-stack", widgets: "play", texte: "bookmark", code: "text-document", summ: "text-bubble" };
   const catOf = (x) => (x.lang === "widget" || x.lang === "svg" ? "widgets" : x.kind === "text" ? "texte" : "code");
   const typeOf = (x) => (x.lang === "widget" ? "Widget" : x.lang === "svg" ? "Zeichnung" : x.kind === "text" ? "Antwort" : x.lang || "Code");
-  function age(ts) {
-    const m = Math.max(0, (Date.now() - ts) / 6e4);
-    if (m < 1) return "jetzt";
-    if (m < 60) return `${Math.round(m)} Min.`;
-    const h = m / 60; if (h < 24) return `${Math.round(h)} Std.`;
-    const d = h / 24; if (d < 14) return `${Math.round(d)} T.`;
-    return d < 60 ? `${Math.round(d / 7)} Wo.` : `${Math.round(d / 30)} Mon.`;
-  }
   const newId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const failed = (e) => toast(e?.message || "Das ging nicht.");
   async function saveFolders(next) {
@@ -223,7 +215,6 @@ export function createArtifacts(app) {
   /* Menü oben rechts */
   function moreMenu(btn) {
     const kind = KINDS.find((k) => k[0] === filter)[1], sort = SORTS.find((k) => k[0] === sortBy)[1];
-    const redo = () => setTimeout(() => moreMenu(btn), 140);
     anchorMenu(btn, [
       { lead: "square-grid-2x2", title: "Raster", check: layout === "raster", onClick: () => { layout = "raster"; memSet("aql.artLayout", layout); app.changed(); } },
       { lead: "menu", title: "Liste", check: layout === "liste", onClick: () => { layout = "liste"; memSet("aql.artLayout", layout); app.changed(); } },

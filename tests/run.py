@@ -414,7 +414,7 @@ async def main():
             await pg.evaluate("document.getElementById('view').scrollTo(0, 99999)"); await pg.wait_for_timeout(300)
             await pg.screenshot(path="/tmp/shots/2b-tag-unten.png")
             await pg.evaluate("document.getElementById('view').scrollTo(0, 0)")
-            await pg.eval_on_selector(".u-weeklink", "e => e.click()"); await pg.wait_for_timeout(500)
+            await pg.eval_on_selector(".u-weeklink:has-text('Diese Woche')", "e => e.click()"); await pg.wait_for_timeout(500)
             t.ok(await pg.evaluate("document.querySelectorAll('#pBody .k-day').length") >= 28, "Monatsansicht öffnet")
             await pg.screenshot(path="/tmp/shots/3-monat.png")
             await pg.eval_on_selector("#pBody .k-day.now", "e => e.click()"); await pg.wait_for_timeout(500)

@@ -24,6 +24,8 @@ const OBEN = 7; // so viele Notizen stehen offen, der Rest klappt auf
 
 /* Timer: läuft über eine Endzeit, damit er nach dem Wegwischen und Zurückkommen richtig weiterzählt */
 let timer = null;
+/* Antippbare Abschnittsüberschrift, gleich groß wie Notizen und Fitness */
+const weekHead = (text, onclick) => el("button.u-label.u-weeklink", { type: "button", onclick }, el("span", { text }), el("span", { html: icon("chevron-right") }));
 function beep() {
   try {
     const C = window.AudioContext || window.webkitAudioContext, ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
@@ -81,10 +83,10 @@ export function createTag(app) {
 
   function fristSec() {
     const up = kal.upcoming();
-    if (!up.length) return el("section.u-sec", {}, el("button.u-label.u-tt", { type: "button", text: "Fristen", onclick: () => kal.openFristen() }), el("p.u-sub", { text: "Keine offenen Fristen." }));
+    if (!up.length) return el("section.u-sec", {}, weekHead("Fristen", () => kal.openFristen()), el("p.u-sub", { text: "Keine offenen Fristen." }));
     const f = up[0], same = up.filter((x) => x.datum === f.datum).length - 1, soon = parse(f.datum) - parse(todayKey()) <= 2 * 864e5;
     return el("section.u-sec", {},
-      el("button.u-label.u-tt", { type: "button", text: "Fristen", onclick: () => kal.openFristen() }),
+      weekHead("Fristen", () => kal.openFristen()),
       el("button.u-fr", { type: "button", onclick: () => kal.openFrist(f.id) },
         el("b", { text: kal.fristTitle(f) }), el("small", {}, el(`span${soon ? ".soon" : ""}`, { text: relShort(f.datum, f.zeit) }), same > 0 ? ` · +${same}` : "")));
   }
@@ -104,7 +106,7 @@ export function createTag(app) {
       if (peek && !calm()) box.animate({ opacity: [0, 1], transform: ["translateY(-4px)", "none"] }, ENTER);
     };
     const sec = el("section.u-sec", {},
-      el("button.u-label.u-weeklink", { type: "button", onclick: () => kal.openMonth() }, el("span", { text: "Diese Woche" }), el("span", { html: icon("chevron-right") })),
+      weekHead("Diese Woche", () => kal.openMonth()),
       el("div.u-week", {}, ...days.map((d) => {
         const k = key(d), ev = kal.day(k), fr = kal.fristen().filter((f) => f.datum === k).length, n = ev.length + fr, st = k === t ? "now" : k < t ? "past" : "next";
         /* Punkt wächst mit den Terminen (höchstens 3 Stufen), weißer Punkt = Frist; Privates hat daneben einen eigenen */

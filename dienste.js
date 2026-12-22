@@ -14,7 +14,7 @@ import { createChatMenu } from "./chatmenu.js";
 import { createKalender } from "./kalender.js";
 import { createKartei } from "./kartei.js";
 import { createTag, startTimer } from "./tag.js";
-import { openPage, row, group, foot, el } from "./ui.js";
+import { openPage, row, group } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";

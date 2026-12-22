@@ -102,7 +102,7 @@ function cloudSpeak(job, parts) {
   const fetchPart = async (input) => {
     const r = await orFetch("audio/speech", {
       method: "POST", signal: abort.signal,
-      headers: { "Content-Type": "application/json", "X-Title": "Yun" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: TTS_MODEL, voice: TTS_VOICE, input, response_format: "mp3" }),
     });
     if (!r.ok) {
@@ -132,7 +132,6 @@ if (typeof addEventListener === "function") addEventListener("pagehide", stopSpe
 
 /* ---------- Diktieren ---------- */
 const STT_MODEL = "openai/whisper-large-v3-turbo";
-const PER_SECOND = 0.000003;         /* Dollar, falls die Antwort keine Kosten nennt */
 const MAX_SECONDS = 300;
 const TYPES = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
 
@@ -153,7 +152,7 @@ const markAppleBroken = () => { try { localStorage.setItem(APPLE_FLAG, "off"); }
 /* app: { button, host, canvas, key(), needKey(), insert(text), submit(), onRec(an), cents(c) } */
 export function createDictation(app) {
   const { button, host, canvas } = app;
-  let state = "idle", recorder = null, stream = null, parts = [], started = 0, ticker = 0, hide = 0, abort = null, kept = null;
+  let state = "idle", recorder = null, stream = null, started = 0, ticker = 0, hide = 0, abort = null, kept = null;
   let audio = null, analyser = null, raf = 0, levels = [], goAfter = false, shown = "";
   let sr = null, srText = "", srErr = "", srTimer = 0;
   /* Live-Abschreiben: die Aufnahme wird in Abschnitte geteilt (nach einer Sprechpause, spätestens nach 20 s); jeder fertige Abschnitt wird sofort abgeschrieben und erscheint im Feld */
@@ -310,7 +309,7 @@ export function createDictation(app) {
     try {
       r = await orFetch("audio/transcriptions", {
         method: "POST", signal,
-        headers: { "Content-Type": "application/json", "X-Title": "Yun" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: STT_MODEL, input_audio: { data, format }, language: "de" }),
       });
     } catch {

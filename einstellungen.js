@@ -3,22 +3,19 @@ import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen } from "./papierkorb.js";
-import { MODELS, SHOWN, params, HELPER, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
+import { MODELS, SHOWN, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
-import { esc } from "./markdown.js";
-import { ask } from "./api.js";
 import { workerOn, syncOn, bgOn, wUrl, cleanUrl, testWorker } from "./worker.js";
 import { syncNow, syncReset } from "./sync.js";
 import { createChatFind } from "./chatfind.js";
 import { copyText } from "./artifacts.js";
 import { stopSpeaking, configureSpeech } from "./voice.js";
 import { fcKey, fcSet, fcValid } from "./firecrawl.js";
-import { $, input, sheet, store, calm, memory, thinking, toBottom, chat, S } from "./state.js";
+import { $, input, sheet, store, calm, memory, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer, tempo, wholeChat } from "./seitenleiste.js";
-import { add, jobs, setBusy } from "./stream.js";
-import { ctx, recs, load, cents, renderFiles, setFileSheet, detach } from "./anhaenge.js";
+import { ctx, recs, load, renderFiles, setFileSheet, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, cmenu, kal, kartei, tag } from "./dienste.js";
 
 /* Menü */
@@ -102,7 +99,7 @@ const choose = (key) => { setModel(key); closePage(); };
 /* Preis je Million Tokens (rein), mehr nicht */
 const cost = (k) => `${MODELS[k].inUsd.toLocaleString("de-DE")} $ je Mio. Tokens`;
 function modelPage() {
-  const main = SHOWN.filter((k) => MODELS[k]), more = extras(), hidden = Object.keys(MODELS).filter((k) => !MODELS[k].extra && !SHOWN.includes(k));
+  const main = SHOWN.filter((k) => MODELS[k]);
   const val = el("em.vr", {}, el("span", { text: effortLabel() }));
   const aufwand = el("button.opt", { type: "button", onclick: effortPage }, el("span", {}, el("strong", { text: "Aufwand" })), val);
   aufwand.insertAdjacentHTML("beforeend", icon("chevron-right", "go"));

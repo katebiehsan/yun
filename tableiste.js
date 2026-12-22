@@ -182,7 +182,7 @@ export function createTableiste(bar, items) {
     copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 70, fill: "forwards" });
     const done = () => { sheet.remove(); document.body.classList.remove("morph"); };
     try { it.run(); } finally {   /* sofort im selben Tipp, damit ein Namensfeld die Tastatur öffnen darf */
-      sheet.animate([{ clipPath: from, backgroundColor: "#1a1a1a" }, { clipPath: "inset(0px 0px 0px 0px round 0px)", backgroundColor: "#000000" }], { duration: 220, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" })
+      sheet.animate([{ clipPath: from, backgroundColor: "#2a2a2a" }, { clipPath: "inset(0px 0px 0px 0px round 0px)", backgroundColor: "#191919" }], { duration: 220, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" })
         .finished.then(() => sheet.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished).then(done, done);
     }
   }

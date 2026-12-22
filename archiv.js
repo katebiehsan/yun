@@ -1,5 +1,5 @@
 /* Einstellungen → Archiv und Papierkorb: Abgehaktes zum Nachsehen und Zurückholen, Gelöschtes bleibt 30 Tage */
-import { el, row, group, heading, foot, field, openPage, confirmRow, anchorMenu } from "./ui.js";
+import { row, group, foot, field, openPage, confirmRow, anchorMenu } from "./ui.js";
 import { inhalt, entfernen, leeren, TAGE } from "./papierkorb.js";
 import { dayLong, key } from "./kalender.js";
 
