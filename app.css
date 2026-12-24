@@ -622,10 +622,9 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 /* Version 5: Untere Leiste aus einem Guss. Maße aus dem Claude-Video (1 pt = 1 px): Feld 56, Kreise 36, Knopf 48, Tab-Pille 67 × 43, Tab-Abstand 80 */
 .composer{--ext:0rem;padding-left:max(1rem,calc((100% - 48rem)/2));padding-right:max(1rem,calc((100% - 48rem)/2))}
 #form .crow{gap:.5rem}
-/* Eingabezeile gibt beim Drücken nach (97,2 %) und federt beim Loslassen kurz über 100 % (Spitze ca. +1,3 % nach 0,27 s): aus der Claude-Aufnahme gemessen */
-#form .box{border:none;border-radius:1.75rem;padding:.5rem .625rem;transition:transform 700ms linear(0, 0.026, 0.099, 0.211, 0.351, 0.51, 0.677, 0.843, 0.999, 1.139, 1.257, 1.349, 1.414, 1.45, 1.46, 1.445, 1.408, 1.355, 1.289, 1.215, 1.138, 1.063, 0.991, 0.928, 0.876, 0.835, 0.807, 0.792, 0.789, 0.797, 0.815, 0.84, 0.871, 0.906, 0.941, 0.976, 1),background-color 350ms ease}
-#form .box.pressed{transform:scale(.972);transition:transform 170ms var(--ease-out),background-color 350ms ease}
-@media (prefers-reduced-motion:reduce){#form .box,#form .box.pressed{transition:none}}
+/* Eingabezeile bleibt beim Antippen ruhig: iOS zeichnet die Schreibmarke selbst und führt sie bei einer Feder nicht mit, sie stand dann neben dem Text */
+#form .box{border:none;border-radius:1.75rem;padding:.5rem .625rem;transition:background-color 350ms ease}
+@media (prefers-reduced-motion:reduce){#form .box{transition:none}}
 #form .box .circle,#form .crow .mic{width:2.25rem;height:2.25rem;background:var(--bar-ctl)}
 #form .crow>.send{background:var(--bar-white);color:var(--bar-ink)}
 #form .box:not(.tall) .mchip .ver{display:none}

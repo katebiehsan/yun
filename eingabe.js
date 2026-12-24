@@ -217,9 +217,6 @@ let textTimer = 0;
 const flush = () => { saveText(); for (const j of jobs.values()) { j.hidden = true; if (!j.squeeze) persist(j.chat); } };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startEingabe() {
-  /* Druck-Feder der Pille (Stil in index.html): beim Berühren klein, beim Loslassen federt sie zurück */
-  box.addEventListener("pointerdown", () => box.classList.add("pressed"));
-  for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => box.classList.remove("pressed"));
   { let was = false; new MutationObserver(() => { const t = document.body.classList.contains("typing"); if (t !== was) { was = t; fit(); } }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); }
   /* Tastatur: iOS verkleinert die Seite nicht, sondern schiebt sie hoch (Geist-Knopf und Logo verschwinden oben, das Feld sitzt weit über der Tastatur).
      Darum füllt die App genau das sichtbare Fenster der Tastaturhöhe; Werte bleiben leer, solange keine Tastatur da ist. */

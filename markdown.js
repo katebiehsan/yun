@@ -45,12 +45,14 @@ const LANG = { js: "JavaScript", javascript: "JavaScript", ts: "TypeScript", typ
 const codeHead = (lang) => `<div class="cbh"><span>${LANG[lang] || (lang ? lang : "Code")}</span></div>`;
 /* Zeilennummern stehen neben dem <pre> und kommen aus dem Stil (::before): so werden sie nie mitkopiert und bleiben beim seitlichen Scrollen stehen */
 export const lineNums = (code) => Array.from({ length: code.split("\n").length }, (_, i) => i + 1).join("\n");
-const codeBody = (nums, html) => `<div class="cbb"><span class="ln" aria-hidden="true" data-n="${nums.replace(/\n/g, "&#10;")}"></span><pre>${html}</pre></div>`;
-const codeBlock = (code, lang) => `<div class="cb">${codeHead(lang)}${codeBody(lineNums(code), paint(code, lang))}</div>`;
+/* Nur bei echtem Code: neben einer Zahlentabelle oder Textskizze (ohne Sprache) sähen die Nummern wie eine weitere Spalte aus */
+const plainLang = (lang) => ["", "text", "txt", "plaintext"].includes(lang);
+const codeBody = (nums, html, lang) => `<div class="cbb">${plainLang(lang) ? "" : `<span class="ln" aria-hidden="true" data-n="${nums.replace(/\n/g, "&#10;")}"></span>`}<pre>${html}</pre></div>`;
+const codeBlock = (code, lang) => `<div class="cb">${codeHead(lang)}${codeBody(lineNums(code), paint(code, lang), lang)}</div>`;
 /* Code ohne Kopfzeile, mit denselben Zeilennummern (Ansicht eines Artefakts) */
-export const codeView = (code, lang) => codeBody(lineNums(code), paint(esc(code), lang));
+export const codeView = (code, lang) => codeBody(lineNums(code), paint(esc(code), lang), lang);
 /* Beim Streamen: leerer Codeblock und eine Zeile zum Anhängen (stream.js) */
-export const codeShell = (lang) => `<div class="cb">${codeHead(lang)}${codeBody("1", "")}</div>`;
+export const codeShell = (lang) => `<div class="cb">${codeHead(lang)}${codeBody("1", "", lang)}</div>`;
 export const codeLine = (text, lang) => paint(esc(text), lang);
 /* Karteikarten (```karten): der Text ist schon maskiert; im Attribut fehlen nur die Anführungszeichen. kartei.js macht daraus die Karten. */
 const deckFrame = (code, live) => live ? `<div class="kdeck wait">Erstellt Karteikarten …</div>` : `<div class="kdeck" data-src="${code.replace(/"/g, "&quot;")}"></div>`;

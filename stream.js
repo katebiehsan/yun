@@ -228,7 +228,7 @@ function drawOpen(s, lang, code) {
     f.live?.remove();
     if (last > f.n) { pre.insertAdjacentHTML("beforeend", codeLine(code.slice(f.n, last), lang)); f.n = last; }
     f.live = document.createElement("span"); f.live.innerHTML = codeLine(code.slice(f.n).replace(/\n?`*$/, ""), lang); pre.append(f.live);
-    s.tail.querySelector(".ln").dataset.n = lineNums(code.replace(/\n?`*$/, ""));
+    const ln = s.tail.querySelector(".ln"); if (ln) ln.dataset.n = lineNums(code.replace(/\n?`*$/, ""));
   } else if (kind === "widget") {
     const n = code.split("\n").length;
     if (n !== f.n) { f.n = n; s.tail.firstChild.textContent = `Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`; }
