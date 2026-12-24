@@ -7,7 +7,11 @@ import "./eingabe.js";
 import "./anhaenge.js";
 import { MODELS } from "./models.js";
 import { el } from "./ui.js";
-import { $, S } from "./state.js";
+import { $, S, memory } from "./state.js";
+import { mergeMemory } from "./memory.js";
+import { mergeWith } from "./abgleich.js";
+import { startLernen } from "./lernen.js";
+import { startSinn } from "./sinn.js";
 import { ready, renderList, startSeitenleiste } from "./seitenleiste.js";
 import { jobs, syncUpd, startStream, resumeJobs } from "./stream.js";
 import { startSync } from "./sync.js";
@@ -25,7 +29,10 @@ startAnhaenge();
 startDienste();
 startHalten();
 /* Erst offene Hintergrund-Antworten abholen (sie sperren ihren Chat), dann abgleichen */
-ready.then(() => { resumeJobs(); startSync(); });
+mergeWith("gedaechtnis", mergeMemory);
+ready.then(() => Promise.resolve(memory.ready)).then(() => { resumeJobs(); startSync(); });
+/* In ruhigen Momenten: aus Rückmeldungen lernen, alte Chats für die Suche nach Bedeutung vorbereiten */
+{ const busy = () => jobs.size > 0; startLernen(memory, busy); startSinn(() => S.chats, busy); }
 
 /* Kein Zoom mit zwei Fingern: Safari ignoriert user-scalable, darum zusätzlich die Gesten abfangen */
 for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, (e) => e.preventDefault());

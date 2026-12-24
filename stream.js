@@ -4,7 +4,7 @@ import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFO
 import { el, icon } from "./ui.js";
 import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
-import { widgetsOn, WIDGET_PROMPT, diaSrc, diaRatio } from "./widgets.js";
+import { widgetsOn, WIDGET_PROMPT, VIZ_SHORT, wantsViz, diaSrc, diaRatio } from "./widgets.js";
 import { render, esc, codeShell, codeLine, lineNums } from "./markdown.js";
 import { openMath } from "./math.js";
 import { ask, askBg, resumeJob } from "./api.js";
@@ -25,6 +25,7 @@ import { getKey, needWorker, creditSoon } from "./einstellungen.js";
 import { ctx, recs, load, cents, num, blocked, whenRead, syncSend, renderFiles, pending, showSent, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
 import { KARTEN_PROMPT } from "./kartei.js";
+import { notiere, klingtNachRueckmeldung } from "./lernen.js";
 
 function thinkBox(text, sec, open) {
   if (!text) return "";
@@ -138,7 +139,7 @@ export function decorate(node, m, chatObj) {
   }
   node.insertBefore(row, meta);
   if (/^\s*#{1,3}\s*Zusammenfassung\b/i.test(m.content)) node.insertBefore(summaryButton(m, chatObj), row);
-  for (const memo of m.memo || []) node.insertBefore(memoCard(memo, { memory, changed: () => persist(chatObj), project: () => projects.memApi(chatObj.project) }), row);
+  for (const memo of m.memo || []) node.insertBefore(memoCard(memo, { memory, changed: () => { if (memo.state === "zurückgenommen" && !chatObj.temp) notiere({ art: "merken zurück", text: `Wollte nicht, dass das gemerkt wird: ${memo.text}` }); persist(chatObj); }, project: () => projects.memApi(chatObj.project) }), row);
   for (const im of m.images || []) node.insertBefore(imageCard(im), row);
   for (const p of m.pdf || []) node.insertBefore(pdfCard(p, () => persist(chatObj)), row);
   return node;
@@ -338,6 +339,14 @@ export async function onSubmit(e, item = null) {
     const mine = [...chat.querySelectorAll(".msg.user")].pop();
     if (mine) { if (mine.previousElementSibling?.classList.contains("swl")) mine.previousElementSibling.remove(); while (mine.nextSibling) mine.nextSibling.remove(); mine.remove(); }
   }
+  /* Für die Lernschleife: Rückmeldung zur letzten Antwort kurz notieren (nur auf dem Gerät, kostet nichts) */
+  if (!here.temp && !here.noMem) {
+    const [u, a] = old || here.messages.slice(-2), rest = { skill: here.skill, unterlagen: !!(here.files?.length || project) };
+    if (u?.role === "user" && a?.role === "assistant" && a.content) {
+      if (old) notiere(u.content === q ? { art: "neu", frage: q, antwort: a.content, ...rest } : { art: "frage geändert", frage: u.content, antwort: a.content, text: `Neue Fassung der Frage: ${q}`, ...rest });
+      else if (klingtNachRueckmeldung(q)) notiere({ art: "korrektur", frage: u.content, antwort: a.content, text: q, ...rest });
+    }
+  }
   const lastBot = [...here.messages].reverse().find((m) => m.role === "assistant" && !m.pending);
   /* Neue Anhänge gehen mit dieser Frage in die Nachricht; die Eingabe ist danach leer */
   const files = pending(here), asked = { role: "user", content: q, ts: Date.now(), ...(files.length ? { files } : {}) };
@@ -364,7 +373,7 @@ export async function onSubmit(e, item = null) {
   try {
     await whenRead(used, job.abort.signal, (n, of) => { run.set("Liest Seiten"); run.note(`${n} von ${of}`); });
     run.set("Denkt nach");
-    const material = contextText(used);
+    const material = contextText(used), active0 = () => [here.skill, ...(here.loaded || [])].map((id) => skills.get(id)).filter(Boolean);
     /* Lange Chats: Älteres einmal zusammenfassen. Klappt das nicht, gehen die letzten Nachrichten mit. */
     let squeezeFailed = false;
     if (squeezes.has(here)) {                        /* läuft gerade noch im Hintergrund */
@@ -391,8 +400,9 @@ export async function onSubmit(e, item = null) {
         squeezeFailed = true;
       }
     }
+    if (!here.viz && (wantsViz(q) || active0().length)) here.viz = true;
     const past = pastContext(view, squeezeFailed);
-    const active = [here.skill, ...(here.loaded || [])].map((id) => skills.get(id)).filter(Boolean);
+    const active = active0();
     const onDemand = skills.onDemand(active.map((s) => s.id), (s) => {
       if (here.skill) (here.loaded ||= []).push(s.id); else here.skill = s.id;
       loadedNow.push(s.name); S.coach.render();
@@ -405,9 +415,9 @@ export async function onSubmit(e, item = null) {
     /* Unterlagen stehen vorn: der Anbieter merkt sich den gleichen Anfang, Folgefragen zum selben PDF starten schneller und billiger.
        Claude und Qwen brauchen dafür eine ausdrückliche Marke, die anderen machen es von selbst. */
     const front = [SYSTEM, `Heute ist ${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`, material].filter(Boolean).join("\n\n");
-    const system = [incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project) }),
+    const system = [incog || here.noMem ? "" : memory.prompt({ project: projects.memApi(here.project), skills: active.map((s) => s.id) }),
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
-      project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
+      project?.prompt, onDemand.prompt, widgetsOn() ? (here.viz ? WIDGET_PROMPT : VIZ_SHORT) : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
     const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];

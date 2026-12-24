@@ -10,7 +10,7 @@ URL = "http://localhost:8125/index.html"
 FAKE = r"""
 (() => {
   if (window.top !== window) return;   // nur die App selbst, nicht Widgets
-  localStorage.setItem('yun.worker','https://test.workers.dev'); localStorage.setItem('yun.token','test-token-0123456789'); localStorage.setItem('yun.bg','0'); localStorage.setItem('yun.sync','0'); localStorage.setItem('aql.think','0');
+  localStorage.setItem('yun.worker','https://test.workers.dev'); localStorage.setItem('yun.token','test-token-0123456789'); localStorage.setItem('yun.bg','0'); localStorage.setItem('yun.sync','0'); localStorage.setItem('aql.think','0'); if (!localStorage.getItem('yun.lernen')) localStorage.setItem('yun.lernen','0');
   const real = window.fetch;
   window.__calls = [];
   window.__plan = [];           // je Aufruf: {status, chunks:[delta...], finish, gap}
@@ -18,6 +18,10 @@ FAKE = r"""
     if (String(url).includes("api.firecrawl.dev")) {
       window.__fc = (window.__fc || []).concat([[String(url), JSON.parse(opt.body)]]);
       return new Response(JSON.stringify(String(url).endsWith("/scrape") ? { success: true, data: { markdown: "# Beispielseite\n\nInhalt der Seite." } } : { success: true, data: { web: [{ url: "https://a.de", title: "Treffer A", description: "Kurztext" }] } }), { headers: { "content-type": "application/json" } });
+    }
+    if (String(url).includes("/or/embeddings")) {   // Attrappe: gleiche Themen, gleiche Richtung
+      const inp = JSON.parse(opt.body).input; window.__emb = (window.__emb || 0) + inp.length;
+      return new Response(JSON.stringify({ data: inp.map((t, index) => { const v = new Array(1024).fill(0.01); v[/miete|wohnung|schimmel/i.test(t) ? 0 : /java|klasse/i.test(t) ? 1 : 2] = 1; return { index, embedding: v }; }) }), { headers: { "content-type": "application/json" } });
     }
     if (!String(url).includes("chat/completions")) {
       if (String(url).includes("openrouter") || String(url).includes("workers.dev")) return new Response('{"data":{}}', { headers: { "content-type": "application/json" } });
@@ -846,6 +850,51 @@ async def main():
               const f = (a) => `<svg viewBox="0 0 40 40"><text x="0" y="36" font-size="50" ${a}>M</text></svg>`;
               return [await probe(diaSrc(f('fill="var(--c4)"'))), await probe(diaSrc(f(''))), widgetDoc('').includes('.reg{') && !widgetDoc('').includes('${')]; }""")
             t.ok(z == [True, False, True], f"Zeichnung: Schriftfarbe gilt, ohne Angabe hell, Bausteine im Widget {z}")
+
+            print("Lernschleife, Aufräumen, Suche nach Bedeutung")
+            await pg.evaluate("() => { localStorage.setItem('yun.lernen', '1'); window.__calls = []; window.__plan = []; Math.random = () => 0; }")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("Eine sehr lange Antwort über Bäume.", 2)})
+            await send(pg, "Was ist ein Binärbaum"); await idle(pg)
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("Kurz: ein Baum mit zwei Kindern.", 2)})
+            await send(pg, "Das ist zu lang, bitte kürzer"); await idle(pg)
+            n = await pg.evaluate("import('/db.js').then((d) => d.getKv('lernnotizen'))")
+            t.ok(len(n or []) == 1 and n[0]["art"] == "korrektur" and "Binärbaum" in n[0]["frage"], f"Korrektur notiert ({len(n or [])})")
+            j = lambda o: {"chunks": [{"content": json.dumps(o, ensure_ascii=False)}]}
+            await pg.evaluate("p => { window.__calls = []; window.__plan = p; }", [j({"regeln": [{"text": "Antworte auf Definitionsfragen in höchstens drei Sätzen.", "grund": "Antwort war zu lang", "notiz": 1, "ersetzt": "", "nurSkill": False}], "verletzt": []}),
+                {"chunks": [{"content": "Ein Baum, in dem jeder Knoten höchstens zwei Kinder hat."}]}, j({"besser": "A"})])
+            r = await pg.evaluate("Promise.all([import('/lernen.js'), import('/state.js')]).then(([l, s]) => l.lernlauf(s.memory, () => false, { jetzt: true }).then((x) => [x.neu.map((r) => [r.state, r.geprueft]), window.__calls.length, s.memory.prompt({}).includes('höchstens drei Sätzen')]))")
+            t.ok(r[0] == [["aktiv", True]] and r[2], f"Regel geprüft und aktiv {r}")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"content": "Ok."}]})
+            await send(pg, "Was ist ein Stapel"); await idle(pg)
+            t.ok("höchstens drei Sätzen" in json.dumps(await pg.evaluate("window.__calls[window.__calls.length-1].messages[0]"), ensure_ascii=False), "die Regel geht mit der nächsten Frage mit")
+            await pg.evaluate("import('/lernen.js').then((l) => l.notiere({ art: 'korrektur', frage: 'Was ist X', antwort: 'X', text: 'falsch' }))")
+            await pg.evaluate("p => { window.__plan = p; }", [j({"regeln": [{"text": "Schreib immer in Reimen.", "grund": "x", "notiz": 1}], "verletzt": []}), {"chunks": [{"content": "Reim"}]}, j({"besser": "B"})])
+            r = await pg.evaluate("Promise.all([import('/lernen.js'), import('/state.js')]).then(([l, s]) => l.lernlauf(s.memory, () => false, { jetzt: true }).then((x) => [x.neu[0].state, s.memory.prompt({}).includes('Reimen')]))")
+            t.ok(r == ["verworfen", False], f"nicht bessere Regel wird verworfen {r}")
+            r = await pg.evaluate("""import('/state.js').then(async ({ memory: m }) => { const id = m.regeln().find((x) => x.state === 'aktiv').id; await m.verletzt([id]); const a = m.regeln().find((x) => x.id === id).state; await m.verletzt([id]); return [a, m.regeln().find((x) => x.id === id).state]; })""")
+            t.ok(r == ["aktiv", "wirkungslos"], f"zweimal ohne Wirkung: fliegt raus {r}")
+            await pg.evaluate("""import('/state.js').then(async ({ memory: m }) => { for (let i = 0; i < 13; i++) await m.apply({ ziel: 'datei', datei: 'Uni', text: i === 12 ? 'Lernt gern abends mit Karten' : i ? `Angabe Nummer ${i}` : 'Lernt abends mit Karteikarten' }); })""")
+            nr = await pg.evaluate("import('/state.js').then(({ memory: m }) => m.zeilen().map((z) => z.text))")
+            x, y = nr.index("Lernt gern abends mit Karten") + 1, nr.index("Lernt abends mit Karteikarten") + 1
+            await pg.evaluate("p => { window.__plan = p; }", [j({"weg": [{"nr": x, "wegen": "doppelt", "bleibt": y}, {"nr": y, "wegen": "doppelt", "bleibt": x}, {"nr": 3, "wegen": "abgelaufen", "bleibt": 0}]})])
+            r = await pg.evaluate("""Promise.all([import('/lernen.js'), import('/state.js')]).then(async ([l, { memory: m }]) => { const v = m.zeilen().length, r = await l.lernlauf(m, () => false, { jetzt: true }); return [r.weg, v - m.zeilen().length, m.exportMemory().archiv.map((a) => a.text), m.zeilen().some((z) => z.text === 'Lernt abends mit Karteikarten')]; })""")
+            t.ok(r == [1, 1, ["Lernt gern abends mit Karten"], True], f"Aufräumen: nur das Doppelte, ins Archiv, der Inhalt bleibt {r}")
+            await pg.evaluate("import('/state.js').then(({ memory: m }) => m.showLernen())"); await pg.wait_for_timeout(500)
+            await pg.screenshot(path="/tmp/gelernt.png")
+            await pg.click("#pBody >> text=Lernt gern abends mit Karten"); await pg.wait_for_timeout(500)
+            t.ok(await pg.evaluate("import('/state.js').then(({ memory: m }) => m.zeilen().some((z) => z.text === 'Lernt gern abends mit Karten') && !m.exportMemory().archiv.length)"), "Tippen holt Aufgeräumtes zurück")
+            await pg.evaluate("import('/ui.js').then((u) => u.closePage())"); await pg.wait_for_timeout(400)
+            r = await pg.evaluate("""Promise.all([import('/sinn.js'), import('/chatsearch.js')]).then(async ([s, c]) => { const chats = [
+                { id: 'z1', title: 'Vermieter', ts: 1, messages: [{ role: 'user', content: 'Was tun bei Schimmel?' }, { role: 'assistant', content: 'Mangel anzeigen.' }] },
+                { id: 'z2', title: 'Uni', ts: 2, messages: [{ role: 'user', content: 'Java Klasse' }, { role: 'assistant', content: 'So geht es.' }] }];
+                await s.indexiere(chats, () => false); const e = window.__emb; await s.indexiere(chats, () => false);
+                const tool = c.searchTool({ chats: () => chats, current: () => null }, () => {})[0]; return [await tool.run({ suchwort: 'feuchte Wohnung' }), window.__emb - e]; })""")
+            t.ok("Mangel anzeigen" in r[0] and "Java" not in r[0] and r[1] == 1, "findet sinngemäß ohne gleiches Wort, Index wird nicht doppelt bezahlt")
+            r = await pg.evaluate("""import('/memory.js').then(({ mergeMemory: f }) => f({ id: 'profil', text: 'Studiert WInf\\nMag Java', ts: 2 }, { id: 'profil', text: 'Studiert WInf.\\nWohnt in Bremen', ts: 1 }).text)""")
+            t.ok(r.replace("\\n", "\n").split("\n") == ["Studiert WInf", "Mag Java", "Wohnt in Bremen"], f"zwei Stände werden vereint {r!r}")
+            r = await pg.evaluate("import('/widgets.js').then((w) => [w.wantsViz('Erklär mir Rekursion'), w.wantsViz('Schreib Herrn Meier eine Absage'), w.VIZ_SHORT.length < 500])")
+            t.ok(r == [True, False, True], f"volle Zeichenanleitung nur, wenn es ums Erklären geht {r}")
+            await pg.evaluate("localStorage.setItem('yun.lernen', '0')")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")

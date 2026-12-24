@@ -1,5 +1,5 @@
 /* Abgleich der eigenen Daten zwischen Geräten über den Worker (/data): Projekte, Artefakte, Skills,
-   Kartei, Termine und Fristen. Jeder Bereich ist eine Liste von Einträgen mit id. Verglichen wird mit dem
+   Kartei, Termine, Fristen und Gedächtnis. Jeder Bereich ist eine Liste von Einträgen mit id. Verglichen wird mit dem
    Stand des letzten Abgleichs (je Eintrag ein kurzer Prüfwert): was sich hier geändert hat, geht hoch,
    was drüben neu ist, kommt herunter. Ändern beide Geräte denselben Eintrag, gilt der eigene, noch nicht
    hochgeladene Stand. Dateien (PDFs, Fotos) gehen nie mit; sie bleiben auf dem Gerät. */
@@ -7,7 +7,7 @@ import { store } from "./state.js";
 import { getKv, setKv, setKvQuiet, onKvSaved } from "./db.js";
 import { syncOn, wFetch, devId } from "./worker.js";
 
-export const SYNC_KEYS = ["projects", "saved", "skills", "karten", "termine", "fristen"];
+export const SYNC_KEYS = ["projects", "saved", "skills", "karten", "termine", "fristen", "gedaechtnis"];
 const SINCE = "yun.kvsince", DIRTY = "yun.kvdirty", SNAP = "abgleich.snap", BATCH = 1_500_000;
 /* Neuere zuerst: so liegen sie auch nach dem Abgleich in der gewohnten Reihenfolge */
 const NEWEST_FIRST = new Set(["saved"]);
@@ -15,6 +15,9 @@ const NEWEST_FIRST = new Set(["saved"]);
 const readDirty = () => { try { return new Set(JSON.parse(store.get(DIRTY, "[]"))); } catch { return new Set(); } };
 const dirty = readDirty();
 const keepDirty = () => store.set(DIRTY, JSON.stringify([...dirty]));
+/* Ändern beide Geräte denselben Eintrag, darf ein Bereich beide Stände zusammenführen, statt den fremden zu verwerfen */
+const mergers = new Map();
+export const mergeWith = (k, fn) => mergers.set(k, fn);
 let timer = 0, kick = () => {};
 const gen = new Map();   /* zählt eigenes Speichern je Bereich, damit ein Speichern während des Hochladens nicht verloren geht */
 
@@ -72,6 +75,12 @@ async function apply(rows) {
     for (const { id, data } of items) {
       const i = arr.findIndex((x) => x?.id === id), loc = arr[i];
       const mine = loc ? hashOf(loc) !== s[id] : !!s[id] && dirty.has(k);
+      if (mine && loc && data?.id === id && mergers.has(k)) {
+        const both = mergers.get(k)(loc, data);
+        s[id] = hashOf(data); arr[i] = both; changed = true;
+        if (hashOf(both) !== s[id]) { dirty.add(k); keepDirty(); }   /* das Ergebnis geht gleich hoch */
+        continue;
+      }
       if (mine && (loc || data === null)) continue;   /* eigene Änderung, noch nicht oben: geht gleich hoch */
       if (data === null) { if (loc) { arr.splice(i, 1); changed = true; } delete s[id]; continue; }
       if (data?.id !== id) continue;
