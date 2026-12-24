@@ -3,7 +3,7 @@ import { el, icon, anchorMenu } from "./ui.js";
 import { tempo } from "./seitenleiste.js";
 import { $, input } from "./state.js";
 
-let slot = null, panel = null, video = null, shutter = null, note = null, stream = null, use = null;
+let slot = null, panel = null, flaeche = null, bild = null, decke = null, video = null, shutter = null, note = null, stream = null, use = null;
 let facing = "environment", run = 0, wired = false;
 const two = (n) => String(n).padStart(2, "0");
 
@@ -25,11 +25,17 @@ export function openCamera({ take, system, photos }) {
     { lead: "photo", title: "Aus Fotos wählen", onClick: () => { closeCamera(); photos(); } },
   ], { below: true }));
   const grab = el("div.cam-grab", { "aria-hidden": "true" }, el("i"));
-  panel = el("div.cam", { role: "group", "aria-label": "Kamera" }, video, note, grab, close, more, shutter);
+  /* panel schneidet unten ab, flaeche oben: Beide sind immer so groß wie die offene Kamera und werden nur verschoben. Das Video wird nie neu bemessen, nur skaliert */
+  decke = el("canvas.cam-c", { "aria-hidden": "true" });
+  bild = el("div.cam-v", {}, video, decke);
+  flaeche = el("div.cam-t", {}, bild, note, grab, close, more);
+  panel = el("div.cam", { role: "group", "aria-label": "Kamera" }, flaeche, shutter);
   slot = el("div.cam-slot", {}, panel);
   $("form").append(slot);
   document.body.classList.add("cam-on");
-  zug(grab);
+  lage = null; big = false; messen(); zug(grab);
+  /* die Zeile fährt beim Öffnen noch an ihren Platz: danach einmal genau messen */
+  setTimeout(() => { if (panel && !big && !ziehend) messen(); }, 320);
   start();
 }
 
@@ -37,49 +43,81 @@ export function closeCamera() {
   if (!panel) return;
   run++;
   stop();
-  slot.remove(); slot = panel = video = shutter = note = use = null;
+  slot.remove(); slot = panel = flaeche = bild = decke = video = shutter = note = use = lage = null; ziehend = false;
   document.body.classList.remove("cam-on");
 }
 
 /* Griff wie in Claude: hoch füllt die Kamera den Platz bis unter die Kopfleiste und liegt über der Zeile, runter wird sie klein, ganz runter geht sie zu.
-   Ein Wert steuert alles: h = Höhe. Unter der kleinen Höhe schiebt sich die Fläche nach unten weg. */
-let big = false;
+   Ein Wert steuert alles: h = sichtbare Höhe. Bewegt wird nur mit transform, damit iOS es ohne neues Layout auf der Grafikkarte erledigt. */
+let big = false, lage = null, ziehend = false;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-function masse() {
+function messen() {
   const s = slot.getBoundingClientRect(), kopf = Math.max(...["menuBtn", "ghostBtn"].map((i) => document.getElementById(i)?.getBoundingClientRect().bottom || 0));
-  const oben = Math.max(kopf, 44) + 8, unten = Math.max(0, innerHeight - s.bottom), links = s.left - slot.offsetParent.getBoundingClientRect().left;
-  return { klein: s.height, gross: Math.max(s.height, innerHeight - oben), unten, links: Math.min(links, 48) };
+  const breit = slot.offsetWidth, klein = slot.offsetHeight, rand = Math.min(Math.max(0, s.left - slot.offsetParent.getBoundingClientRect().left), 48), unten = Math.max(0, innerHeight - s.bottom);
+  const B = breit + 2 * rand, H = Math.max(klein, innerHeight - Math.max(kopf, 44) - 8);
+  lage = { klein, gross: H, unten, B, H, eng: breit / B };
+  Object.assign(panel.style, { left: `${-rand}px`, width: `${B}px`, bottom: `${-unten}px`, height: `${H}px` });
+  format(); setzen(big ? H : klein);
 }
-function setzen(h, m) {
-  const p = Math.min(1, Math.max(0, (h - m.klein) / Math.max(1, m.gross - m.klein))), st = panel.style;
-  /* etwas über dem Anschlag: zäher */
-  const hoch = h > m.gross ? m.gross + (h - m.gross) * .15 : Math.max(h, m.klein);
-  st.height = `${hoch}px`; st.bottom = `${-m.unten * p}px`; st.left = st.right = `${-m.links * p}px`;
-  st.transform = h < m.klein ? `translateY(${m.klein - h}px)` : "";
+/* Das Bild ist genau so geformt wie der Kamerastrom und deckt die offene Kamera ab */
+function format() {
+  if (!lage) return;
+  const q = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 3 / 4, w = Math.max(lage.B, lage.H * q);
+  lage.vb = w; lage.vh = w / q;
+  bild.style.width = `${w}px`; bild.style.height = `${w / q}px`;
 }
-function rasten(ziel, m) {
+function setzen(h) {
+  const m = lage, p = Math.min(1, Math.max(0, (h - m.klein) / Math.max(1, m.gross - m.klein)));
+  const hoch = h > m.gross ? m.gross : Math.max(h, m.klein), weg = m.klein - Math.min(h, m.klein);
+  const eng = m.eng + (1 - m.eng) * p, innen = hoch / eng, k = Math.max(m.B / m.vb, innen / m.vh);   /* innen: sichtbare Höhe vor dem Verkleinern */
+  panel.style.transform = `translateY(${weg - m.unten * (1 - p)}px) scale(${eng})`;
+  flaeche.style.transform = `translateY(${m.H - innen}px)`;
+  bild.style.transform = `translate(${(m.B - m.vb) / 2}px,${(innen - m.vh) / 2}px) scale(${k})`;
+  shutter.style.transform = `translateY(${-p}rem)`;
+  note.style.transform = `translateY(${(innen - m.H) / 2}px)`;
+}
+function rasten(ziel) {
   panel.classList.toggle("rast", !calm()); void panel.offsetHeight;
-  big = ziel === "gross"; panel.classList.toggle("gross", big);
-  if (ziel === "zu") { const weg = panel; setzen(-m.unten - 24, m); if (calm()) return closeCamera(); setTimeout(() => { if (panel === weg) closeCamera(); }, 220); return; }
-  setzen(m[ziel], m);
+  big = ziel === "gross";
+  if (ziel !== "zu") return setzen(lage[ziel]);
+  const alt = panel; setzen(-lage.unten - 24);
+  if (calm()) closeCamera(); else setTimeout(() => { if (panel === alt) closeCamera(); }, 260);
 }
 function zug(grab) {
-  let d = null; big = false;
+  let d = null;
   grab.addEventListener("pointerdown", (e) => {
     if (d) return; e.preventDefault(); grab.setPointerCapture(e.pointerId);
-    const m = masse(); d = { y: e.clientY, m, h0: big ? m.gross : m.klein, dy: 0, v: tempo() }; panel.classList.remove("rast");
+    panel.classList.remove("rast"); if (!big) messen();
+    ziehend = true; d = { y: e.clientY, h0: big ? lage.gross : lage.klein, dy: 0, v: tempo() };
   });
-  grab.addEventListener("pointermove", (e) => { if (!d) return; d.dy = e.clientY - d.y; d.v.add(d.dy); setzen(d.h0 - d.dy, d.m); });
+  grab.addEventListener("pointermove", (e) => { if (!d) return; d.dy = e.clientY - d.y; d.v.add(d.dy); setzen(d.h0 - d.dy); });
   const end = (e) => {
     if (!d) return;
-    const { m, h0, dy, v } = d; d = null;
-    if (e.type === "pointercancel") return rasten(big ? "gross" : "klein", m);
-    if (Math.abs(dy) < 6) return rasten(big ? "klein" : "gross", m);   /* tippen schaltet um */
+    const { h0, dy, v } = d; d = null; ziehend = false;
+    if (e.type === "pointercancel") return rasten(big ? "gross" : "klein");
+    if (Math.abs(dy) < 6) return rasten(big ? "klein" : "gross");   /* tippen schaltet um */
     /* wohin der Schwung trägt: die nächste der drei Stufen */
-    const h = h0 - dy - v.get() * 180, stufen = [["zu", 0], ["klein", m.klein], ["gross", m.gross]];
-    rasten(stufen.reduce((a, b) => (Math.abs(b[1] - h) < Math.abs(a[1] - h) ? b : a))[0], m);
+    const h = h0 - dy - v.get() * 180, stufen = [["zu", 0], ["klein", lage.klein], ["gross", lage.gross]];
+    rasten(stufen.reduce((a, b) => (Math.abs(b[1] - h) < Math.abs(a[1] - h) ? b : a))[0]);
   };
   grab.addEventListener("pointerup", end); grab.addEventListener("pointercancel", end);
+}
+/* iOS zeigt ein frisch gestartetes Video die ersten rund 130 ms in falscher Breite, sobald es sichtbar wird. Darum liegt so lange eine Zeichenfläche darüber,
+   die dieselben Bilder in richtiger Größe zeigt; das Video richtet sich darunter ein */
+function vorhang(mine) {
+  const g = decke.getContext("2d"), t0 = performance.now(), karte = getComputedStyle(flaeche).backgroundColor;
+  let q = 0;
+  decke.classList.remove("weg");
+  (function mal(t) {
+    if (mine !== run || !decke) return;
+    const w = video.videoWidth, h = video.videoHeight, um = t - t0;
+    if (w && h) {
+      if (w / h !== q) { q = w / h; format(); setzen(big ? lage.gross : lage.klein); decke.width = Math.round(Math.min(1080, lage.vb * 2)); decke.height = Math.round(decke.width / q); }
+      g.globalAlpha = 1; g.fillStyle = karte; g.fillRect(0, 0, decke.width, decke.height);
+      g.globalAlpha = Math.max(0, Math.min(1, um / 160)); g.drawImage(video, 0, 0, decke.width, decke.height);
+    }
+    if (um < 800) requestAnimationFrame(mal); else decke.classList.add("weg");
+  })(t0);
 }
 
 function stop() {
@@ -90,16 +128,15 @@ function stop() {
 async function start() {
   const mine = ++run;
   stop();
-  shutter.disabled = true; note.hidden = true; video.classList.remove("da");
+  shutter.disabled = true; note.hidden = true; const g = decke.getContext("2d"); g.clearRect(0, 0, decke.width, decke.height); decke.classList.remove("weg");
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 2560 }, height: { ideal: 1920 } } });
     /* inzwischen geschlossen oder gewechselt: Kamera sofort wieder freigeben */
     if (mine !== run) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s; video.srcObject = s;
-    video.classList.toggle("mirror", facing === "user");
+    bild.classList.toggle("mirror", facing === "user");
     await video.play().catch(() => {});
-    /* erst zeigen, wenn das Bild die Fläche füllt: iOS malt die ersten Bilder schmaler */
-    if (mine === run) { shutter.disabled = false; setTimeout(() => { if (mine === run) video.classList.add("da"); }, 180); }
+    if (mine === run) { shutter.disabled = false; vorhang(mine); }
   } catch {
     if (mine !== run) return;
     const system = use.system;
@@ -129,7 +166,7 @@ function wire() {
   if (wired) return; wired = true;
   input.addEventListener("focus", closeCamera);
   $("form").addEventListener("submit", closeCamera);
-  addEventListener("resize", () => { if (panel && big) { panel.classList.remove("rast"); setzen(masse().gross, masse()); } });
+  addEventListener("resize", () => { if (panel && !ziehend) { panel.classList.remove("rast"); messen(); } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) closeCamera(); });
   new MutationObserver(() => {
     const b = document.body;
