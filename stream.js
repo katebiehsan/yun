@@ -1,6 +1,6 @@
 /* Yún: Antwort-Stream (Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss) */
 import { tokens, contextText } from "./files.js";
-import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFORTS } from "./models.js";
+import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFORTS, levelFor } from "./models.js";
 import { el, icon } from "./ui.js";
 import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
@@ -521,9 +521,12 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (job.dead) return;
   if (stopped && !out.trim()) { giveUp(job, answer, q); return; }
   const end = performance.now(), parts = [MODELS[cfg.choice]?.name || cfg.choice];
-  if (cfg.think) parts.push(`Nachdenken ${EFFORTS.find((e) => e.key === cfg.effort)?.label.toLowerCase() || ""}`.trim());
+  if (cfg.think) parts.push(`Nachdenken ${EFFORTS.find((e) => e.key === levelFor(cfg.choice, cfg.effort))?.label.toLowerCase() || ""}`.trim());
   if (first) parts.push(`Erstes Wort nach ${((first - t0) / 1000).toFixed(1)} s`);
-  if (usage?.completion_tokens && first && end - first > 300) parts.push(`${Math.round(usage.completion_tokens / ((end - first) / 1000))} Token/s`);
+  /* completion_tokens enthält auch das Nachdenken: Tempo darum ab dem ersten Gedanken messen, nicht erst ab dem ersten Wort */
+  const from = tThink || first;
+  if (usage?.completion_tokens && from && end - from > 300) parts.push(`${Math.round(usage.completion_tokens / ((end - from) / 1000))} Token/s`);
+  if (usage?.reasoning_tokens) parts.push(`${num(usage.reasoning_tokens)} von ${num(usage.completion_tokens)} Tokens gedacht`);
   parts.push(`gesamt ${((end - t0) / 1000).toFixed(1)} s`);
   if (extra.searches) parts.push(`${extra.searches} ${extra.searches === 1 ? "Websuche" : "Websuchen"}`);
   if (typeof usage?.cost === "number") parts.push(cents(usage.cost * 100));

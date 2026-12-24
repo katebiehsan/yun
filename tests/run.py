@@ -39,7 +39,7 @@ FAKE = r"""
       let dead = false; opt.signal?.addEventListener("abort", () => { dead = true; try { c.error(new DOMException("Aborted", "AbortError")); } catch {} });
       for (const d of step.chunks) { if (dead) return; await new Promise((r) => setTimeout(r, gap)); if (dead) return; c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: d }] })}\n\n`)); }
       if (step.cut) return c.close();   // Verbindung endet ohne Abschluss
-      c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: step.finish || "stop" }], usage: { cost: 0.0001, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`));
+      c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: step.finish || "stop" }], usage: step.usage || { cost: 0.0001, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`));
       c.close();
     } });
     return new Response(stream, { headers: { "content-type": "text/event-stream" } });
@@ -895,6 +895,14 @@ async def main():
             r = await pg.evaluate("import('/widgets.js').then((w) => [w.wantsViz('Erklär mir Rekursion'), w.wantsViz('Schreib Herrn Meier eine Absage'), w.VIZ_SHORT.length < 500])")
             t.ok(r == [True, False, True], f"volle Zeichenanleitung nur, wenn es ums Erklären geht {r}")
             await pg.evaluate("localStorage.setItem('yun.lernen', '0')")
+
+            r = await pg.evaluate("import('/models.js').then((m) => [m.params('ds', true, 'medium').reasoning.effort, m.params('ds', true, 'high').reasoning.effort, m.params('sonnet', true, 'medium').reasoning.effort, m.effortsOf('ds').map((e) => e.key), m.effortsOf('sonnet').map((e) => e.key)])")
+            t.ok(r == ["low", "high", "medium", ["off", "low", "high"], ["low", "medium", "high"]], f"Aufwand: nur Stufen, die das Modell kennt {r}")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"reasoning": "a"}] * 8 + [{"content": "Fertig."}], "gap": 100, "usage": {"cost": 0.001, "completion_tokens": 1000, "completion_tokens_details": {"reasoning_tokens": 900}}})
+            await send(pg, "Tempo"); await idle(pg)
+            meta = await pg.evaluate("[...document.querySelectorAll('.msg.bot .meta')].pop().textContent")
+            v = int(re.search(r"(\d+) Token/s", meta)[1])
+            t.ok(500 < v < 1600 and "900 von 1.000 Tokens gedacht" in meta, f"Tempo zählt das Nachdenken mit ({v} Token/s)")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
