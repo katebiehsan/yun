@@ -834,6 +834,13 @@ async def main():
             z = await pg.evaluate("(() => { const c = [...document.querySelectorAll('.msg.bot .cb')].pop(); return [c.querySelector('.ln').dataset.n, c.querySelector('pre').textContent]; })()")
             t.ok(z == ["1\n2\n3", "class A {\n  int x;\n}"], f"Zeilennummern, beim Kopieren nicht dabei {z}")
 
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("```\n1 2 3\n3 2 1\n```", 1), "gap": 20})
+            await send(pg, "Zahlen"); await idle(pg)
+            z = await pg.evaluate("(() => { const c = [...document.querySelectorAll('.msg.bot .cb')].pop(); return [!!c.querySelector('.ln'), c.querySelector('pre').textContent]; })()")
+            t.ok(z == [False, "1 2 3\n3 2 1"], f"Block ohne Sprache: keine Zeilennummern {z}")
+            await pg.evaluate("document.querySelector('#input').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))"); await pg.wait_for_timeout(200)
+            t.ok(await pg.evaluate("getComputedStyle(document.querySelector('#form .box')).transform") == "none", "Eingabezeile bleibt beim Antippen ruhig (Schreibmarke wandert nicht)")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
