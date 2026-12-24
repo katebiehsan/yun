@@ -43,9 +43,12 @@ function paint(code, lang) {
 }
 const LANG = { js: "JavaScript", javascript: "JavaScript", ts: "TypeScript", typescript: "TypeScript", py: "Python", python: "Python", java: "Java", sh: "Shell", bash: "Shell", html: "HTML", css: "CSS", json: "JSON", sql: "SQL", c: "C", cpp: "C++", yaml: "YAML", yml: "YAML", md: "Markdown" };
 const codeHead = (lang) => `<div class="cbh"><span>${LANG[lang] || (lang ? lang : "Code")}</span></div>`;
-const codeBlock = (code, lang) => `<div class="cb">${codeHead(lang)}<pre>${paint(code, lang)}</pre></div>`;
+/* Zeilennummern stehen neben dem <pre> und kommen aus dem Stil (::before): so werden sie nie mitkopiert und bleiben beim seitlichen Scrollen stehen */
+export const lineNums = (code) => Array.from({ length: code.split("\n").length }, (_, i) => i + 1).join("\n");
+const codeBody = (nums, html) => `<div class="cbb"><span class="ln" aria-hidden="true" data-n="${nums.replace(/\n/g, "&#10;")}"></span><pre>${html}</pre></div>`;
+const codeBlock = (code, lang) => `<div class="cb">${codeHead(lang)}${codeBody(lineNums(code), paint(code, lang))}</div>`;
 /* Beim Streamen: leerer Codeblock und eine Zeile zum Anhängen (stream.js) */
-export const codeShell = (lang) => `<div class="cb">${codeHead(lang)}<pre></pre></div>`;
+export const codeShell = (lang) => `<div class="cb">${codeHead(lang)}${codeBody("1", "")}</div>`;
 export const codeLine = (text, lang) => paint(esc(text), lang);
 /* Karteikarten (```karten): der Text ist schon maskiert; im Attribut fehlen nur die Anführungszeichen. kartei.js macht daraus die Karten. */
 const deckFrame = (code, live) => live ? `<div class="kdeck wait">Erstellt Karteikarten …</div>` : `<div class="kdeck" data-src="${code.replace(/"/g, "&quot;")}"></div>`;
