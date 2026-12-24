@@ -579,7 +579,9 @@ body:not(.typing) .chat{padding-bottom:calc(var(--ch,4.5rem) + var(--nav) + var(
 /* Tastatur offen: Feld direkt über der Tastatur (Claude: 8 pt), Begrüßung mittig im freien Bereich */
 html.kb .composer{padding-bottom:0}
 html.kb .chat{padding-bottom:calc(var(--ch,4.5rem) + 1.5rem)}
-body:not([data-tab="chat"]) :is(.chat,.composer,.hp,.menu){display:none}
+body:not([data-tab="chat"]) :is(.composer,.hp,.menu){display:none}
+/* Der Chat bleibt fertig angeordnet, nur unsichtbar: display:none ließ einen langen Chat beim Zurückwechseln ganz neu umbrechen (Ruckler) */
+body:not([data-tab="chat"]) .chat{position:absolute;inset:0;visibility:hidden;pointer-events:none}
 .view{padding:calc(var(--top) + 3.25rem) var(--pad) calc(var(--nav) + var(--tb) + 5rem)}
 .view[hidden],.vadd[hidden]{display:none}
 .vtitle{font-size:1.375rem;line-height:1.3;font-weight:600;letter-spacing:-.01em;padding:.5rem 0 1rem}
@@ -647,10 +649,10 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 /* Inkognito wie in Claude: Geist-Knopf oben rechts, oben blendet er aus und das Kreuz ein, unten schiebt er sich hinter der Eingabezeile hoch */
 #ghostBtn{position:relative;color:#efefef}
 #ghostBtn:active{opacity:.5;transform:none}
-#ghostBtn .g{grid-area:1/1;width:1.129rem;height:1.129rem;opacity:1;transition:opacity 250ms ease 150ms}
+#ghostBtn .g{grid-area:1/1;width:1.129rem;height:1.129rem;opacity:1;transition:opacity 180ms ease 60ms}
 #ghostBtn .x{grid-area:1/1;width:1.375rem;height:1.375rem;opacity:0;transform:rotate(45deg);transition:opacity 150ms ease}
-body.temp #ghostBtn .g{opacity:0;transition:opacity 220ms ease}
-body.temp #ghostBtn .x{opacity:1;transition:opacity 200ms ease 150ms}
+body.temp #ghostBtn .g{opacity:0;transition:opacity 120ms ease}
+body.temp #ghostBtn .x{opacity:1;transition:opacity 160ms ease 60ms}
 .hp{background:var(--surface)}
 .empty{max-width:100%;padding:0;display:block;text-align:center}
 /* Tab-Symbole wie im Video selbst gezeichnet: jedes aus Einzelteilen, die sich beim Antippen bewegen (Pille blendet über und wächst mit kleinem Überschwingen) */
@@ -841,10 +843,14 @@ html.bar{--top:0px}
 /* Inkognito: der Geist lugt mittig hinter der Eingabezeile hervor. Das Fenster .eghost endet genau an ihrer Oberkante und schneidet ihn dort ab; die Umrandung bleibt geschlossen.
    Steht direkt über der Zeile etwas anderes (Hinweis, Warteschlange, Skills, Pfeil nach unten), duckt er sich */
 .eghost{position:absolute;left:50%;bottom:100%;width:1.25rem;height:.9375rem;margin-left:-.625rem;overflow:hidden;pointer-events:none}
-.eghost svg{display:block;width:1.25rem;height:1.25rem;fill:var(--label);transform:translateY(100%);transition:transform 220ms cubic-bezier(.4,0,1,1)}
-body.temp .eghost svg{transform:none;transition:transform 400ms cubic-bezier(.22,.8,.36,1) 200ms}
+.eghost svg{display:block;width:1.25rem;height:1.25rem;fill:var(--label);transform:translateY(100%);transition:transform 180ms cubic-bezier(.4,0,1,1)}
+body.temp .eghost svg{transform:none;transition:transform 340ms cubic-bezier(.22,.8,.36,1) 60ms}
 body.temp :is(.slash:not([hidden]),.jump.on,.queue:has(.qpill))~.cwrap .eghost svg,body.temp .hints:has(:is(.updline,.netline,.tip):not([hidden]),.above > *)+.box .eghost svg{transform:translateY(100%);transition:transform 160ms cubic-bezier(.4,0,1,1)}
-@media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}}
+/* Sobald er steht, blinzelt er genau einmal: zwei Lider in seiner Farbe decken die Augen kurz zu */
+.eghost .lid{opacity:0}
+body.temp .eghost .lid{animation:lid 170ms linear 950ms}
+@keyframes lid{0%,100%{opacity:0}35%,65%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}body.temp .eghost .lid{animation:none}}
 /* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Zeile im Ton der Seite */
 #form .box{position:relative;background:#1f1f1f;box-shadow:none}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid #ffffff0a;background:var(--surface)}
@@ -889,7 +895,7 @@ body.morph :is(.sheet,.scrim){transition:none!important}
 body.temp #form .box::after{opacity:1;border-color:var(--line)}
 body.temp #form .box{background:#191919}
 #form .box #addBtn{transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out),background-color 350ms ease}
-body.temp #form .box :is(.circle,.mic){background:var(--surface)}
+body.temp #form .box :is(.circle,.mic),body.temp #form .box:not(.has):not(.rec) .crow>.send:not(.stop){background:var(--surface)}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
 @media not all and (display-mode:standalone){:root{--nav:.5rem}}
 /* Eingabe über der Tab-Leiste: der Home-Balken-Abstand gehört schon zur Leiste, nicht noch einmal zur Eingabe (Claude: ca. 11 pt zwischen Eingabe und Tab-Pille) */
@@ -1361,7 +1367,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .tg-fit[aria-expanded="true"] .go{transform:rotate(90deg)}
 .tg-act{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:.625rem}
 .tg-act[hidden]{display:none}
-.tg-dots{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding-right:1rem}
+.tg-dots{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;min-width:2.75rem;padding-right:1rem}
 .tg-dots i{width:.625rem;height:.625rem;border-radius:50%;background:var(--line-hard);transition:background-color 160ms ease}
 .tg-dots i.on{background:var(--ink)}
 .tg-go{min-height:2.75rem;padding:0 1rem;border-radius:.875rem;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-hard);color:var(--ink);font:500 1.0625rem/1 var(--sans);font-variant-numeric:tabular-nums;transition:transform 160ms var(--ease-out)}

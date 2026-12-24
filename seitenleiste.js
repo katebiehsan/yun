@@ -64,7 +64,7 @@ function leave(prev) {
 
 /* esc kommt aus markdown.js */
 /* Liegt der Chat gerade sichtbar vorn (nicht hinter Projekte, Tag oder Artefakte)? */
-export const chatShown = () => $("chat").getClientRects().length > 0;
+export const chatShown = () => $("chat").getClientRects().length > 0 && getComputedStyle($("chat")).visibility !== "hidden";
 /* Wer den Chat-Bereich oder die Seitenleiste öffnet, hat den Hinweis am Tab gesehen: dort geht der Punkt weg.
    In der Liste bleibt er ("seen"), bis der Chat selbst geöffnet ist. Eine neue Antwort setzt unread wieder auf true. */
 export function markSeen() {

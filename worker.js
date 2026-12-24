@@ -23,6 +23,14 @@ export function wFetch(path, init = {}, url = wUrl(), token = wToken()) {
   return fetch(url + path, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
 }
 
+/* Beim Antippen des Eingabefelds schon verbinden (Adresse, Verschlüsselung, Worker und Speicher wecken): die Frage geht dann ohne Anlauf raus */
+let warmAt = 0;
+export function warm() {
+  if (!workerOn() || Date.now() - warmAt < 45000) return;
+  warmAt = Date.now();
+  wFetch(bgOn() ? "/sync?since=9000000000000000&dev=x" : "/health", { cache: "no-store" }).catch(() => { warmAt = 0; });
+}
+
 /* OpenRouter-Pfad (z. B. "chat/completions") über den Worker */
 export function orFetch(path, init = {}) {
   if (!workerOn()) return Promise.reject(Object.assign(new Error("Erst Cloudflare in den Einstellungen verbinden."), { status: 401 }));

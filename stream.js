@@ -54,7 +54,7 @@ function finishBot(bot, m) {
 function metaHtml(m) {
   if (!m.meta) return "";
   const parts = m.meta.split(" · "), name = MODELS[m.model]?.short || parts[0];
-  const short = [name, ...parts.slice(1).filter((p) => /abgebrochen|unterbrochen|gestoppt|weiter/.test(p))].join(" · ");
+  const short = [name, ...parts.slice(1).filter((p) => /abgebrochen|unterbrochen|gestoppt|weiter|ausgefallen/.test(p))].join(" · ");
   return short === m.meta ? `<span class="meta">${esc(m.meta)}</span>`
     : `<span class="meta more" role="button" tabindex="0" aria-expanded="false"><span class="ms">${esc(short)}</span><span class="mf">${esc(m.meta)}</span></span>`;
 }
@@ -164,6 +164,21 @@ export function add(cls, html) {
   el.innerHTML = html;
   chat.appendChild(el);
   return el;
+}
+
+/* Text der vorigen Antwort fürs PDF: ohne Gedanken, Widgets und Karten, die auf Papier nichts zeigen */
+const lastText = (list) => ([...list].reverse().find((m) => m.role === "assistant" && !m.pending && m.content?.trim())?.content || "")
+  .replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^[ \t]*```(?:widget|karten)[^\n]*\n[\s\S]*?^[ \t]*```[ \t]*$/gm, "").trim();
+
+/* Lange Chats schon nach der Antwort verdichten, während du liest: die nächste Frage muss dann nicht darauf warten */
+const squeezes = new Map();
+function squeezeAhead(c) {
+  const range = !c.temp && workerOn() && !squeezes.has(c) && due(c);
+  if (!range) return;
+  const view = { summary: c.summary, messages: c.messages.slice() };
+  squeezes.set(c, compact({ ask, params: params(HELPER, false), chat: view, range })
+    .then((cost) => { if (!S.chats.includes(c)) return; c.summary = view.summary; c.ahead = cost; persist(c); }, () => {})
+    .finally(() => squeezes.delete(c)));
 }
 
 /* Streaming: höchstens ein Neuzeichnen pro Bild, sonst ruckelt es */
@@ -340,9 +355,9 @@ export async function onSubmit(e, item = null) {
   persist(here);
   let out = "", reas = "", tThink = 0, cut = false, compacted = null, saved = performance.now(), clean = false;
   const sources = new Map(), totals = {}, loadedNow = [], memos = [], pdfs = [], images = [];
-  let searched = false;
+  let searched = false, by = "", spare = false;      /* by = welches Modell wirklich geantwortet hat */
   const t0 = performance.now(); let first = 0;
-  const extra = () => ({ sources: [...sources.values()], searches: totals.searches, skills: loadedNow, compacted, memos, pdfs, images, searched });
+  const extra = () => ({ sources: [...sources.values()], searches: totals.searches, skills: loadedNow, compacted, memos, pdfs, images, searched, spare });
   const done = (more) => finish({ job, answer, q, out, t0, first, usage: totals, reas, tThink, cut, extra: extra(), cfg, ...more });
   try {
     await whenRead(used, job.abort.signal, (n, of) => { run.set("Liest Seiten"); run.note(`${n} von ${of}`); });
@@ -350,6 +365,15 @@ export async function onSubmit(e, item = null) {
     const material = contextText(used);
     /* Lange Chats: Älteres einmal zusammenfassen. Klappt das nicht, gehen die letzten Nachrichten mit. */
     let squeezeFailed = false;
+    if (squeezes.has(here)) {                        /* läuft gerade noch im Hintergrund */
+      run.set("Verdichtet den Verlauf"); await squeezes.get(here); run.set("Denkt nach");
+      if (job.abort.signal.aborted) throw new DOMException("Abgebrochen", "AbortError");
+    }
+    if (here.ahead != null) {                        /* schon nach der letzten Antwort erledigt */
+      compacted = here.ahead; delete here.ahead; view.summary = here.summary; answer.squeezed = true;
+      if (S.cur === here && userEl.isConnected) userEl.before(squeezeLine());
+      persist(here);
+    }
     const range = due(view);
     if (range) {
       run.set("Verdichtet den Verlauf");
@@ -383,8 +407,12 @@ export async function onSubmit(e, item = null) {
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
       project?.prompt, onDemand.prompt, widgetsOn() ? WIDGET_PROMPT : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
-    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
+    /* Merken lassen (nur Claude und Qwen brauchen Marken): Anleitung und Verlauf bis zu dieser Frage. Die nächste Frage und Folgerunden
+       mit Werkzeugen lesen sie dann aus dem Speicher: schneller am ersten Wort und zu einem Bruchteil des Preises. */
+    const marks = /^(anthropic|qwen)\//.test(MODELS[cfg.choice]?.slug || ""), mark = (text) => ({ type: "text", text, cache_control: { type: "ephemeral" } });
+    const asking = item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q;
     const askHere = bg ? (body, onChunk, signal) => askBg(body, onChunk, signal, true, (id) => {
       bgIds.push(id); answer.content = out;
       answer.job = { id, base: out.length, model: cfg.choice }; persist(here);   /* nach einem Neustart der App: resumeJobs */
@@ -393,14 +421,15 @@ export async function onSubmit(e, item = null) {
       onRound: () => { if (out) out += "\n\n"; if (reas) reas += "\n\n"; run.set("Denkt nach"); },
       onTool: (name) => run.set(toolLabel(name)),
       onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
-      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: material.length > 6000 && /^(anthropic|qwen)\//.test(MODELS[cfg.choice]?.slug || "")
-          ? [{ type: "text", text: front, cache_control: { type: "ephemeral" } }, { type: "text", text: system }] : [front, system].filter(Boolean).join("\n\n") }, ...past.messages, { role: "user", content: item && !item.redo ? `${QUEUE_NOTE}\n\n${q}` : q }],
+      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: !marks ? [front, system].filter(Boolean).join("\n\n")
+          : (material.length > 6000 ? [front, system] : [[front, system].filter(Boolean).join("\n\n")]).filter(Boolean).map(mark) }, ...past.messages, { role: "user", content: marks ? [mark(asking)] : asking }],
         max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}), session_id: here.id },
       onChunk: (j) => {
       for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
         const c = a?.url_citation; if (c?.url && !sources.has(c.url)) sources.set(c.url, { url: c.url, title: c.title || "" });
       }
       if (j.choices?.[0]?.finish_reason === "length") cut = true;
+      if (j.model && !by) { by = j.model; spare = /^deepseek\//.test(by) && !/^deepseek\//.test(MODELS[cfg.choice]?.slug || ""); }
       const dl = j.choices?.[0]?.delta || {};
       let r = typeof dl.reasoning === "string" ? dl.reasoning : "";
       if (!r && Array.isArray(dl.reasoning_details)) r = dl.reasoning_details.map((x) => x?.text || x?.summary || "").join("");
@@ -489,6 +518,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (cut) parts.push("am Längenlimit abgebrochen, schreib „weiter“");
   if (broken) parts.push(job.hidden ? "unterbrochen, als Yún im Hintergrund war · schreib „weiter“" : "unterbrochen · schreib „weiter“");
   if (stopped) parts.push("gestoppt");
+  if (extra.spare) parts.push(`${MODELS[cfg.choice]?.short || "Modell"} ausgefallen, DeepSeek hat geantwortet`);
   if (extra.skills?.length) parts.push(`Skill geladen: ${extra.skills.join(", ")}`);
   if (typeof extra.compacted === "number") parts.push(`Verlauf verdichtet (${cents(extra.compacted)})`);
   if (extra.searched) parts.push("Alte Chats durchsucht");
@@ -517,7 +547,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
     persist(c); renderList();
     if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
   };
-  filed.length ? Promise.allSettled(filed).then(tail) : tail();
+  (filed.length ? Promise.allSettled(filed).then(tail) : Promise.resolve(tail())).then(() => { if (!stopped && !broken) squeezeAhead(c); });
 }
 /* Vorlesungsmaterial nach der Nachbereitung entfernen: aus dem Chat, aus dem Projekt und, wenn nichts anderes es braucht, vom Gerät */
 async function dropMaterial(c, pid) {

@@ -1,6 +1,7 @@
 /* Bereiche wie in Claude: unten eine Leiste mit Chat, Projekte, Tag, Artefakte (Skills über „/“ und die Einstellungen).
    Wechsel ohne Schieben, nur kurzes Einblenden; die Pille blendet am aktiven Bereich ein. */
 import { $ } from "./ui.js";
+import { warm } from "./worker.js";
 
 /* views: { name: { title, nodes() → Elemente, add() | undefined, addLabel } } */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -82,7 +83,7 @@ export function createTabs(views, { redirect, refreshed, shown } = {}) {
   add.addEventListener("click", () => views[tab]?.add?.());
 
   /* Beim Tippen weicht die Leiste der Tastatur */
-  $("input").addEventListener("focus", () => document.body.classList.add("typing"));
+  $("input").addEventListener("focus", () => { document.body.classList.add("typing"); warm(); });
   /* Tippt man einen Knopf der Eingabe an, springt die Zeile erst nach dem Loslassen nach oben, damit der Tipp sitzt */
   let pressing = false;
   $("form").addEventListener("pointerdown", () => { pressing = true; }, true);

@@ -23,7 +23,10 @@ FAKE = r"""
       if (String(url).includes("openrouter") || String(url).includes("workers.dev")) return new Response('{"data":{}}', { headers: { "content-type": "application/json" } });
       return real(url, opt);
     }
-    const body = JSON.parse(opt.body); window.__calls.push(body);
+    const body = JSON.parse(opt.body);
+    /* Verdichten im Hintergrund (nach der Antwort) zählt hier nicht als Aufruf, wenn kein Schritt dafür geplant ist */
+    if (!window.__plan.length && String(body.messages?.[0]?.content).startsWith("Fasse den bisherigen Verlauf")) return new Response('data: {"choices":[{"delta":{"content":"Kurzfassung."}}]}\n\ndata: [DONE]\n\n', { headers: { "content-type": "text/event-stream" } });
+    window.__calls.push(body);
     const step = window.__plan.shift() || { chunks: [{ content: "Leer." }] };
     if (step.json) return new Response(JSON.stringify(step.json), { headers: { "content-type": "application/json" } });
     if (step.status && step.status !== 200) return new Response(JSON.stringify({ error: { message: "Testfehler" } }), { status: step.status });
