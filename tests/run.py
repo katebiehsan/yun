@@ -844,7 +844,7 @@ async def main():
             z = await pg.evaluate("""async () => { const { diaSrc, widgetDoc } = await import('/widgets.js');
               const probe = async (src) => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 40, 40); const d = x.getImageData(0, 0, 40, 40).data; let r = 0, b = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; b += d[i + 2]; } return r > b * 1.5; };
               const f = (a) => `<svg viewBox="0 0 40 40"><text x="0" y="36" font-size="50" ${a}>M</text></svg>`;
-              return [await probe(diaSrc(f('fill="var(--c2)"'))), await probe(diaSrc(f(''))), widgetDoc('').includes('.reg{') && !widgetDoc('').includes('${')]; }""")
+              return [await probe(diaSrc(f('fill="var(--c4)"'))), await probe(diaSrc(f(''))), widgetDoc('').includes('.reg{') && !widgetDoc('').includes('${')]; }""")
             t.ok(z == [True, False, True], f"Zeichnung: Schriftfarbe gilt, ohne Angabe hell, Bausteine im Widget {z}")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
