@@ -431,7 +431,7 @@ img,svg{-webkit-user-drag:none}
 .swl.sq i{flex:1;height:1px;background:var(--sep)}
 @keyframes swl-in{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){.swl{animation:none}}
-.msg iframe.wdg{display:block;width:100%;height:12rem;margin:.75rem 0 0;border:1px solid var(--sep);border-radius:var(--r-button);background:var(--card)}
+.msg iframe.wdg{display:block;width:100%;height:12rem;margin:.75rem 0 0;border:0;background:none}
 .msg .wdg-wait{margin:.75rem 0 0;padding:.75rem;border:1px dashed var(--sep);border-radius:var(--r-button);font:400 .9375rem/1.4 var(--sans);color:var(--text-2)}
 /* Zeichnung (```svg): wächst beim Schreiben, der Platz steht über das Seitenverhältnis sofort fest */
 :is(.msg,.cm-msg,#pBody) .dia{display:block;width:100%;max-width:30rem;height:auto;margin:.75rem 0 0}
@@ -1048,7 +1048,7 @@ body:not(.typing) .composer::before{background:linear-gradient(to top,var(--page
 /* ---------- Widgets und Artefakte ---------- */
 .msg .wdg-err{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem}
 .wdg-err button{min-height:2.75rem;padding:0 .25rem;font:500 .8125rem/1 var(--sans);color:var(--blue)}
-.art-frame.wdg.full{height:auto;min-height:20rem;background:var(--card);border:1px solid var(--sep)}
+.art-frame.wdg.full{height:auto;min-height:20rem;background:none;border:0}
 /* Streifen gegen den Weichzeichner von iOS 26/27 oben (siehe HTML). Regeln laut Tests (iOS 27): fest, mindestens 6 px hoch (WebKit liest
    die Farbe direkt ab 10 px), mindestens 80–90 % breit, höchstens 4 px vom oberen Rand, mit Hintergrundfarbe. background-clip:text macht ihn
    unsichtbar (kein Text darin), WebKit liest die Farbe trotzdem. Ganz oben, damit nichts ihn verdeckt; Klicks gehen durch. */

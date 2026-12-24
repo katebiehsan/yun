@@ -7,14 +7,22 @@ export const widgetsOn = () => { try { return localStorage.getItem(KEY) !== "0";
 export const toggleWidgets = () => { try { localStorage.setItem(KEY, widgetsOn() ? "0" : "1"); } catch {} return widgetsOn(); };
 
 const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-/* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, Höhe und Fehler an Yún melden */
+/* Farben in Zeichnungen und Widgets: Graus und Töne aus dem Stylesheet (app.css). c1 bis c5 trennen Bedeutungen, "auf" ist Schrift auf diesen Farben.
+   Linien sind hier kräftiger als in der Oberfläche (dort 4 % Weiß): in einer Zeichnung tragen sie Inhalt. */
+const VARS = "--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff24;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--c1:#84b9f3;--c2:#f39e77;--c3:#53c556;--c4:#f297bb;--c5:#e49c06;--auf:#191919;";
+/* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, fertige Bausteine (reg, leg, hin, wert, btns), Höhe und Fehler an Yún melden */
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
-<style>:root{color-scheme:dark;--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff0a;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--ease:cubic-bezier(.23,1,.32,1)}
+<style>:root{color-scheme:dark;${VARS}--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--ink);font:400 1rem/1.5 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
-body{position:relative;padding:12px}button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
+body{position:relative;padding:12px 2px}button{font:inherit;font-size:.9375rem;color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 16px}button[aria-pressed=true]{background:var(--raised)}button:disabled{opacity:.4}
 button:active{transform:scale(.97)}input,select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
-input[type=range]{padding:0;accent-color:var(--mark)}svg{max-width:100%;height:auto}</style>
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;width:100%;height:44px;margin:0;padding:0;border:0;background:linear-gradient(var(--raised),var(--raised)) center/100% 4px no-repeat}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#191919;border:1.5px solid var(--text-2)}
+.reg{display:flex;align-items:center;gap:14px;color:var(--text-2);font-size:.9375rem}.reg output{color:var(--ink);min-width:2.5ch;text-align:right;font-variant-numeric:tabular-nums}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0;color:var(--text-2);font-size:.875rem}.leg span{display:inline-flex;align-items:center;gap:8px}.leg i{width:12px;height:12px;border-radius:3px;background:var(--c1)}
+.hin{margin:10px 0 0;color:var(--text-2);font-size:.9375rem}.wert{margin:4px 0 14px;font-size:1.375rem;line-height:1.3;font-variant-numeric:tabular-nums}.btns{display:flex;flex-wrap:wrap;gap:8px}
+svg{display:block;max-width:100%;height:auto;margin:0 auto}svg text:not([fill],[style*=fill],[fill] *){fill:var(--ink)}</style>
 <script>(()=>{const up=()=>{const b=document.body;if(b)parent.postMessage({aqlw:"h",h:b.scrollHeight},"*")};
 addEventListener("DOMContentLoaded",()=>new ResizeObserver(up).observe(document.body));
 addEventListener("load",()=>{up();parent.postMessage({aqlw:"ready"},"*");});
@@ -34,7 +42,8 @@ export function widgetFrame(escapedCode, live) {
 }
 /* ---------- Zeichnungen (```svg) ----------
    Gezeigt als <img>: darin laufen keine Skripte und nichts wird nachgeladen, egal was das Modell schreibt. */
-const DIA_STYLE = "<style>:root{--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff0a;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;color:#efefef}text{font-family:-apple-system,system-ui,sans-serif;fill:#efefef}</style>";
+/* Schriftfarbe nur vorgeben, wo die Zeichnung keine nennt: eine feste Regel würde jedes fill="…" an Texten überschreiben */
+const DIA_STYLE = `<style>:root{${VARS}color:#efefef}text{font-family:-apple-system,system-ui,sans-serif}text:not([fill],[style*=fill],[fill] *){fill:#efefef}</style>`;
 /* Unfertiges SVG zeigbar machen: bis zum letzten ganzen Tag nehmen und schließen, was noch offen ist */
 export function healSvg(code) {
   const from = code.search(/<svg[\s>]/i); if (from < 0) return "";
@@ -88,9 +97,39 @@ addEventListener("message", (e) => {
   }
 });
 
-/* Steht in jeder Frage mit drin (rund 450 Tokens). Früher holte das Modell die Regeln erst über ein Werkzeug: das kostete vor jeder
-   Zeichnung eine ganze zusätzliche Runde samt neuem Nachdenken. */
-export const WIDGET_PROMPT = `Veranschaulichen: Hilft ein Bild der Erklärung klar, zeichne es direkt in die Antwort. Text bleibt der Normalfall. Plane die Gestaltung nicht lange, schreib sofort los. Nimm immer die einfachste Form:
-1. Ablauf, Aufbau, Vergleich, Zusammenhang, Kurve: Codeblock mit der Sprache svg. Er erscheint schon beim Schreiben. Ein vollständiges <svg viewBox="0 0 360 H"> ohne width und height, höchstens etwa 30 Elemente, nur Formen und <text> (ab 12 px, Zeilen von Hand umbrechen, nichts überlappt), kein <script>, kein <foreignObject>, keine Bilder. Reihenfolge von oben nach unten.
-2. Nur wenn man etwas bedienen soll (Rechner, Regler, Schritte zum Durchklicken, Animation): Codeblock mit der Sprache widget. Eigenständiges HTML für den <body> mit <style> und <script>, ohne Netz, ohne externe Dateien. Kurz halten, möglichst unter 80 Zeilen. Erste Zeile <!-- Titel: kurzer Name -->. Breite 100 %, keine vh-Einheiten, Touch-Ziele ab 44 px, kein alert, kein localStorage. Merken: yun.save(objekt), beim Öffnen yun.onLoad((objekt oder null) => …).
-Farben in beiden nur über var(--ink) Text, var(--text-2) Nebentext, var(--line) Linien, var(--card) und var(--raised) Flächen, var(--mark) Akzent (Text darauf in var(--card)); Hintergrund durchsichtig, keine Verläufe, keine Schatten. Beschriftung deutsch. Danach höchstens ein Satz dazu.`;
+/* Steht in jeder Frage mit drin (rund 1600 Tokens, bei DeepSeek unter 0,01 ct). Früher holte das Modell die Regeln erst über ein Werkzeug:
+   das kostete vor jeder Zeichnung eine ganze zusätzliche Runde samt neuem Nachdenken. */
+export const WIDGET_PROMPT = `Veranschaulichen: Zeichne, wenn man etwas sehen muss, um es zu verstehen (Menge, Verlauf, Aufbau, Ablauf, Vergleich, Beweis). Fakten, Meinungen und kurze Antworten bleiben Text.
+
+Erst die Idee, in einem Gedanken: Welcher eine Satz soll beim Hinsehen klar werden? Zeig das Warum, nicht den Text noch einmal in Kästen. Übersetze die Sache in etwas, das man sieht:
+- Anzahl, Summe, Anteil: gefüllte Kacheln oder Flächen, die man zählen und vergleichen kann, statt Zahlen in Rahmen.
+- Formel, Beweis: dieselbe Menge ergänzen, umlegen oder teilen, bis das Ergebnis dasteht.
+- Etwas hängt von einem Wert ab: Kurve oder Form, die sich mit einem Regler ändert, das Ergebnis live darunter.
+- Algorithmus, Datenstruktur, Code: der Zustand je Schritt mit Zurück und Weiter, das gerade Betrachtete farbig, Erledigtes blass.
+- Aufbau, Hierarchie: ineinander oder übereinander liegende Flächen. Ablauf: ein Weg von oben nach unten, Abzweigungen beschriftet.
+- Vergleich: gleiche Skala, direkt nebeneinander. Zeit: eine Achse.
+Passt ein greifbares Bild aus dem Alltag oder der Sache selbst besser, nimm das. Wähl für jede Frage neu.
+
+Form: Reicht ein festes Bild, nimm einen Codeblock mit der Sprache svg (erscheint schon beim Schreiben). Versteht man es erst durch Ändern oder Schritt für Schritt, nimm einen Codeblock mit der Sprache widget. Höchstens eine Zeichnung je Gedanke, sofort losschreiben.
+
+Bedienen (nur widget): Jede Bedienung beantwortet eine Frage, die er sich beim Hinsehen stellt. Eine Hauptbedienung, höchstens eine zweite.
+- Frage und Trick trennen: Hilfsteile (Ergänzung, Hilfslinie, Gegenstück, Lösung) lassen sich aus- und wieder einblenden. Ohne sie sieht man die Aufgabe, mit ihnen, warum die Lösung stimmt. Knopf sagt, was passiert („Zweite Hälfte ausblenden“).
+- „Gilt das immer?“: Regler von einem ganz kleinen bis zu einem großen Fall. „Was wäre wenn?“: eine Annahme umschalten. „Wie kam es dazu?“: Schritte vor und zurück.
+- Rechenweg und Ergebnis passen immer zu dem, was gerade zu sehen ist: ausgeblendet 1 + 2 + 3 + 4 = 10, eingeblendet 4 · 5 / 2 = 10.
+- Was sich nicht ändert, bleibt an seinem Platz, damit der Unterschied auffällt.
+
+Gestaltung:
+- Ein Hauptmotiv, groß und mittig, viel Luft. Weglassen, was nichts erklärt: keine Rahmen um alles, keine sichtbare Überschrift im Bild, keine Deko, keine Verläufe, keine Schatten.
+- Farbe trägt Bedeutung: var(--c1) blau, var(--c2) orange, var(--c3) grün, var(--c4) rosa, var(--c5) gelb. Meist zwei, höchstens drei; gleiche Sache, gleiche Farbe. Schrift auf diesen Farben: var(--auf). Alles Übrige: var(--ink) Text, var(--text-2) Nebentext, var(--raised) neutrale Fläche, var(--line) Linien und Achsen. Hintergrund bleibt frei. Zusammengehörige Flächen auch blass mit fill-opacity 0.2.
+- Flächen füllen statt umranden, kleine Lücken (3 px) zwischen Kacheln, Ecken rx 4, gleiche Abstände, alles an einem Raster.
+- Wenig Text, deutsch, kurz, direkt an der Stelle, die er meint. Nichts überlappt oder wird abgeschnitten.
+
+svg: vollständiges <svg viewBox="0 0 360 H"> ohne width und height, zuerst <title>kurzer Name</title>, Schrift 13 bis 16 px, Zeilen von Hand umbrechen, Reihenfolge von oben nach unten, höchstens etwa 60 Elemente, kein <script>, kein <foreignObject>, keine Bilder.
+widget: eigenständiges HTML für den <body> mit <script>, ohne Netz und externe Dateien, möglichst unter 70 Zeilen. Erste Zeile <!-- Titel: kurzer Name -->. Breite 100 %, keine vh, kein alert, kein localStorage. Beim Öffnen steht schon ein gutes Beispiel da, nicht leer. Der Platz bleibt beim Bedienen möglichst gleich groß. Merken: yun.save(objekt), beim Öffnen yun.onLoad((objekt oder null) => …). Fertig gestaltet sind Knöpfe, Regler und diese Klassen, also kein eigenes CSS dafür:
+<label class="reg">n <input type="range" id="n" min="1" max="10" value="4"><output id="o">4</output></label>
+<svg viewBox="0 0 340 200" id="b"></svg>
+<div class="leg"><span><i style="background:var(--c1)"></i>Bedeutung</span></div>
+<p class="hin">Rechenweg oder was gerade passiert</p><p class="wert" id="w">Ergebnis</p>
+<div class="btns"><button>Weiter</button></div>
+
+Nach der Zeichnung ein bis zwei Sätze, was er ausprobieren und dabei bemerken soll. Nicht beschreiben, was man ohnehin sieht.`;
