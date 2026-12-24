@@ -829,6 +829,11 @@ async def main():
               const b = await bauen({ title: 'F', text: 'Satz $a_i \\\\in \\\\mathbb{R}$ und 5 $.\\n\\n$$\\\\frac{1}{2}$$', format: {}, F: format({}) }); return b.size; }""")
             t.ok(r > 2000, f"PDF mit Formeln wird gebaut ({r} Byte)")
 
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("```java\nclass A {\n  int x;\n}\n```", 1)})
+            await send(pg, "Code"); await idle(pg)
+            z = await pg.evaluate("(() => { const c = [...document.querySelectorAll('.msg.bot .cb')].pop(); return [c.querySelector('.ln').dataset.n, c.querySelector('pre').textContent]; })()")
+            t.ok(z == ["1\n2\n3", "class A {\n  int x;\n}"], f"Zeilennummern, beim Kopieren nicht dabei {z}")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
