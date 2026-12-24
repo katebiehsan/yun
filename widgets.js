@@ -7,9 +7,9 @@ export const widgetsOn = () => { try { return localStorage.getItem(KEY) !== "0";
 export const toggleWidgets = () => { try { localStorage.setItem(KEY, widgetsOn() ? "0" : "1"); } catch {} return widgetsOn(); };
 
 const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-/* Farben in Zeichnungen und Widgets: Graus und Töne aus dem Stylesheet (app.css). c1 bis c5 trennen Bedeutungen, "auf" ist Schrift auf diesen Farben.
+/* Farben in Zeichnungen und Widgets: Graus, Blau, Orange und Rosa aus dem Stylesheet (app.css), Violett und Grün nach Ehsans Wahl (Entwurf A, Violett etwas heller, damit dunkle Schrift darauf lesbar ist). c1 bis c5 trennen Bedeutungen, "auf" ist Schrift auf diesen Farben.
    Linien sind hier kräftiger als in der Oberfläche (dort 4 % Weiß): in einer Zeichnung tragen sie Inhalt. */
-const VARS = "--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff24;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--c1:#84b9f3;--c2:#f39e77;--c3:#53c556;--c4:#f297bb;--c5:#e49c06;--auf:#191919;";
+const VARS = "--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff24;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--c1:#8b7ce0;--c2:#5ad19a;--c3:#84b9f3;--c4:#f39e77;--c5:#f297bb;--auf:#191919;";
 /* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, fertige Bausteine (reg, leg, hin, wert, btns), Höhe und Fehler an Yún melden */
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
@@ -120,7 +120,7 @@ Bedienen (nur widget): Jede Bedienung beantwortet eine Frage, die er sich beim H
 
 Gestaltung:
 - Ein Hauptmotiv, groß und mittig, viel Luft. Weglassen, was nichts erklärt: keine Rahmen um alles, keine sichtbare Überschrift im Bild, keine Deko, keine Verläufe, keine Schatten.
-- Farbe trägt Bedeutung: var(--c1) blau, var(--c2) orange, var(--c3) grün, var(--c4) rosa, var(--c5) gelb. Meist zwei, höchstens drei; gleiche Sache, gleiche Farbe. Schrift auf diesen Farben: var(--auf). Alles Übrige: var(--ink) Text, var(--text-2) Nebentext, var(--raised) neutrale Fläche, var(--line) Linien und Achsen. Hintergrund bleibt frei. Zusammengehörige Flächen auch blass mit fill-opacity 0.2.
+- Farbe trägt Bedeutung: var(--c1) violett, var(--c2) grün, var(--c3) blau, var(--c4) orange, var(--c5) rosa. Meist zwei, höchstens drei; gleiche Sache, gleiche Farbe. Üblich ist Violett mit Grün; variiere, wenn das Thema andere nahelegt (Wasser blau, Wärme orange), Violett und Blau nicht direkt nebeneinander. Schrift auf diesen Farben: var(--auf). Alles Übrige: var(--ink) Text, var(--text-2) Nebentext, var(--raised) neutrale Fläche, var(--line) Linien und Achsen. Hintergrund bleibt frei. Zusammengehörige Flächen auch blass mit fill-opacity 0.2.
 - Flächen füllen statt umranden, kleine Lücken (3 px) zwischen Kacheln, Ecken rx 4, gleiche Abstände, alles an einem Raster.
 - Wenig Text, deutsch, kurz, direkt an der Stelle, die er meint. Nichts überlappt oder wird abgeschnitten.
 
