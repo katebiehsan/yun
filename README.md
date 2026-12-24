@@ -38,6 +38,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `math.js` | Formeln mit KaTeX (`vendor/katex`, lädt erst bei der ersten Formel) |
 | `db.js`, `files.js` | Chats und Dateien in IndexedDB |
 | `pdf.js`, `pdfbau.js`, `pdfworker.js` | PDF erstellen: Auftrag und Werkzeug, Bau aus Markdown, eigener Thread dafür |
+| `pdfmathe.js` | Formeln im PDF: abgesetzt als Zeichnung (`vendor/mathjax`), im Satz als Text |
 | `pdfformat.js`, `pdfpanel.js` | Format (Ränder, Schrift, Größe, Abstand …) und die Leiste dafür in der Vorschau |
 | `pdfview.js` | PDF-Vorschau: zeichnet nur Seiten in Sichtweite |
 | `widgets.js` | Zeichnungen (```` ```svg ````, erscheinen beim Schreiben) und Widgets zum Bedienen |

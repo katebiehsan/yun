@@ -1,5 +1,7 @@
 /* PDF-Bau: Markdown und Format → fertiges PDF. Läuft in einem eigenen Thread (pdfworker.js), damit Yún dabei flüssig bleibt;
    kann der Browser das nicht, läuft derselbe Code im Hauptthread (pdf.js). Kein DOM. pdfmake und die Schriften laden erst beim ersten PDF. */
+import { takeMath } from "./math.js";
+import { loadMath, inlineRuns, blockNode } from "./pdfmathe.js";
 const at = (f) => new URL(f, import.meta.url).href;   /* pdfmake lädt Schriften nur über volle Adressen */
 const four = (dir, r, b, i, bi) => ({ normal: at(dir + r), bold: at(dir + b), italics: at(dir + i), bolditalics: at(dir + bi) });
 const FONTS = {
@@ -7,6 +9,9 @@ const FONTS = {
   Arial: four("vendor/pdfjs/standard_fonts/", "LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "LiberationSans-Italic.ttf", "LiberationSans-BoldItalic.ttf"),   /* gleiche Zeichenbreiten wie Arial */
   Times: four("vendor/pdfmake/", "Tinos-Regular.ttf", "Tinos-Bold.ttf", "Tinos-Italic.ttf", "Tinos-BoldItalic.ttf"),                                                      /* gleiche Zeichenbreiten wie Times New Roman */
 };
+/* nur für Zeichen in Formeln, die den Textschriften fehlen */
+const ttf = (f) => { const u = at(`vendor/katex/fonts/${f}`); return { normal: u, bold: u, italics: u, bolditalics: u }; };
+const MATH_FONTS = { Math: ttf("KaTeX_Main-Regular.ttf"), MathBoard: ttf("KaTeX_AMS-Regular.ttf") };
 const INK = "#171717", GREY = "#6f6f6f", HINT = "#8f8f8f", LINE = "#e2e2e2", SURFACE = "#f8f8f8";
 const CM = 72 / 2.54, SIZES = { A4: [595.28, 841.89], A5: [419.53, 595.28], Letter: [612, 792] };
 
@@ -19,12 +24,12 @@ const clean = (t) => String(t)
   .replace(/\\\(|\\\)|\\\[|\\\]/g, "")
   .replace(/\\text\{([^}]*)\}/g, "$1").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^}]*)\}/g, "√($1)")
   .replace(/\\times/g, "×").replace(/\\cdot/g, "·").replace(/\\leq?/g, "≤").replace(/\\geq?/g, "≥").replace(/\\neq/g, "≠").replace(/\\(?:rightarrow|to)\b/g, "→").replace(/\\pm/g, "±")
-  .replace(/\$\$([\s\S]*?)\$\$/g, "$1").replace(/(?<![\\$])\$(?![\s$])([^$\n]+?)(?<!\s)\$(?![\d$])/g, "$1")   /* nur Formelzeichen, „5 $“ bleibt */
   .replace(/€(?=[ \t]*(?:\||$))/gm, "€\u00A0");   /* pdfmake lässt ein € am Zeilen- oder Zellenende sonst weg */
 
 /* Fett, kursiv, Code und Links innerhalb einer Zeile */
 const INLINE = /\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\[([^\]]+)\]\((https?:[^)\s]+)\)|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|(?<!\w)_(?!\s)(.+?)(?<!\s)_(?!\w)/g;
 function runs(s, base, F) {
+  if (s.includes("\u0003")) return s.split(/\u0003(\d+)\u0003/).flatMap((part, i) => (i % 2 ? inlineRuns(F.math[+part].tex, { ...base, size: F.groesse }) : part ? runs(part, base, F) : []));
   const out = [], re = new RegExp(INLINE.source, "g");   /* eigene Regex je Aufruf: die Rekursion darf lastIndex nicht verstellen */
   let i = 0, m;
   while ((m = re.exec(s))) {
@@ -62,18 +67,27 @@ function svgNode(src, CW, CH) {
 }
 
 /* Markdown → pdfmake-Inhalt. Unterstützt Überschriften, Absätze, Listen, Tabellen, Zitate, Code, Trennlinien. */
-function toContent(md, imgs, F, CW, CH) {
+function toContent(md, imgs, F, CW, CH, mj) {
   const k0 = F.groesse / 11, z = (n) => Math.round(n * k0 * 10) / 10, al = F.block ? { alignment: "justify" } : {};   /* alles wächst mit der Schriftgröße mit */
-  const lines = clean(md).replace(/\r/g, "").split("\n"), out = [];
+  /* Formeln zuerst herausnehmen; eine abgesetzte Formel auf eigener Zeile wird zur Zeichnung */
+  const math = takeMath(md);
+  F = { ...F, math: math.list };
+  const own = math.out.replace(/^([ \t]*)\u0003(\d+)\u0003[ \t]*$/gm, (m, sp, i) => (math.list[+i].block ? `\n\u0004${i}\n` : m));
+  const lines = clean(own).replace(/\r/g, "").split("\n"), out = [];
   let brk = false;
   /* [Seitenumbruch] gilt für das nächste Stück Inhalt */
   const put = (n) => { if (brk && out.length) n.pageBreak = "before"; brk = false; out.push(n); };
-  const special = (l) => /^\s*(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s|\||!\[[^\]]*\]\(bild:\d+\)|\[Seitenumbruch\]\s*$|(-{3,}|\*{3,}|_{3,})\s*$)/.test(l);
+  const special = (l) => /^\u0004|^\s*(#{1,6}\s|```|>|[-*+]\s|\d+[.)]\s|\||!\[[^\]]*\]\(bild:\d+\)|\[Seitenumbruch\]\s*$|(-{3,}|\*{3,}|_{3,})\s*$)/.test(l);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line.trim()) continue;
     let m;
     if (/^\s*\[Seitenumbruch\]\s*$/i.test(line)) { brk = true; continue; }
+    if ((m = line.match(/^\u0004(\d+)$/))) {
+      const { tex } = math.list[+m[1]];
+      put(blockNode(mj, tex, F.groesse, CW) || { text: inlineRuns(tex, { size: F.groesse }), alignment: "center", margin: [0, 6, 0, 10] });
+      continue;
+    }
     if ((m = line.match(/^\s*!\[([^\]]*)\]\(bild:(\d+)\)\s*$/))) {
       if (imgs[m[2]]) {
         put({ image: `bild${m[2]}`, fit: [CW, Math.min(420, CH)], alignment: "center", margin: [0, 6, 0, m[1].trim() ? 3 : 12] });
@@ -128,7 +142,8 @@ export async function bauen({ title, text, imgs = {}, F }) {
   const pdfMake = await load();
   const [a, b] = SIZES[F.papier], [W, H] = F.quer ? [b, a] : [a, b];
   const m = { l: F.links * CM, r: F.rechts * CM, o: F.oben * CM, u: F.unten * CM }, CW = W - m.l - m.r, CH = H - m.o - m.u - 40;
-  let body = toContent(text, imgs, F, CW, CH);
+  const mj = /\$\$|\\\[/.test(text) ? await loadMath() : null;
+  let body = toContent(text, imgs, F, CW, CH, mj);
   /* Wiederholt der Text den Titel als erste Überschrift, steht er nur einmal da */
   const first = body[0]?.headlineLevel <= 2 && body[0].text.map((r) => r.text).join("").trim().toLowerCase();
   if (F.titel && first && first === String(title).trim().toLowerCase()) body = body.slice(1);
@@ -148,5 +163,5 @@ export async function bauen({ title, text, imgs = {}, F }) {
     images: Object.fromEntries(Object.entries(imgs).map(([n, u]) => [`bild${n}`, u])),
     content: [...(F.titel ? [{ text: title, fontSize: 22 * k, bold: true, lineHeight: 1.15, margin: [0, 0, 0, F.datum ? 4 * k : 16 * k] }] : []), ...(F.titel && F.datum ? [{ text: today(), fontSize: 10 * k, color: GREY, margin: [0, 0, 0, 16 * k] }] : []), ...body],
   };
-  return new Promise((ok, fail) => { try { pdfMake.createPdf(doc, null, { [F.schrift]: FONTS[F.schrift] }).getBlob(ok); } catch (e) { fail(e); } });
+  return new Promise((ok, fail) => { try { pdfMake.createPdf(doc, null, { [F.schrift]: FONTS[F.schrift], ...MATH_FONTS }).getBlob(ok); } catch (e) { fail(e); } });
 }
