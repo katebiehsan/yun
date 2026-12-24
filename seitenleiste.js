@@ -60,63 +60,7 @@ function leave(prev) {
   const j = jobs.get(prev); if (j) { j.dead = true; j.abort.abort(); }   /* ein Inkognito-Chat kostet nichts mehr, sobald du ihn verlässt */
   dropUnused(prev.files || []);
 }
-/* Geist-Knopf: der Geist fliegt vom Knopf in die Kante der Eingabezeile (und zurück) */
-const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* Kreuz: Plus dreht in 5 Bildern auf 45 Grad und blendet nach der Aufnahme ein */
-const GH_X_ROT = [[26,0],[30,0],[31,10],[32,22],[33,34],[34,43],[35,45],[70,45]];
-const GH_X_OP = [[26,0],[28,0],[29,.12],[30,.2],[31,.31],[32,.42],[33,.56],[34,.7],[35,.74],[36,.78],[37,.81],[38,.84],[39,.86],[40,.88],[41,.9],[42,.92],[43,.93],[44,.95],[45,.97],[46,.98],[47,1],[70,1]];
-/* Zeitachse des Kreuzes aus Claudes Aufnahme (60 Bilder pro Sekunde), Nachschwung ab Bild 46 auf ein Drittel gestaucht */
-const sq = f => f > 46 ? 46 + (f - 46) * .33 : f, FWD_END = sq(70);
-let flight = null;   /* der gerade laufende Flug; ein neuer Tipp bricht ihn ab und fliegt von der aktuellen Stelle weiter */
-function endFlight(f) { f.dead = true; f.anims.forEach(a => a.cancel()); f.kx.forEach(a => a.cancel()); f.fly.remove(); if (flight === f) flight = null; }
-function flyGhost(on) {
-  const from = $("ghostBtn").querySelector(".g")?.getBoundingClientRect(), to = document.querySelector("#form .eghost")?.getBoundingClientRect();
-  const prev = flight, at = prev ? prev.fly.getBoundingClientRect() : null;
-  if (prev) endFlight(prev);
-  if (calmMotion() || !from?.width || !to?.width) { document.body.classList.remove("flying"); return; }
-  const fly = document.createElement("div");
-  fly.className = "flyg";
-  fly.innerHTML = '<svg class="ol" viewBox="0 0 96.62 96.75" aria-hidden="true"><use href="#sf-ghost"/></svg><svg class="fl" viewBox="0 0 96.62 96.75" aria-hidden="true"><use href="#sf-ghostf"/></svg>';
-  document.body.appendChild(fly);
-  document.body.classList.add("flying");
-  const me = { fly, anims: [], kx: [], dead: false };
-  flight = me;
-  const x = $("ghostBtn").querySelector(".x");
-  if (at?.width) {
-    /* Zwischen den Zuständen hin und her getippt: weich von der aktuellen Stelle zum Ziel */
-    const goal = on ? to : from, ctr = r => [r.left + r.width / 2, r.top + r.height / 2];
-    const [ax, ay] = ctr(at), [bx, by] = ctr(goal), sc = goal.width / at.width;
-    Object.assign(fly.style, { left: at.left + "px", top: at.top + "px", width: at.width + "px", height: at.height + "px" });
-    const opt = { duration: 260, easing: "cubic-bezier(0.23,1,0.32,1)", fill: "forwards" };
-    me.anims = [
-      fly.animate([{ transform: "none" }, { transform: `translate(${bx - ax}px,${by - ay}px) scale(${sc})` }], opt),
-      fly.querySelector(".ol").animate([{ opacity: on ? 1 : 0 }, { opacity: on ? 0 : 1 }], opt),
-      fly.querySelector(".fl").animate([{ opacity: on ? 0 : 1 }, { opacity: on ? 1 : 0 }], opt)
-    ];
-    if (x && on) me.kx.push(x.animate([{ opacity: 0, transform: "rotate(45deg)" }, { opacity: 1, transform: "rotate(45deg)" }], opt));
-  } else {
-    /* Flug vom Knopf oben rechts in die Kante der Eingabezeile: leichter Bogen, 420 ms, ohne Überschwingen; zurück auf demselben Weg */
-    const c = r => [r.left + r.width / 2, r.top + r.height / 2], [sx, sy] = c(from), [ex, ey] = c(to), kx = ex - 60, ky = sy + 120, s0 = from.width / to.width;
-    const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, N = 16;
-    const frames = Array.from({ length: N + 1 }, (_, i) => {
-      const p = i / N, q = ease(on ? p : 1 - p), x = (1 - q) ** 2 * sx + 2 * (1 - q) * q * kx + q * q * ex, y = (1 - q) ** 2 * sy + 2 * (1 - q) * q * ky + q * q * ey;
-      return { offset: p, transform: `translate(${x - ex}px,${y - ey}px) scale(${s0 + (1 - s0) * q})`, q };
-    });
-    Object.assign(fly.style, { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px" });
-    const opt = { duration: 420, easing: "linear", fill: "forwards" };
-    me.anims = [
-      fly.animate(frames.map(({ offset, transform }) => ({ offset, transform })), opt),
-      fly.querySelector(".ol").animate(frames.map(({ offset, q }) => ({ offset, opacity: Math.max(0, 1 - q / .4) })), opt),
-      fly.querySelector(".fl").animate(frames.map(({ offset, q }) => ({ offset, opacity: Math.min(1, q / .4) })), opt)
-    ];
-    if (on && x) {
-      const xo = { duration: (FWD_END - 26) / 60 * 1000, easing: "linear", fill: "forwards" }, k = v => (v[0] - 26) / (FWD_END - 26);
-      me.kx.push(x.animate(GH_X_OP.map(v => ({ offset: k(v), opacity: v[1] })), xo), x.animate(GH_X_ROT.map(v => ({ offset: k(v), transform: `rotate(${v[1]}deg)` })), xo));
-    }
-  }
-  const done = () => { if (me.dead) return; document.body.classList.remove("flying"); endFlight(me); };
-  Promise.all(me.anims.map(a => a.finished)).then(done, done);
-}
+/* Geist-Knopf: der Wechsel (Knopf, Zeile, Geist hinter der Zeile) läuft ganz über body.temp in app.css */
 
 /* esc kommt aus markdown.js */
 /* Liegt der Chat gerade sichtbar vorn (nicht hinter Projekte, Tag oder Artefakte)? */
@@ -359,8 +303,7 @@ const endMd = () => {
 };
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startSeitenleiste() {
-  GH_X_ROT.forEach(v => { v[0] = sq(v[0]); }); GH_X_OP.forEach(v => { v[0] = sq(v[0]); });
-  $("ghostBtn").addEventListener("click", () => { if (S.cur) return; S.temp = !S.temp; markTemp(); flyGhost(S.temp); });
+  $("ghostBtn").addEventListener("click", () => { if (S.cur) return; S.temp = !S.temp; markTemp(); });
   $("dLabel").addEventListener("click", togglePins);
   $("dLabel").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePins(); } });
   $("dNew").addEventListener("click", newChat);

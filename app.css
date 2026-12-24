@@ -613,8 +613,8 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .composer{--ext:0rem;padding-left:max(1rem,calc((100% - 48rem)/2));padding-right:max(1rem,calc((100% - 48rem)/2))}
 #form .crow{gap:.5rem}
 /* Eingabezeile gibt beim Drücken nach (97,2 %) und federt beim Loslassen kurz über 100 % (Spitze ca. +1,3 % nach 0,27 s): aus der Claude-Aufnahme gemessen */
-#form .box{border:none;border-radius:1.75rem;padding:.5rem .625rem;transition:transform 700ms linear(0, 0.026, 0.099, 0.211, 0.351, 0.51, 0.677, 0.843, 0.999, 1.139, 1.257, 1.349, 1.414, 1.45, 1.46, 1.445, 1.408, 1.355, 1.289, 1.215, 1.138, 1.063, 0.991, 0.928, 0.876, 0.835, 0.807, 0.792, 0.789, 0.797, 0.815, 0.84, 0.871, 0.906, 0.941, 0.976, 1)}
-#form .box.pressed{transform:scale(.972);transition:transform 170ms var(--ease-out)}
+#form .box{border:none;border-radius:1.75rem;padding:.5rem .625rem;transition:transform 700ms linear(0, 0.026, 0.099, 0.211, 0.351, 0.51, 0.677, 0.843, 0.999, 1.139, 1.257, 1.349, 1.414, 1.45, 1.46, 1.445, 1.408, 1.355, 1.289, 1.215, 1.138, 1.063, 0.991, 0.928, 0.876, 0.835, 0.807, 0.792, 0.789, 0.797, 0.815, 0.84, 0.871, 0.906, 0.941, 0.976, 1),background-color 350ms ease}
+#form .box.pressed{transform:scale(.972);transition:transform 170ms var(--ease-out),background-color 350ms ease}
 @media (prefers-reduced-motion:reduce){#form .box,#form .box.pressed{transition:none}}
 #form .box .circle,#form .crow .mic{width:2.25rem;height:2.25rem;background:var(--bar-ctl)}
 #form .crow>.send{background:var(--bar-white);color:var(--bar-ink)}
@@ -644,18 +644,15 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .vadd{left:1.5rem;right:1.5rem;bottom:calc(var(--nav) + var(--tb) + .25rem);height:3rem;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .vadd .ic{width:1.0625rem;height:1.0625rem;--ic-b:1.5}
 @starting-style{.vadd{opacity:0;transform:scale(.97)}.composer{opacity:0}}
-/* Inkognito wie in Claude: Geist-Knopf oben rechts, der Geist fliegt in die Mitte, der Knopf wird zum Kreuz */
+/* Inkognito wie in Claude: Geist-Knopf oben rechts, oben blendet er aus und das Kreuz ein, unten schiebt er sich hinter der Eingabezeile hoch */
 #ghostBtn{position:relative;color:#efefef}
 #ghostBtn:active{opacity:.5;transform:none}
-#ghostBtn .g{grid-area:1/1;width:1.129rem;height:1.129rem;opacity:1}
-#ghostBtn .x{grid-area:1/1;width:1.375rem;height:1.375rem;opacity:0;transform:rotate(45deg)}
-body.temp #ghostBtn .g,body.flying #ghostBtn .g{opacity:0}
-body.temp:not(.flying) #ghostBtn .x{opacity:1}
+#ghostBtn .g{grid-area:1/1;width:1.129rem;height:1.129rem;opacity:1;transition:opacity 250ms ease 150ms}
+#ghostBtn .x{grid-area:1/1;width:1.375rem;height:1.375rem;opacity:0;transform:rotate(45deg);transition:opacity 150ms ease}
+body.temp #ghostBtn .g{opacity:0;transition:opacity 220ms ease}
+body.temp #ghostBtn .x{opacity:1;transition:opacity 200ms ease 150ms}
 .hp{background:var(--surface)}
 .empty{max-width:100%;padding:0;display:block;text-align:center}
-.flyg{position:fixed;z-index:30;pointer-events:none;color:var(--bar-white)}
-.flyg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.flyg .ol{color:#efefef}
 /* Tab-Symbole wie im Video selbst gezeichnet: jedes aus Einzelteilen, die sich beim Antippen bewegen (Pille blendet über und wächst mit kleinem Überschwingen) */
 .tabbar .ti{position:relative;grid-area:1/1;overflow:visible;transition:transform 160ms var(--ease-out)}
 .tabbar button:active .ti{transform:scale(.97)}
@@ -841,12 +838,14 @@ html.bar{--top:0px}
 .msg.user{background:var(--raised)}
 /* Leerer Chat: nichts in der Mitte, nur 云 klein und grau oben mittig (auch bei Inkognito) */
 .empty{height:0!important;width:0;margin:auto;position:static}
-/* Inkognito: der Geist fliegt in die obere Kante der Eingabezeile; dort öffnet sich die Umrandung für ihn */
-@property --igap{syntax:"<length>";inherits:false;initial-value:0px}
-.eghost{position:absolute;left:50%;top:0;width:.9375rem;height:.9375rem;margin:-.46875rem 0 0 -.46875rem;fill:var(--label);opacity:0;pointer-events:none;z-index:1}
-body.temp:not(.flying) .eghost{opacity:1}
-.flyg .fl{color:var(--label)}
-/* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Rand heller und Lücke für den Geist */
+/* Inkognito: der Geist lugt mittig hinter der Eingabezeile hervor. Das Fenster .eghost endet genau an ihrer Oberkante und schneidet ihn dort ab; die Umrandung bleibt geschlossen.
+   Steht direkt über der Zeile etwas anderes (Hinweis, Warteschlange, Skills, Pfeil nach unten), duckt er sich */
+.eghost{position:absolute;left:50%;bottom:100%;width:1.25rem;height:.9375rem;margin-left:-.625rem;overflow:hidden;pointer-events:none}
+.eghost svg{display:block;width:1.25rem;height:1.25rem;fill:var(--label);transform:translateY(100%);transition:transform 220ms cubic-bezier(.4,0,1,1)}
+body.temp .eghost svg{transform:none;transition:transform 400ms cubic-bezier(.22,.8,.36,1) 200ms}
+body.temp :is(.slash:not([hidden]),.jump.on,.queue:has(.qpill))~.cwrap .eghost svg,body.temp .hints:has(:is(.updline,.netline,.tip):not([hidden]),.above > *)+.box .eghost svg{transform:translateY(100%);transition:transform 160ms cubic-bezier(.4,0,1,1)}
+@media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}}
+/* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Zeile im Ton der Seite */
 #form .box{position:relative;background:#1f1f1f;box-shadow:none}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid #222222;background:var(--surface)}
 #form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid #222222;box-shadow:none;background:#3b3b3b}
@@ -886,9 +885,10 @@ body.scrub :is(.composer,.vadd){opacity:0;pointer-events:none;transition:opacity
 body.morph :is(.sheet,.scrim){transition:none!important}
 @media (prefers-reduced-motion:reduce){.tmenu,.tmenu.on,.tmenu.off{transform:none;transition:opacity 120ms ease}.tlabel,.tlabel.on{scale:1;translate:0 0;transition:opacity 120ms ease}.tpill.settle{transition:none}}
 @media (prefers-reduced-transparency:reduce){.tmenu{background:var(--menu-bg);box-shadow:var(--pop)}}
-#form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #222222;pointer-events:none;--igap:0px;-webkit-mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;mask:linear-gradient(90deg,#000 calc(50% - var(--igap)),transparent 0 calc(50% + var(--igap)),#000 0) top/100% 4px no-repeat,linear-gradient(#000 0 0) 0 4px/100% calc(100% - 4px) no-repeat;opacity:1;border-color:var(--line-hard);transition:border-color 250ms var(--ease-out),--igap 200ms var(--ease-out)}
-body.temp #form .box::after{opacity:1;--igap:1.0625rem;border-color:var(--line)}
+#form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #222222;pointer-events:none;opacity:1;border-color:var(--line-hard);transition:border-color 250ms var(--ease-out)}
+body.temp #form .box::after{opacity:1;border-color:var(--line)}
 body.temp #form .box{background:#191919}
+#form .box #addBtn{transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out),background-color 350ms ease}
 body.temp #form .box :is(.circle,.mic){background:var(--surface)}
 /* Im Safari-Browser endet die Seite schon über der Safari-Leiste: unten nur ein kleiner Abstand; der große gilt nur für die Web-App am Home-Balken */
 @media not all and (display-mode:standalone){:root{--nav:.5rem}}

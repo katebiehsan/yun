@@ -786,6 +786,18 @@ async def main():
             t.ok(await pg.evaluate("document.querySelectorAll('#dList .d-dot').length") == 0, "Chat geöffnet: auch dort weg")
             t.ok("Letzter Absatz" in await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().innerText"), "die Antwort steht vollständig da")
 
+            # Inkognito: der Geist schiebt sich hinter der Eingabezeile hoch, der Rand bleibt geschlossen
+            await pg.eval_on_selector("#newBtn", "e => e.click()"); await pg.wait_for_timeout(500)
+            geist = "(() => { const g = document.querySelector('.eghost svg').getBoundingClientRect(), b = document.querySelector('#form .box').getBoundingClientRect(); return Math.round(b.top - g.top); })()"
+            t.ok(await pg.evaluate(geist) <= 0, "ohne Inkognito steckt der Geist hinter der Zeile")
+            await pg.eval_on_selector("#ghostBtn", "e => e.click()"); await pg.wait_for_timeout(800)
+            t.ok(await pg.evaluate(geist) == 15 and await pg.evaluate("getComputedStyle(document.querySelector('#ghostBtn .x')).opacity") == "1", "Inkognito: Geist lugt hervor, Kreuz ist da")
+            t.ok(await pg.evaluate("getComputedStyle(document.querySelector('#form .box'), '::after').maskImage") == "none", "Umrandung der Zeile ohne Lücke")
+            await pg.screenshot(path="/tmp/shots/geist.png")
+            for _ in range(5): await pg.eval_on_selector("#ghostBtn", "e => e.click()"); await pg.wait_for_timeout(60)
+            await pg.wait_for_timeout(700)
+            t.ok(await pg.evaluate(geist) <= 0 and not await pg.evaluate("document.body.classList.contains('temp')"), "schnell getippt: am Ende sauber aus")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
