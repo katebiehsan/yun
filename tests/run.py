@@ -825,6 +825,10 @@ async def main():
             meta = await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().textContent")
             t.ok("Halbe Antwort" in meta and "unterbrochen" in meta, "ohne Abschluss geschlossen: als unterbrochen markiert")
 
+            r = await pg.evaluate("""async () => { const { bauen } = await import('/pdfbau.js'); const { format } = await import('/pdfformat.js');
+              const b = await bauen({ title: 'F', text: 'Satz $a_i \\\\in \\\\mathbb{R}$ und 5 $.\\n\\n$$\\\\frac{1}{2}$$', format: {}, F: format({}) }); return b.size; }""")
+            t.ok(r > 2000, f"PDF mit Formeln wird gebaut ({r} Byte)")
+
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")
             await b.close()
