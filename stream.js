@@ -6,6 +6,7 @@ import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
 import { widgetsOn, WIDGET_PROMPT, diaSrc, diaRatio } from "./widgets.js";
 import { render, esc, codeShell, codeLine } from "./markdown.js";
+import { openMath } from "./math.js";
 import { ask, askBg, resumeJob } from "./api.js";
 import { bgOn, workerOn, wFetch } from "./worker.js";
 import { due, compact, context as pastContext } from "./compact.js";
@@ -209,7 +210,7 @@ function paintInto(box, t, r) {
     if (at > 0) { s.tail.textContent = ""; settle(s.cut + at); continue; }   /* Text davor ist fertig */
     if (at === 0) { s.tail.textContent = ""; return; }       /* erst die drei Striche, die Sprache fehlt noch */
     const par = rest.lastIndexOf("\n\n");
-    if (par > 0 && !rest.includes("```")) settle(s.cut + par + 2);
+    if (par > 0 && !rest.includes("```") && !openMath(rest.slice(0, par))) settle(s.cut + par + 2);
     break;
   }
   s.tail.innerHTML = render(t.slice(s.cut), true);
@@ -646,4 +647,5 @@ export function startStream() {
   });
 
   $("form").addEventListener("submit", (e) => onSubmit(e));
+  addEventListener("yun:math", () => toBottom());   /* gesetzte Formeln sind höher als ihr Quelltext */
 }

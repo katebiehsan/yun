@@ -200,7 +200,7 @@ export class Yun extends DurableObject {
         let m = ""; try { m = JSON.parse(await r.text())?.error?.message || ""; } catch {}
         return this.end(id, j, "error", r.status, m);
       }
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", ended = false;
       for (;;) {
         const { done, value } = await rd.read(); if (done) break;
         buf += dec.decode(value, { stream: true });
@@ -208,13 +208,16 @@ export class Yun extends DurableObject {
         while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!line.startsWith("data:")) continue;   // Kommentare wie ": OPENROUTER PROCESSING"
-          const d = line.slice(5).trim(); if (!d || d === "[DONE]") continue;
+          const d = line.slice(5).trim(); if (!d) continue;
+          if (d === "[DONE]") { ended = true; continue; }
+          if (/"finish_reason":\s*"/.test(d) || /"error":\s*\{/.test(d)) ended = true;
           got.push(d);
         }
         if (got.length) { j.pend.push(...got); j.lines += got.length; this.send(j, got.join("\n") + "\n"); }
         if (Date.now() - j.last > FLUSH_MS) this.flush(id, j);
       }
-      this.end(id, j, "done");
+      if (ended) this.end(id, j, "done");
+      else this.end(id, j, "error", 0, "Verbindung abgerissen.");   // ohne Abschluss geschlossen: nicht als fertig melden
     } catch (e) {
       if (j.ac.signal.aborted) { for (const w of j.subs) w.close().catch(() => {}); j.subs.clear(); this.live.delete(id); return; }   // gelöscht: nichts mehr speichern
       this.end(id, j, "error", 0, String(e?.message || e));

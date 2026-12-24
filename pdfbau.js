@@ -19,7 +19,7 @@ const clean = (t) => String(t)
   .replace(/\\\(|\\\)|\\\[|\\\]/g, "")
   .replace(/\\text\{([^}]*)\}/g, "$1").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^}]*)\}/g, "√($1)")
   .replace(/\\times/g, "×").replace(/\\cdot/g, "·").replace(/\\leq?/g, "≤").replace(/\\geq?/g, "≥").replace(/\\neq/g, "≠").replace(/\\(?:rightarrow|to)\b/g, "→").replace(/\\pm/g, "±")
-  .replace(/\$\$?/g, "")
+  .replace(/\$\$([\s\S]*?)\$\$/g, "$1").replace(/(?<![\\$])\$(?![\s$])([^$\n]+?)(?<!\s)\$(?![\d$])/g, "$1")   /* nur Formelzeichen, „5 $“ bleibt */
   .replace(/€(?=[ \t]*(?:\||$))/gm, "€\u00A0");   /* pdfmake lässt ein € am Zeilen- oder Zellenende sonst weg */
 
 /* Fett, kursiv, Code und Links innerhalb einer Zeile */

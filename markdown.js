@@ -1,5 +1,6 @@
 /* Markdown → HTML für Antworten. Widgets (```widget) werden als abgeschotteter Rahmen gezeigt, Karteikarten (```karten) als Platzhalter für kartei.js. */
 import { widgetFrame, widgetsOn, diaFrame } from "./widgets.js";
+import { takeMath, mathHtml } from "./math.js";
 
 export function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
 
@@ -50,7 +51,8 @@ export const codeLine = (text, lang) => paint(esc(text), lang);
 const deckFrame = (code, live) => live ? `<div class="kdeck wait">Erstellt Karteikarten …</div>` : `<div class="kdeck" data-src="${code.replace(/"/g, "&quot;")}"></div>`;
 export function render(text, live = false) {
   const fences = [];
-  const t = esc(text.replace(/<think>[\s\S]*?(<\/think>|$)/g, ""))
+  const math = takeMath(text.replace(/<think>[\s\S]*?(<\/think>|$)/g, ""));
+  const t = esc(math.out)
     .replace(/```([a-zA-Z]*)\n?([\s\S]*?)(```|$)/g, (_, lang, code, end) => {
       const w = lang.toLowerCase() === "widget" && widgetsOn(), k = lang.toLowerCase() === "karten", d = widgetsOn() && /^(svg|xml|html|)$/i.test(lang) && /^\s*(&lt;\?xml[^\n]*\n)?\s*&lt;svg[\s&]/i.test(code);
       fences.push(d ? { d: code.replace(/\n$/, "") } : k ? { k: code.replace(/\n$/, ""), open: !end } : w ? { w: code.replace(/\n$/, ""), open: !end } : { code: code.replace(/\n$/, ""), lang: lang.toLowerCase() });
@@ -103,5 +105,5 @@ export function render(text, live = false) {
       out.push(`<p>${inline(p.join("\n"))}</p>`);
     }
   }
-  return out.join("");
+  return out.join("").replace(/\u0003(\d+)\u0003/g, (m, i) => (math.list[+i] ? mathHtml(math.list[+i]) : m));
 }
