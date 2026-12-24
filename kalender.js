@@ -127,7 +127,7 @@ export function createKalender(app) {
   const fristTitle = (f) => `${f.modul && modKz(f.modul) ? `${modKz(f.modul)} – ` : ""}${f.titel}`;
 
   /* ---------- Monat mit Tagesform (Entwurf „Kalender B“): Striche im Feld stehen nach Uhrzeit ----------
-     Oben morgens, unten abends; Salbei = Yún, Lavendel = privat, weiß ganz unten = Frist. Antippen wählt den Tag,
+     Oben morgens, unten abends; Farbe je Kalender (--uni, --privat in app.css), weiß ganz unten = Frist. Antippen wählt den Tag,
      darunter stehen seine Einträge. */
   let picked = null;
   const timed = (e) => e.allDay ? "ganztägig" : `${e.start}${e.end ? `–${e.end}` : ""}`;

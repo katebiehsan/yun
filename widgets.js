@@ -10,7 +10,7 @@ const attr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</
 /* Kopf jedes Widgets: kein Netz (CSP), Grundfarben wie Yún, Höhe und Fehler an Yún melden */
 const HEAD = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
-<style>:root{color-scheme:dark;--ink:#efefef;--text-2:#9c9c9c;--line:#222222;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--ease:cubic-bezier(.23,1,.32,1)}
+<style>:root{color-scheme:dark;--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff0a;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;color:var(--ink);font:400 1rem/1.5 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{position:relative;padding:12px}button{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
 button:active{transform:scale(.97)}input,select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
@@ -34,7 +34,7 @@ export function widgetFrame(escapedCode, live) {
 }
 /* ---------- Zeichnungen (```svg) ----------
    Gezeigt als <img>: darin laufen keine Skripte und nichts wird nachgeladen, egal was das Modell schreibt. */
-const DIA_STYLE = "<style>:root{--ink:#efefef;--text-2:#9c9c9c;--line:#222222;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;color:#efefef}text{font-family:-apple-system,system-ui,sans-serif;fill:#efefef}</style>";
+const DIA_STYLE = "<style>:root{--ink:#efefef;--text-2:#9c9c9c;--line:#ffffff0a;--card:#1f1f1f;--raised:#3b3b3b;--mark:#efefef;color:#efefef}text{font-family:-apple-system,system-ui,sans-serif;fill:#efefef}</style>";
 /* Unfertiges SVG zeigbar machen: bis zum letzten ganzen Tag nehmen und schließen, was noch offen ist */
 export function healSvg(code) {
   const from = code.search(/<svg[\s>]/i); if (from < 0) return "";
