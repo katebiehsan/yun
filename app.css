@@ -821,6 +821,8 @@ html.bar{--top:0px}
 .ti .ndot{fill:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease}
 .tabbar button.unread .ndot{opacity:1;transform:none;transition-duration:320ms}
 .tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.425;translate:0 -.17px}
+/* Lücke zwischen den Karten wie in der Claude-App nachgemessen: 1,5 statt 2,2 Punkte */
+.tabbar [data-tab="artifacts"] .ti .cut{stroke-width:4.2}
 #form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.44;stroke-linecap:round;color:#efefef;translate:-.376px -.291px}
 #form .crow .mic .ic.mic-ln{width:1.25rem;height:1.355rem;color:var(--mark)}
 #form .mic-ln rect{stroke-width:1.435}
