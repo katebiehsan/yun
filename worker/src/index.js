@@ -21,7 +21,7 @@ const cors = (req, env) => {
   return ok ? { "access-control-allow-origin": o, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-max-age": "86400", "vary": "origin" } : {};
 };
 /* Nur diese OpenRouter-Pfade reicht der Worker durch */
-const OR_PATHS = new Set(["chat/completions", "audio/speech", "audio/transcriptions", "key", "credits"]);
+const OR_PATHS = new Set(["chat/completions", "audio/speech", "audio/transcriptions", "embeddings", "key", "credits"]);
 const upstream = (env, path, init) => fetch(env.UPSTREAM + path, { ...init,
   headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "x-title": "Yun", ...(init.type ? { "content-type": init.type } : {}) } });
 const okId = (id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);

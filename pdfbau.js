@@ -49,7 +49,7 @@ const QUOTE = { hLineWidth: () => 0, vLineWidth: (i) => (i === 0 ? 2 : 0), vLine
 const HEAD = { 1: [18, 14, 6], 2: [15, 14, 5], 3: [13, 12, 4], 4: [11.5, 10, 3] };
 const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
-const PAPER = { ink: INK, "text-2": GREY, line: "#c9c9c9", card: SURFACE, raised: "#ececec", mark: INK, c1: "#8b7ce0", c2: "#3dba80", c3: "#5b9be6", c4: "#ec8455", c5: "#e6739f", auf: INK };
+const PAPER = { ink: INK, "text-2": GREY, line: "#c9c9c9", card: SURFACE, raised: "#ececec", mark: INK, c1: "#8b7ce0", c2: "#3dba80", c3: "#5b9be6", c4: "#ec8455", c5: "#e6739f", t1: "#e6e3f9", t2: "#d8f1e5", t3: "#deebfa", t4: "#fbe4da", t5: "#fae0ea", auf: INK };
 /* SVG-Zeichnung als Bild im PDF. Skripte, Ereignisse und fremde Adressen fliegen raus; Breite höchstens Seitenbreite. */
 function svgNode(src, CW, CH) {
   let svg = src.replace(/<\?xml[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<!--[\s\S]*?-->/g, "").replace(/<(script|foreignObject|iframe|image)\b[\s\S]*?(<\/\1>|\/>)/gi, "")

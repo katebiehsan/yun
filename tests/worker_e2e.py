@@ -144,6 +144,22 @@ async def main():
             gone2 = await pa.evaluate(f"{mods}.then(m => !m.st.S.chats.some(x => x.id === '{cid}'))")
             t.ok(gone2, "… und bleibt nach Neustart weg")
 
+            print("Gedächtnis auf zwei Geräten")
+            put = lambda text: f"import('./state.js').then(async (m) => {{ await m.memory.ready; await m.memory.apply({{ ziel: 'profil', text: '{text}' }}); await m.memory.apply({{ ziel: 'datei', datei: 'Uni', beschreibung: 'Studium', text: 'Uni: {text}' }}); }})"
+            await pa.evaluate(put("Weiß nur A")); await pb.evaluate(put("Weiß nur B"))
+            await pa.evaluate("import('./state.js').then((m) => m.memory.lerneRegel({ text: 'Regel von A', grund: '', geprueft: true }))")
+            for _ in range(3):
+                await pa.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pa.wait_for_timeout(500)
+                await pb.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pb.wait_for_timeout(500)
+            look = "import('./state.js').then((m) => { const x = m.memory.exportMemory(); return [x.profil.split('\\n').sort(), x.files.map((f) => [f.name, f.text.split('\\n').sort()]), x.regeln.map((r) => r.text)]; })"
+            ga, gb = await pa.evaluate(look), await pb.evaluate(look)
+            t.ok(ga == gb and ga[0] == ["Weiß nur A", "Weiß nur B"] and ga[1] == [["Uni", ["Uni: Weiß nur A", "Uni: Weiß nur B"]]], f"verschiedene Stände werden vereint, nichts geht verloren {ga[:2]}")
+            t.ok(gb[2] == ["Regel von A"], "gelernte Regel gilt auch auf B")
+            await pb.evaluate("import('./state.js').then((m) => m.memory.undo({ ziel: 'profil', text: 'Weiß nur A' }))"); await pb.wait_for_timeout(200)
+            await pb.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pb.wait_for_timeout(500)
+            await pa.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pa.wait_for_timeout(500)
+            t.ok((await pa.evaluate(look))[0] == ["Weiß nur B"], "auf B gelöschte Zeile verschwindet auch auf A")
+
             print("Einstellungen")
             await pa.evaluate("document.getElementById('avatar').click()"); await pa.wait_for_timeout(500)
             st = await pa.inner_text("#wkState")

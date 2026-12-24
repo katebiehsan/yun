@@ -1,4 +1,5 @@
 /* Yún: Dienste verdrahten (Skills, Projekte, Artefakte, Coach, Chat-Menü, Diktat, Tabs) */
+import { notiere } from "./lernen.js";
 import { importFile, openPages, tokens } from "./files.js";
 import { MODELS, params, HELPER, MAX_CONTEXT } from "./models.js";
 import { createSkills } from "./skills.js";
@@ -101,7 +102,7 @@ export function startDienste() {
       .sort((a, b) => b.ts - a.ts).slice(0, 100),
   });
   /* „Reparieren lassen“ unter einem kaputten Widget: Bitte steht fertig im Eingabefeld */
-  addEventListener("yun:repair", (e) => { S.tabs.show("chat"); setInput(e.detail); input.focus(); });
+  addEventListener("yun:repair", (e) => { if (!S.cur?.temp) notiere({ art: "widget", text: e.detail }); S.tabs.show("chat"); setInput(e.detail); input.focus(); });
   S.coach = createCoach($("above"), $("phead"), {
     project: () => { const l = projects.label(ctx()); return l && { name: l.name, uni: l.uni, back: !S.cur && !!S.draft.fromProject }; },
     openProject: () => projects.showProject(ctx().project, { from: "chat" }),

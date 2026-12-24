@@ -35,6 +35,8 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
+| `lernen.js` | Lernschleife: Rückmeldungen notieren, täglich auswerten, neue Regeln prüfen und übernehmen; wöchentlich Gedächtnis aufräumen |
+| `sinn.js` | Suche nach Bedeutung in alten Chats (Embeddings, Vektoren nur auf dem Gerät) |
 | `math.js` | Formeln mit KaTeX (`vendor/katex`, lädt erst bei der ersten Formel) |
 | `db.js`, `files.js` | Chats und Dateien in IndexedDB |
 | `pdf.js`, `pdfbau.js`, `pdfworker.js` | PDF erstellen: Auftrag und Werkzeug, Bau aus Markdown, eigener Thread dafür |
