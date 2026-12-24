@@ -846,11 +846,11 @@ html.bar{--top:0px}
 .eghost svg{display:block;width:1.25rem;height:1.25rem;fill:var(--label);transform:translateY(100%);transition:transform 180ms cubic-bezier(.4,0,1,1)}
 body.temp .eghost svg{transform:none;transition:transform 340ms cubic-bezier(.22,.8,.36,1) 60ms}
 body.temp :is(.slash:not([hidden]),.jump.on,.queue:has(.qpill))~.cwrap .eghost svg,body.temp .hints:has(:is(.updline,.netline,.tip):not([hidden]),.above > *)+.box .eghost svg{transform:translateY(100%);transition:transform 160ms cubic-bezier(.4,0,1,1)}
-/* Sobald er steht, blinzelt er genau einmal: zwei Lider in seiner Farbe decken die Augen kurz zu */
-.eghost .lid{opacity:0}
-body.temp .eghost .lid{animation:lid 170ms linear 950ms}
-@keyframes lid{0%,100%{opacity:0}35%,65%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}body.temp .eghost .lid{animation:none}}
+/* Sobald er steht, schaut er einmal nach oben rechts zum Kreuz, mit dem du das Inkognito beendest, und wieder nach vorn. .eyz füllt die Augenlöcher in seiner Farbe, .eya sind die Augen im Ton der Seite */
+.eghost .eyz{fill:currentColor}.eghost .eya{fill:#191919}
+body.temp .eghost .eya{animation:blick 1.5s cubic-bezier(.3,0,.2,1) .55s}
+@keyframes blick{0%,100%{transform:none}16%,78%{transform:translate(9px,-9px)}}
+@media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}body.temp .eghost .eya{animation:none}}
 /* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Zeile im Ton der Seite */
 #form .box{position:relative;background:#1f1f1f;box-shadow:none}
 :is(#menuBtn,.hp){box-sizing:border-box;border:1px solid #ffffff0a;background:var(--surface)}
