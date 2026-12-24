@@ -289,7 +289,7 @@ async def main():
             await pg.eval_on_selector(".kdeck .kt-btn.p", "e => e.click()"); await pg.wait_for_timeout(400)
             cards = await pg.evaluate(kv, "karten")
             c0 = [c for c in cards if c["f"].startswith("Was ist")][0]
-            t.ok(c0.get("box") == 1 and c0.get("due"), f"Gewusst: Fach 1, Wiedervorlage ({c0.get('box')}, {c0.get('due')})")
+            t.ok(c0.get("box") == 2 and c0.get("due"), f"Gewusst: neue Karte in Fach 2, Wiedervorlage ({c0.get('box')}, {c0.get('due')})")
             await pg.eval_on_selector(".kdeck .kt-opt >> nth=1", "e => e.click()"); await pg.eval_on_selector(".kdeck .kt-link", "e => e.click()"); await pg.wait_for_timeout(300)
             t.ok(await pg.evaluate("!!document.querySelector('.kdeck .kt-opt.ok') && !document.querySelector('.kdeck .kt-btn.p').disabled"), "Multiple Choice: richtige Wahl markiert, Gewusst frei")
             t.ok(await pg.evaluate("document.querySelectorAll('.kdeck .kt-acts .kt-btn').length") == 4, "Vier Noten: Nochmal, Schwer, Gut, Leicht")
@@ -301,7 +301,7 @@ async def main():
             await pg.eval_on_selector(".kdeck .kt-acts .kt-btn >> nth=3", "e => e.click()"); await pg.wait_for_timeout(400)
             cards = await pg.evaluate(kv, "karten")
             c1 = [c for c in cards if c["f"].startswith("Welche Ausgabe")][0]
-            t.ok(c1.get("box") == 2, f"Leicht: zwei Fächer weiter ({c1.get('box')})")
+            t.ok(c1.get("box") == 3, f"Leicht: neue Karte in Fach 3 ({c1.get('box')})")
             await pg.eval_on_selector(".kdeck .kt-ic[aria-label^='Letzte'], .kdeck .kt-link", "e => e.click()"); await pg.wait_for_timeout(400)
             cards = await pg.evaluate(kv, "karten")
             c1 = [c for c in cards if c["f"].startswith("Welche Ausgabe")][0]
@@ -358,7 +358,7 @@ async def main():
             await pg.eval_on_selector(".tg-todo", "e => e.click()"); await pg.wait_for_timeout(900)
             t.ok(await pg.evaluate("document.querySelector('.tg-fit').getAttribute('aria-expanded')") == "false" and await pg.evaluate("document.querySelector('.tg-fold').inert"), "Fitness ist zugeklappt")
             await pg.eval_on_selector(".tg-fit", "e => e.click()"); await pg.wait_for_timeout(400)
-            t.ok(await pg.evaluate("document.querySelectorAll('.tg-ex').length") == 5 and "Einheit A" in await pg.evaluate("document.getElementById('vBody').innerText"), "Fitness: Einheit A mit 5 Übungen")
+            t.ok(await pg.evaluate("document.querySelectorAll('.tg-ex').length") == 17 and "Glute Bridges" in await pg.evaluate("document.getElementById('vBody').textContent"), "Fitness: Mein Plan mit 17 Übungen")
             await pg.screenshot(path="/tmp/shots/2b-tag-fitness.png", full_page=False)
             await pg.eval_on_selector(".tg-ex", "e => e.click()"); await pg.wait_for_timeout(500)
             t.ok(await pg.evaluate("document.querySelector('.tg-timer').classList.contains('on') && /Pause · 0:(59|60)|Pause · 1:00|Pause · 0:5/.test(document.querySelector('.tg-timer strong').textContent)"), "Haken startet den 60-Sekunden-Timer")
@@ -367,7 +367,7 @@ async def main():
             # Fitness-Karte: Satz für Satz
             karte = "[document.querySelector('.tg-fit strong').textContent, document.querySelector('.tg-n').textContent, document.querySelectorAll('.tg-dots i.on').length, document.querySelector('.tg-go').textContent]"
             vorher = await pg.evaluate(karte)
-            t.ok(vorher[1:] == ["2 von 5", 0, "Satz 1 erledigt"], f"Karte folgt dem Haken in der Liste {vorher}")
+            t.ok(vorher[1:] == ["2 von 17", 0, "Satz 1 erledigt"], f"Karte folgt dem Haken in der Liste {vorher}")
             await pg.eval_on_selector(".tg-go", "e => e.click()"); await pg.wait_for_timeout(300)
             t.ok((await pg.evaluate(karte))[2:] == [1, "Satz 2 erledigt"] and "Kurz atmen" in await pg.evaluate("document.querySelector('.tg-rest').textContent"), "Satz zählt und die Pause läuft")
             await pg.eval_on_selector(".tg-dots", "e => e.click()")
@@ -375,7 +375,7 @@ async def main():
             for _ in range(3): await pg.eval_on_selector(".tg-go", "e => e.click()")
             await pg.wait_for_timeout(700)
             nachher = await pg.evaluate(karte)
-            t.ok(nachher[0] != vorher[0] and nachher[1:3] == ["3 von 5", 0], f"Nach 3 Sätzen kommt die nächste Übung {nachher}")
+            t.ok(nachher[0] != vorher[0] and nachher[1:3] == ["3 von 17", 0], f"Nach 3 Sätzen kommt die nächste Übung {nachher}")
             await pg.eval_on_selector(".tg-rest", "e => e.click()")
             await pg.screenshot(path="/tmp/shots/2b2-tag-karte.png")
             await pg.evaluate("document.getElementById('vBody').scrollTo?.(0,0)")

@@ -11,15 +11,17 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Zwei Ganzkörper-Einheiten pro Woche, nur Körpergewicht und Bänder. Beginn mit Einheit A. */
+/* „Mein Plan“ (Ganzkörper, 3× pro Woche) wie im Artefakt „Workout“, Stand 24.12.2026. Je Übung: Name, Ziel, Sätze. */
 export const PLAN = {
-  A: { name: "Einheit A", ex: [
-    ["Kniebeugen", "3 × 12"], ["Liegestütze (Knie oder normal)", "3 × 8–12"], ["Rudern mit Band", "3 × 12"], ["Glute Bridge", "3 × 15"], ["Unterarmstütz", "3 × 30 s"]] },
-  B: { name: "Einheit B", ex: [
-    ["Ausfallschritte", "3 × 10 je Seite"], ["Face Pull mit Band", "3 × 15"], ["Pike-Liegestütze", "3 × 8"], ["Einbeiniges Kreuzheben", "3 × 10 je Seite"], ["Dead Bug", "3 × 10"]] },
+  M: { name: "Mein Plan", ex: [
+    ["Aufwärmen", "1 Min. springen, Arme und Hüfte kreisen", 1], ["Glute Bridges", "12–20 Wdh.", 3], ["Liegestütze", "bis 2 Wdh. vor Ausfall", 3],
+    ["Kniebeugen", "12–15 Wdh. langsam", 3], ["Rudern", "Band · 12–15 Wdh.", 3], ["Step-Ups", "12–15 Wdh. pro Bein", 2], ["Latziehen über Kopf", "Band · 12–15 Wdh.", 3],
+    ["Schulterdrücken", "Band · 12–15 Wdh. pro Seite", 3], ["Sit-Ups", "12–15 Wdh.", 2], ["Seitheben", "Band · 12–15 Wdh. pro Seite", 2], ["Wadenheben", "15–20 Wdh.", 2],
+    ["Trizeps hinter dem Kopf", "Band · 15–20 Wdh.", 2], ["Hammer Curls", "Band · 15–20 Wdh.", 2], ["Beinheben liegend", "10–15 Wdh.", 2], ["Plank", "45–60 s", 2],
+    ["Wall Sit", "30–45 s", 2], ["Dehnen", "3–5 Min., ganzer Körper", 1]] },
 };
 const TIMER_S = 60;
-const SAETZE = 3; // jede Übung im PLAN hat 3 Sätze
+const SAETZE = 3; // höchste Satzzahl im PLAN; wie viele gelten, steht je Übung dort
 const OBEN = 7; // so viele Notizen stehen offen, der Rest klappt auf
 
 /* Timer: läuft über eine Endzeit, damit er nach dem Wegwischen und Zurückkommen richtig weiterzählt */
@@ -237,10 +239,7 @@ export function createTag(app) {
 
   /* Welche Einheit heute dran ist: eine heute begonnene bleibt, sonst die andere als die zuletzt trainierte */
   function sessionToday() {
-    const k = todayKey(), day = data.fit[k];
-    if (day?.s) return day.s;
-    const last = Object.keys(data.fit).filter((d) => data.fit[d]?.s && data.fit[d].d?.length).sort().pop();
-    return last && data.fit[last].s === "A" ? "B" : "A";
+    return "M";   /* ein Plan für jede Einheit */
   }
   function fitSec() {
     const k = todayKey();
@@ -261,7 +260,7 @@ export function createTag(app) {
       const i = dran(), n = saetze(i) + 1;
       if (hold || i < 0) return;
       tick8();
-      if (n < SAETZE) { data.fit[k].c = { i, n }; save(); startTimer(); return zeigen(); }
+      if (n < PLAN[s].ex[i][2]) { data.fit[k].c = { i, n }; save(); startTimer(); return zeigen(); }
       data.fit[k].d = [...data.fit[k].d, i]; delete data.fit[k].c; save();
       [...dots.children].forEach((e) => e.classList.add("on"));
       if (data.fit[k].d.length < PLAN[s].ex.length) startTimer(); else stopTimer();
@@ -278,10 +277,10 @@ export function createTag(app) {
     const zeigen = () => {
       const plan = PLAN[s], i = dran(), done = data.fit[k].d.length, n = saetze(i);
       head.querySelector("strong").textContent = i < 0 ? "Geschafft" : plan.ex[i][0];
-      head.querySelector("small").textContent = i < 0 ? `${plan.name} ist fertig` : `${plan.ex[i][1]} · ${plan.name}`;
+      head.querySelector("small").textContent = i < 0 ? `${plan.name} ist fertig` : plan.ex[i][1];
       head.querySelector(".tg-n").textContent = `${i < 0 ? done : done + 1} von ${plan.ex.length}`;
-      [...dots.children].forEach((e, x) => e.classList.toggle("on", x < n));
-      go.textContent = `Satz ${n + 1} erledigt`;
+      [...dots.children].forEach((e, x) => { e.classList.toggle("on", x < n); e.hidden = i >= 0 && x >= plan.ex[i][2]; });
+      go.textContent = i >= 0 && plan.ex[i][2] === 1 ? "Erledigt" : `Satz ${n + 1} erledigt`;
       const next = plan.ex.find((_, x) => x > i && !data.fit[k].d.includes(x));
       rest.dataset.next = i >= 0 && next ? `Danach: ${next[0]}` : "";
       act.hidden = i < 0;
@@ -296,7 +295,7 @@ export function createTag(app) {
       const plan = PLAN[s], day = (data.fit[k] ||= { s, d: [] });
       if (day.s !== s) { day.s = s; day.d = []; delete day.c; }
       const rows = plan.ex.map(([n, sub], i) => {
-        const b = row({ title: n, sub, check: true, pressed: day.d.includes(i), cls: "tg-ex", onClick: () => {
+        const b = row({ title: n, sub: plan.ex[i][2] > 1 ? `${plan.ex[i][2]} × ${sub}` : sub, check: true, pressed: day.d.includes(i), cls: "tg-ex", onClick: () => {
           const on = !day.d.includes(i);
           day.d = on ? [...day.d, i] : day.d.filter((x) => x !== i);
           toggle(b, on); save(); tick8(); sum();
@@ -306,9 +305,7 @@ export function createTag(app) {
       });
       const tm = row({ lead: "timer", title: "Pause", sub: " ", cls: "tg-timer", onClick: () => (timer ? stopTimer() : startTimer()) });
       paintTimer(tm);
-      const other = s === "A" ? "B" : "A";
       inner.replaceChildren(
-        row({ title: `${plan.name} · heute`, sub: "Tippen für die andere Einheit", cls: "tg-sw", onClick: () => { s = other; if (data.fit[k] && !data.fit[k].d?.length) delete data.fit[k]; paint(); } }),
         ...rows, tm,
         el("p.foot", { text: "Der Timer meldet sich nur, solange Yún geöffnet ist." }));
       sum();

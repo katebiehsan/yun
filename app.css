@@ -2,12 +2,12 @@
 :root{color-scheme:dark;
   --page:#191919;--drawer:#191919;--surface:#1f1f1f;--card:#1f1f1f;--sheet:#303030;--menu-bg:#303030;
   --raised:#3b3b3b;--field:#1f1f1f;--bubble:#1f1f1f;--row:#1f1f1f;
-  --line:#222222;--line-hard:#222222;--sep:#222222;--ring:#222222;--line-strong:#222222;
+  --line:#ffffff0a;--line-hard:#ffffff0a;--sep:#ffffff0a;--ring:#ffffff0a;--line-strong:#ffffff0a;
   --ink:#efefef;--typed:#efefef;--mark:#efefef;--label:#9c9c9c;--text-2:#9c9c9c;--hint:#828282;
-  --blue:#84b9f3;--red:#f49090;--err:#f49090;--err-bg:#402020;--err-line:#402020;--uni:#9dbbaa;--privat:#aca6c8;
+  --blue:#84b9f3;--red:#f49090;--err:#f49090;--err-bg:#402020;--err-line:#402020;--uni:#f39e77;--privat:#f297bb;
   --code-bg:#191919;--code:#f3f7f6;--press:rgba(255,255,255,.06);
   --g-field:#1f1f1f;--g-circle:#1f1f1f;--g-btn:#3b3b3b;--g-bubble:#1f1f1f;
-  --rim:inset 0 0 0 1px #222222;--rim-in:inset 0 0 0 1px #222222;--pop:inset 0 0 0 1px #222222,0 8px 24px -8px #000;
+  --rim:inset 0 0 0 1px #ffffff0a;--rim-in:inset 0 0 0 1px #ffffff0a;--pop:inset 0 0 0 1px #ffffff0a,0 8px 24px -8px #000;
   --r-field:.5rem;--r-button:.875rem;--r-group:1.6875rem;--r-pill:999px;
   --bar-fill:#191919;--bar-ctl:#3b3b3b;--bar-sel:#3b3b3b;--bar-white:#efefef;--bar-ink:#191919;
   --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1);--tb:3.625rem;--dw:min(88.6vw,22.25rem);--top:max(env(safe-area-inset-top,0px),.5rem);
@@ -95,12 +95,12 @@ body.drawer-open .main::after{opacity:1;visibility:visible;pointer-events:auto;t
 .phead{position:absolute;top:var(--top);left:4.25rem;right:8rem;z-index:6;display:flex;gap:.5rem;pointer-events:none}
 .phead>*{pointer-events:auto}
 .phead:empty,body:not([data-tab="chat"]) .phead{display:none}
-.ppill{display:flex;align-items:center;gap:.5rem;min-width:0;height:2.75rem;padding:0 .875rem;box-sizing:border-box;border:1px solid #222222;border-radius:var(--r-pill);background:var(--surface);font-size:.9375rem;font-weight:500;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
+.ppill{display:flex;align-items:center;gap:.5rem;min-width:0;height:2.75rem;padding:0 .875rem;box-sizing:border-box;border:1px solid #ffffff0a;border-radius:var(--r-pill);background:var(--surface);font-size:.9375rem;font-weight:500;transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .ppill:active{transform:scale(.97);opacity:.7}
 .ppill i{display:grid;place-items:center;flex:none}
 .ppill .ic{width:1.125rem;height:1.125rem}
 .ppill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.phead .pback{box-sizing:border-box;border:1px solid #222222;background:var(--surface)}
+.phead .pback{box-sizing:border-box;border:1px solid #ffffff0a;background:var(--surface)}
 body:not(.wide) .phead:has(.pback){left:1rem}
 body:not(.wide) .main.zurueck #menuBtn{display:none}
 body.wide.side-off .phead{left:4.25rem}
@@ -779,8 +779,8 @@ html:not(.kb) .cfind{bottom:calc(var(--nav) + var(--tb));padding-bottom:0}
 .cfres .snip b{color:var(--ink);font-weight:600}
 .cfres .none{padding:2rem 0;color:var(--text-2);text-align:center}
 body.finding .composer,body.finding .jump{visibility:hidden}
-::highlight(find){background:rgba(255,214,10,.3);color:inherit}
-::highlight(find-cur){background:rgba(255,214,10,.85);color:#191919}
+::highlight(find){background:rgba(228,156,6,.28);color:inherit}
+::highlight(find-cur){background:rgba(228,156,6,.85);color:#191919}
 .cfind input::-webkit-search-cancel-button{display:none}
 /* Icons aus Claudes Screenshots nachvermessen (Kontur 1:1), Größe wie in der Claude-App */
 .pen,.gearc{display:block;fill:currentColor;stroke:none}
@@ -827,7 +827,7 @@ html.bar{--top:0px}
 #form .send .ic.stop rect{fill:#efefef}
 .d-search input::placeholder{color:#828282}
 /* Glanzrand wie in Claude: oben und unten gleich, Zeile für Zeile nach den gemessenen Werten */
-.d-search,.d-bottom .avatar{background:rgba(255,255,255,.1);box-sizing:border-box;border:1px solid #222222;box-shadow:none}
+.d-search,.d-bottom .avatar{background:rgba(255,255,255,.1);box-sizing:border-box;border:1px solid #ffffff0a;box-shadow:none}
 .d-new{color:var(--page);background:var(--mark);box-shadow:none}
 .d-bottom .gearc{width:1.229rem}
 /* Stopp wie in Claude: grauer Kreis mit hellem Quadrat */
@@ -847,8 +847,8 @@ body.temp :is(.slash:not([hidden]),.jump.on,.queue:has(.qpill))~.cwrap .eghost s
 @media (prefers-reduced-motion:reduce){.eghost svg,body.temp .eghost svg{transition:none}}
 /* Flach mit feinem, gleichmäßigem Rand (läuft nicht aus); Inkognito: Zeile im Ton der Seite */
 #form .box{position:relative;background:#1f1f1f;box-shadow:none}
-:is(#menuBtn,.hp){box-sizing:border-box;border:1px solid #222222;background:var(--surface)}
-#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid #222222;box-shadow:none;background:#3b3b3b}
+:is(#menuBtn,.hp){box-sizing:border-box;border:1px solid #ffffff0a;background:var(--surface)}
+#form .box :is(.circle,.mic){box-sizing:border-box;border:1px solid #ffffff0a;box-shadow:none;background:#3b3b3b}
 #form .box :is(#addBtn,.mic){border:0}
 .tabbar button[aria-current]::before{opacity:1;transform:none;transition:opacity 80ms ease,transform 380ms cubic-bezier(.3,1.4,.5,1);background:var(--surface)}
 /* Tableiste wie in Claude (tableiste.js): Drücken lässt die Pille wachsen, Wischen zieht sie mit, Halten öffnet ein Menü */
@@ -885,7 +885,7 @@ body.scrub :is(.composer,.vadd){opacity:0;pointer-events:none;transition:opacity
 body.morph :is(.sheet,.scrim){transition:none!important}
 @media (prefers-reduced-motion:reduce){.tmenu,.tmenu.on,.tmenu.off{transform:none;transition:opacity 120ms ease}.tlabel,.tlabel.on{scale:1;translate:0 0;transition:opacity 120ms ease}.tpill.settle{transition:none}}
 @media (prefers-reduced-transparency:reduce){.tmenu{background:var(--menu-bg);box-shadow:var(--pop)}}
-#form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #222222;pointer-events:none;opacity:1;border-color:var(--line-hard);transition:border-color 250ms var(--ease-out)}
+#form .box::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #ffffff0a;pointer-events:none;opacity:1;border-color:var(--line-hard);transition:border-color 250ms var(--ease-out)}
 body.temp #form .box::after{opacity:1;border-color:var(--line)}
 body.temp #form .box{background:#191919}
 #form .box #addBtn{transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out),background-color 350ms ease}
@@ -1047,7 +1047,7 @@ body:not(.typing) .composer::before{background:linear-gradient(to top,var(--page
 #psheet.acts .shead{grid-template-columns:5.5rem minmax(0,1fr) 5.5rem}
 #psheet.acts .shead .circle{justify-self:start}
 .pacts:empty{display:none}
-.pacts{grid-column:3;justify-self:end;display:flex;border-radius:var(--r-pill);background:var(--surface);border:1px solid #222222}
+.pacts{grid-column:3;justify-self:end;display:flex;border-radius:var(--r-pill);background:var(--surface);border:1px solid #ffffff0a}
 .pact{width:2.625rem;height:2.625rem;display:grid;place-items:center;transition:transform 160ms var(--ease-out)}
 .pact:active{transform:scale(.97)}
 .pact .ic{width:1.25rem;height:1.25rem;--ic-b:.6}
@@ -1166,7 +1166,7 @@ body[data-alay="raster"] #view .art-items .opt strong,body[data-alay="raster"] #
 .att.busy .att-main img{opacity:.45}
 .att.busy .att-doc{opacity:0}
 .att-zip{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;height:100%;padding:.5rem}
-.att-zip small{font-size:.6875rem;font-weight:600;line-height:1;color:var(--text-2);padding:.25rem .375rem;border:1px solid #222222;border-radius:.375rem}
+.att-zip small{font-size:.6875rem;font-weight:600;line-height:1;color:var(--text-2);padding:.25rem .375rem;border:1px solid #ffffff0a;border-radius:.375rem}
 .att-zip b{max-width:100%;font-weight:400;font-size:.75rem;line-height:1.2;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att-ring{position:absolute;left:50%;top:50%;width:1.75rem;height:1.75rem;margin:-.875rem 0 0 -.875rem;fill:none;stroke:rgba(255,255,255,.3);stroke-width:3;opacity:0;pointer-events:none;transition:opacity 200ms var(--ease-out);animation:attspin 1s linear infinite paused}
 .att-ring .arc{stroke:#efefef;stroke-linecap:round}
@@ -1315,7 +1315,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 :is(#sheet,#psheet,.view,.d-sub-body) .foot a{color:#84b9f3}
 :is(#sheet,#psheet,.view,.d-sub-body) .foot+.seg{margin-top:2.5rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.danger,:is(#sheet,#psheet,.view,.d-sub-body) .opt.danger .lead{color:#f49090}
-:is(#sheet,#psheet) .shead .circle{background:#1f1f1f;box-shadow:inset 0 0 0 1px #222222}
+:is(#sheet,#psheet) .shead .circle{background:#1f1f1f;box-shadow:inset 0 0 0 1px #ffffff0a}
 /* Schalter wie iOS 26 in den Screenshots: 61 × 28 pt, Knopf als Kapsel, grün */
 .sw{width:3.8125rem;height:1.75rem;background:#3b3b3b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .sw::after{top:.0625rem;left:.0625rem;width:2.125rem;height:1.625rem;border-radius:var(--r-pill);box-shadow:0 1px 3px rgba(0,0,0,.25)}
@@ -1363,11 +1363,11 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 .tg-act[hidden]{display:none}
 .tg-dots{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding-right:1rem}
 .tg-dots i{width:.625rem;height:.625rem;border-radius:50%;background:var(--line-hard);transition:background-color 160ms ease}
-.tg-dots i.on{background:var(--uni)}
+.tg-dots i.on{background:var(--ink)}
 .tg-go{min-height:2.75rem;padding:0 1rem;border-radius:.875rem;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-hard);color:var(--ink);font:500 1.0625rem/1 var(--sans);font-variant-numeric:tabular-nums;transition:transform 160ms var(--ease-out)}
 .tg-go:active{transform:scale(.97)}
 .tg-line{height:2px;margin-top:.5rem;overflow:hidden}
-.tg-line i{display:block;height:100%;background:var(--uni);transform:scaleX(0);transform-origin:left;transition:transform 250ms linear}
+.tg-line i{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform 250ms linear}
 .tg-rest{display:block;width:100%;min-height:2.75rem;text-align:left;font:400 .9375rem/1.35 var(--sans);color:var(--text-2);font-variant-numeric:tabular-nums}
 .tg-mehr{color:var(--text-2)}
 .tg-mehr[hidden],.opt.tg-todo[hidden]{display:none!important}
@@ -1424,7 +1424,7 @@ body[data-alay="raster"] #view .art-items .opt>.lead .ic{width:1.25rem;height:1.
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]),:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]) .lead,:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-puzzlepiece-extension"]) .lead{color:var(--text-2)}
 .opt.dim{opacity:.5}
 /* Suche: Treffer markiert */
-.opt mark{background:rgba(243,207,88,.3);color:inherit;border-radius:.25rem;padding:0}
+.opt mark{background:rgba(228,156,6,.28);color:inherit;border-radius:.25rem;padding:0}
 .kt-tools{width:100%;margin-top:.75rem}
 .kt-tools .kt-sp{flex:0 0 .5rem}
 
@@ -1446,7 +1446,7 @@ html.kb .view{padding-bottom:1rem}
 body:not([data-tab="tag"]) .tdock{display:none}
 .tdock-row{display:flex;align-items:center;gap:.5rem}
 .tdock input{flex:1;min-width:0;height:2.75rem;padding:0 .75rem;background:none;border:0;outline:0;color:var(--typed);font:400 1.0625rem/1.3 var(--sans);user-select:text;-webkit-user-select:text}
-.tdock input::placeholder{color:rgba(235,235,245,.45)}
+.tdock input::placeholder{color:#828282}
 .tdock-send{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--ink);color:#191919;opacity:0;transform:scale(.9);pointer-events:none;transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
 .tdock-send .ic{width:1rem;height:1rem;--ic-b:3}
 .tdock.has .tdock-send{opacity:1;transform:none;pointer-events:auto}
@@ -1486,7 +1486,7 @@ body[data-tab="tag"] #view .seg .opt::after{left:0}
 #input,textarea,input{color:var(--typed)}
 
 /* Grautext auf Gruppen und Feldern ist eine Stufe heller als auf dem Hintergrund (Werte aus der Claude-App). */
-:is(#sheet,#psheet,.view,.d-sub-body) .opt{--text-2:#9c9c9c;--label:#9c9c9c}
+:is(#sheet,#psheet,.view,.d-sub-body) .opt{--text-2:#9e9e9e;--label:#9e9e9e}
 /* Suche und Zahnrad in der Seitenleiste wie in der Claude-App */
 .drawer .d-search{background:#1f1f1f}
 .drawer .d-bottom .avatar{background:#3b3b3b}

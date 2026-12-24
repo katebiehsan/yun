@@ -23,10 +23,12 @@ const isWeak = (c) => !!c.box && c.box <= 2 && (c.no || 0) > 0;
 const GRADES = [["Nochmal", 1], ["Schwer", 2], ["Gut", 3], ["Leicht", 4]];
 const DAY_NEW = 20, LEECH = 8, KEEP = 200;
 const dayLabel = (n) => (n === 1 ? "1 Tag" : n < 30 ? `${n} Tage` : `${Math.round(n / 30)} Mon.`);
-/* Fach nach einer Note: Nochmal 1, Schwer bleibt, Gut +1, Leicht +2 (mit Tipp wie Gut, höchstens bis Fach 3) */
+/* Fach nach einer Note: Nochmal 1, Schwer bleibt, Gut +1, Leicht +2 (mit Tipp wie Gut, höchstens bis Fach 3).
+   Neue Karte: Schwer 1, Gut 2, Leicht 4 Tage, damit jede Note etwas anderes bewirkt. */
 export function nextBox(c, grade, hint) {
   const box = isNew(c) ? 0 : Math.min(Math.max(c.box | 0, 1), 6);
   if (grade === 1) return 1;
+  if (!box) return grade === 2 || hint ? 1 : grade === 3 ? 2 : 3;
   if (grade === 2) return Math.max(box, 1);
   const up = grade === 4 && !hint ? 2 : 1;
   return hint ? Math.max(box, Math.min(box + up, 3)) : Math.min(box + up, 6);
@@ -162,7 +164,7 @@ export function createKartei(app) {
         mc && !s.flipped ? el("button.kt-link", { type: "button", text: "Prüfen", disabled: !s.sel.size, onclick: flip }) : null);
       const wrongMc = mc && !mcRight(c);
       const acts = s.flipped ? el("div.kt-acts", {}, ...GRADES.map(([name, g]) => el(`button.kt-btn${g === 3 ? ".p" : ""}`, { type: "button", disabled: wrongMc && g > 1, onclick: () => judge(g) },
-        el("span", { text: name }), el("small", { text: dayLabel(INTERVAL[nextBox(c, g, s.hint)]) })))) : null;
+        el("span", { text: name }), el("small", { text: g === 1 ? "gleich" : dayLabel(INTERVAL[nextBox(c, g, s.hint)]) })))) : null;
       host.append(...[top, bar, face, tools, acts].filter(Boolean));
       if (enter && !calm()) face.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(.23,1,.32,1)" });
     };
