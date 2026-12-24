@@ -47,6 +47,8 @@ const codeHead = (lang) => `<div class="cbh"><span>${LANG[lang] || (lang ? lang 
 export const lineNums = (code) => Array.from({ length: code.split("\n").length }, (_, i) => i + 1).join("\n");
 const codeBody = (nums, html) => `<div class="cbb"><span class="ln" aria-hidden="true" data-n="${nums.replace(/\n/g, "&#10;")}"></span><pre>${html}</pre></div>`;
 const codeBlock = (code, lang) => `<div class="cb">${codeHead(lang)}${codeBody(lineNums(code), paint(code, lang))}</div>`;
+/* Code ohne Kopfzeile, mit denselben Zeilennummern (Ansicht eines Artefakts) */
+export const codeView = (code, lang) => codeBody(lineNums(code), paint(esc(code), lang));
 /* Beim Streamen: leerer Codeblock und eine Zeile zum Anhängen (stream.js) */
 export const codeShell = (lang) => `<div class="cb">${codeHead(lang)}${codeBody("1", "")}</div>`;
 export const codeLine = (text, lang) => paint(esc(text), lang);
