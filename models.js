@@ -1,9 +1,9 @@
 /* Alle Modelle an einer Stelle. Preise: OpenRouter, Stand Dez. 2026, je nach Anbieter verschieden.
    est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst, für die Preisanzeige beim Hinzufügen. */
 export const MODELS = {
-  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6], minTps: 50 },
+  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6], minTps: 150 },
   max:  { name: "Qwen 4 Max",                slug: "qwen/qwen4-max",                    short: "Qwen", use: "Lange Texte und genaue Struktur", ver: "4 Max",     inUsd: 1.43, est: [1.43, 4.3] },
-  kimi: { name: "Kimi K3.1 Pro",            slug: "moonshotai/kimi-k3.1-pro",          short: "Kimi", use: "Nachbereitung und tiefes Nachdenken", ver: "K3.1 Pro",     inUsd: 2, est: [2, 10], always: true },
+  kimi: { name: "Kimi K3.1 Pro",            slug: "moonshotai/kimi-k3.1-pro",          short: "Kimi", use: "Nachbereitung und tiefes Nachdenken", ver: "K3.1 Pro",     inUsd: 2, est: [2, 10], always: true, minTps: 90 },
   glm:  { name: "GLM 5.4",                  slug: "z-ai/glm-5.4",                      short: "GLM", use: "Code und Aufgaben in Schritten", ver: "5.4",      inUsd: 1.4, est: [1.4, 4.4], always: true },
   haiku:  { name: "Claude Haiku 5.5",  slug: "anthropic/claude-haiku-5.5",  short: "Haiku",  use: "Sehr schnell, kurze Fragen und Alltag", ver: "5.5", inUsd: 0.1, est: [0.1, 0.5], noTemp: true },
   sonnet: { name: "Claude Sonnet 5.6", slug: "anthropic/claude-sonnet-5.6", short: "Sonnet", use: "Starke Allrounder-Antworten und Code", ver: "5.6", inUsd: 2, est: [2, 10], noTemp: true, always: true },
@@ -13,14 +13,17 @@ export const SHOWN = ["ds", "sonnet", "max", "kimi"];
 /* Aufwand = wie lange das Modell nachdenkt (reasoning.effort bei OpenRouter). "off" = nicht nachdenken. */
 export const EFFORTS = [{ key: "off", label: "Aus" }, { key: "low", label: "Niedrig" }, { key: "medium", label: "Mittel" }, { key: "high", label: "Hoch" }];
 /* always = das Modell lässt sich nicht abschalten (Kimi, Sonnet, GLM): ohne Nachdenken "low", Temperatur weglassen.
-   minTps = Anbieter mit mindestens so vielen Token pro Sekunde bevorzugen, darunter zählt weiter der Preis. */
+   minTps = Anbieter mit mindestens so vielen Token pro Sekunde und erstem Wort binnen 1 s bevorzugen, darunter zählt weiter der Preis.
+   (Stand 24.12.2026: DeepSeek 62 bis 514 Token/s je Anbieter, 37 von 61 schaffen 150 zum gleichen Preis; Kimi 29 bis 168.)
+   Fällt ein Modell bei allen Anbietern aus, antwortet DeepSeek (models); in der Infozeile steht es dann dabei. */
 export function params(key, think, level = "high") {
   const m = MODELS[key];
   return {
     model: m.slug,
     ...(m.always || m.noTemp ? {} : { temperature: 0.4 }),
     reasoning: think ? { effort: level } : m.always ? { effort: "low" } : { enabled: false },
-    ...(m.minTps ? { provider: { preferred_min_throughput: { p50: m.minTps } } } : {}),
+    ...(m.slug === MODELS[HELPER].slug ? {} : { models: [m.slug, MODELS[HELPER].slug] }),
+    ...(m.minTps ? { provider: { preferred_min_throughput: { p50: m.minTps }, preferred_max_latency: { p50: 1 } } } : {}),
   };
 }
 

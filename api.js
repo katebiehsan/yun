@@ -44,6 +44,14 @@ const retrying = (once) => async function go(body, onChunk, signal, again = true
   }
 };
 
+/* Lesen mit Wecker: Beim Wechsel zwischen WLAN und Mobilfunk bleibt eine Verbindung manchmal offen, ohne dass je wieder etwas kommt.
+   Nach "ms" ohne ein Byte gilt sie als tot ({ dead: true }), statt ewig „Denkt nach“ zu zeigen. */
+const STILL = 30000;
+const readOr = (reader, ms = STILL) => new Promise((ok, fail) => {
+  const t = setTimeout(() => { reader.cancel().catch(() => {}); ok({ dead: true }); }, ms);
+  reader.read().then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); fail(e); });
+});
+
 /* Ein Stück vom Anbieter verarbeiten; Fehler im Stream abbrechen lassen */
 function chunk(j, st, onChunk) {
   if (j.error) throw Object.assign(new Error(j.error.message || "Fehler vom Anbieter."), { status: Number(j.error.code) || 0, got: st.got });
@@ -57,9 +65,10 @@ export const ask = retrying(async (body, onChunk, signal) => {
   const reader = r.body.getReader(), dec = new TextDecoder(), st = { got: false };
   let buf = "";
   for (;;) {
-    let done, value;
-    try { ({ done, value } = await reader.read()); }
+    let done, value, dead;
+    try { ({ done, value, dead } = await readOr(reader)); }
     catch (e) { if (e?.name === "AbortError") throw e; throw Object.assign(new Error("Verbindung abgerissen."), { net: true, got: st.got }); }
+    if (dead) throw Object.assign(new Error("Verbindung abgerissen."), { net: true, got: st.got });
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i;
@@ -111,10 +120,11 @@ async function followJob(id, onChunk, signal, start, from = 0) {
         throw Object.assign(await failed(r), { got: st.got });
       }
       const reader = r.body.getReader(), dec = new TextDecoder(), before = n;
-      let buf = "", end = null;
+      let buf = "", end = null, dead = false;
       try {
         for (;;) {
-          const { done, value } = await reader.read();
+          const x = await readOr(reader), { done, value } = x;
+          if (x.dead) { dead = true; break; }
           if (done) break;
           buf += dec.decode(value, { stream: true });
           let i;
@@ -130,6 +140,7 @@ async function followJob(id, onChunk, signal, start, from = 0) {
         if (e?.name === "AbortError" || signal?.aborted) throw new DOMException("Abgebrochen", "AbortError");
         if (e?.got !== undefined && !e.net) throw e;   /* Fehler vom Anbieter, kein Netzproblem */
       }
+      if (dead) { misses = 0; await visible(); continue; }   /* der Auftrag läuft beim Worker weiter: neu verbinden, ab Zeile n */
       if (!end) {                                      /* Verbindung weg: ab Zeile n weiterlesen */
         if (n > before) misses = 0;
         if (++misses > 6) throw Object.assign(netError(), { got: st.got });

@@ -78,7 +78,7 @@ export function pdfJob(get, keep) {
 
 /* Werkzeug für das Modell: Es schreibt den Text, Yún macht das PDF. */
 /* pool: () => [{ title, url: async () => Bild als Data-URL }], Nummer = Platz in der Liste + 1 */
-export function pdfTool(onMade, pool = () => []) {
+export function pdfTool(onMade, pool = () => [], last = () => "") {
   const F = (type, description, more) => ({ type, description, ...more });
   return {
     quiet: true, last: true,
@@ -87,17 +87,19 @@ export function pdfTool(onMade, pool = () => []) {
       description: "Erstellt ein PDF-Dokument für den Nutzer. Nur aufrufen, wenn er ein PDF (oder eine Datei zum Abgeben, Ausdrucken, Weitergeben) haben will. Schreib VOR dem Aufruf, was du dem Nutzer sagen willst (meist ein Satz, ohne den Inhalt zu wiederholen): danach kommst du nicht mehr zu Wort. Mehrere PDFs in einem Zug aufrufen. Das PDF erscheint unter deiner Antwort. Für ausfüllbare Formulare formular_erstellen nehmen.",
       parameters: { type: "object", properties: {
         titel: { type: "string", description: "Titel des Dokuments, kurz" },
-        inhalt: { type: "string", description: "Vollständiger Inhalt in Markdown: # Überschriften, Absätze, Listen, Tabellen mit |, **fett**, `code`. Zeichnungen und Diagramme als ```svg-Block (vollständiges <svg> mit viewBox, nur Formen und Text, keine Bilder). Bilder aus diesem Chat (erzeugte Bilder und hochgeladene Fotos, siehe Liste in den Hinweisen) in einer eigenen Zeile als ![Beschriftung](bild:N), N = Nummer aus der Liste. Neue Seite: [Seitenumbruch] in einer eigenen Zeile. Keine LaTeX-Formeln, keine Emojis, sonst kein HTML." },
+        letzte_antwort: { type: "boolean", description: "true, wenn deine vorige Antwort in diesem Chat unverändert zum PDF werden soll („mach daraus ein PDF“). Dann inhalt weglassen, nichts noch einmal schreiben." },
+        inhalt: { type: "string", description: "Nur ohne letzte_antwort. Vollständiger Inhalt in Markdown: # Überschriften, Absätze, Listen, Tabellen mit |, **fett**, `code`. Zeichnungen und Diagramme als ```svg-Block (vollständiges <svg> mit viewBox, nur Formen und Text, keine Bilder). Bilder aus diesem Chat (erzeugte Bilder und hochgeladene Fotos, siehe Liste in den Hinweisen) in einer eigenen Zeile als ![Beschriftung](bild:N), N = Nummer aus der Liste. Neue Seite: [Seitenumbruch] in einer eigenen Zeile. Keine LaTeX-Formeln, keine Emojis, sonst kein HTML." },
         format: { type: "object", description: `Nur setzen, was der Nutzer verlangt oder die Aufgabe vorgibt; der Rest kommt aus seinem Standard. Übliche Hausarbeit ohne genaue Vorgabe: ${JSON.stringify(HAUSARBEIT)}`, properties: {
           rand: F("number", "alle Seitenränder in cm"), oben: F("number", "cm"), unten: F("number", "cm"), links: F("number", "cm"), rechts: F("number", "cm"),
           schrift: F("string", "Schriftart", { enum: ["Inter", "Arial", "Times"] }), groesse: F("number", "Schriftgröße in pt; Überschriften wachsen mit"), zeilen: F("number", "Zeilenabstand, z. B. 1.5"),
           block: F("boolean", "Blocksatz"), papier: F("string", "Papier", { enum: ["A4", "A5", "Letter"] }), quer: F("boolean", "Querformat"),
           kopf: F("string", "eigene Kopfzeile auf jeder Seite"), fuss: F("string", "eigener Text links in der Fußzeile"), seiten: F("boolean", "Seitenzahlen"), datum: F("boolean", "Datum zeigen"), titel: F("boolean", "Titel oben auf Seite 1 zeigen"),
         } },
-      }, required: ["titel", "inhalt"] },
+      }, required: ["titel"] },
     } },
-    run: async ({ titel, inhalt, format: raw }) => {
-      const title = String(titel || "").trim().slice(0, 90), text = String(inhalt || "").trim();
+    run: async ({ titel, inhalt, letzte_antwort, format: raw }) => {
+      const title = String(titel || "").trim().slice(0, 90), text = String(inhalt || (letzte_antwort ? last() : "") || "").trim();
+      if (letzte_antwort && !text) throw new Error("In diesem Chat gibt es noch keine Antwort. Schreib den Inhalt in inhalt.");
       if (!title || text.length < 20) throw new Error("Titel und Inhalt fehlen.");
       const imgs = {}, list = pool();
       for (const n of new Set([...text.matchAll(/\]\(bild:(\d+)\)/g)].map((x) => x[1]))) {

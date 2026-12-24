@@ -58,13 +58,13 @@ export async function converse({ ask, body, tools = [], totals, onChunk, onRound
     const toolOf = (c) => own.find((t) => t.def.function.name === c.function.name);
     let done = mine.every((c) => toolOf(c).quiet) && (!!text.trim() || mine.every((c) => toolOf(c).last));
     messages.push({ role: "assistant", content: text || null, tool_calls: mine, ...(details.length ? { reasoning_details: details } : {}) });
-    for (const c of mine) {
-      let result;
+    /* Mehrere Aufrufe (Seiten lesen, Bilder, PDFs) laufen gleichzeitig; die Ergebnisse gehen in der Reihenfolge der Aufrufe zurück */
+    const results = await Promise.all(mine.map(async (c) => {
       try { onTool?.(c.function.name, JSON.parse(c.function.arguments || "{}")); } catch {}
-      try { result = await toolOf(c).run(JSON.parse(c.function.arguments || "{}")); }
-      catch (e) { result = `Fehler: ${e?.message || e}`; done = false; }
-      messages.push({ role: "tool", tool_call_id: c.id, content: String(result) });
-    }
+      try { return await toolOf(c).run(JSON.parse(c.function.arguments || "{}")); }
+      catch (e) { done = false; return `Fehler: ${e?.message || e}`; }
+    }));
+    mine.forEach((c, i) => messages.push({ role: "tool", tool_call_id: c.id, content: String(results[i]) }));
     if (done) return;
     onRound?.();
   }
