@@ -34,6 +34,7 @@ FAKE = r"""
     const stream = new ReadableStream({ async start(c) {
       let dead = false; opt.signal?.addEventListener("abort", () => { dead = true; try { c.error(new DOMException("Aborted", "AbortError")); } catch {} });
       for (const d of step.chunks) { if (dead) return; await new Promise((r) => setTimeout(r, gap)); if (dead) return; c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: d }] })}\n\n`)); }
+      if (step.cut) return c.close();   // Verbindung endet ohne Abschluss
       c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: step.finish || "stop" }], usage: { cost: 0.0001, completion_tokens: 10 } })}\n\ndata: [DONE]\n\n`));
       c.close();
     } });
@@ -811,6 +812,18 @@ async def main():
             for _ in range(5): await pg.eval_on_selector("#ghostBtn", "e => e.click()"); await pg.wait_for_timeout(60)
             await pg.wait_for_timeout(700)
             t.ok(await pg.evaluate(geist) <= 0 and not await pg.evaluate("document.body.classList.contains('temp')"), "schnell getippt: am Ende sauber aus")
+
+            print("Formeln und abgerissene Antwort")
+            await pg.reload(); await pg.wait_for_timeout(2500)
+            md = "Lösung: $x_{1} * x_{2}$ kostet 5 $ und `$a$`.\n\n$$\\sum_{i=1}^{n} i$$"
+            await pg.evaluate("p => { window.__calls = []; window.__plan = [p]; }", {"chunks": words(md, 1)})
+            await send(pg, "Formel bitte"); await pg.wait_for_selector(".msg.bot .katex", timeout=8000); await idle(pg)
+            got = await pg.evaluate("(() => { const m = [...document.querySelectorAll('.msg.bot')].pop(); return [m.querySelectorAll('.katex').length, m.querySelectorAll('.math.wait').length, m.querySelector('code')?.textContent, m.textContent.includes('kostet 5 $')]; })()")
+            t.ok(got == [2, 0, "$a$", True], f"zwei Formeln gesetzt, Code und Geldbetrag bleiben {got}")
+            await pg.evaluate("p => window.__plan.push(p)", {"chunks": words("Halbe Antwort ohne Ende", 1), "cut": True})
+            await send(pg, "Noch was"); await idle(pg)
+            meta = await pg.evaluate("[...document.querySelectorAll('.msg.bot')].pop().textContent")
+            t.ok("Halbe Antwort" in meta and "unterbrochen" in meta, "ohne Abschluss geschlossen: als unterbrochen markiert")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")

@@ -63,13 +63,14 @@ export const ask = retrying(async (body, onChunk, signal) => {
   const r = await post(body, true, signal);
   if (!r.ok) throw await failed(r);
   const reader = r.body.getReader(), dec = new TextDecoder(), st = { got: false };
-  let buf = "";
+  let buf = "", ended = false;
   for (;;) {
     let done, value, dead;
     try { ({ done, value, dead } = await readOr(reader)); }
     catch (e) { if (e?.name === "AbortError") throw e; throw Object.assign(new Error("Verbindung abgerissen."), { net: true, got: st.got }); }
     if (dead) throw Object.assign(new Error("Verbindung abgerissen."), { net: true, got: st.got });
-    if (done) break;
+    /* Sauber geschlossen, aber weder [DONE] noch finish_reason: die Antwort ist unvollständig und darf nicht als fertig gelten */
+    if (done) { if (!ended) throw Object.assign(new Error("Verbindung abgerissen."), { net: true, got: st.got }); break; }
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf("\n")) >= 0) {
@@ -78,6 +79,7 @@ export const ask = retrying(async (body, onChunk, signal) => {
       const d = line.slice(5).trim();
       if (d === "[DONE]") return;
       let j; try { j = JSON.parse(d); } catch { continue; }
+      if (j.choices?.[0]?.finish_reason) ended = true;
       chunk(j, st, onChunk);
     }
   }
