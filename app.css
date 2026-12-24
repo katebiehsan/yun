@@ -699,13 +699,15 @@ body.temp #ghostBtn .x{opacity:1;transition:opacity 160ms ease 60ms}
 #form .box.rec.sending .wavebar{display:none}
 #form .box.rec.sending .wavetxt{display:block;align-self:center;justify-self:center;font-size:.8125rem;color:rgba(239,239,239,.6);animation:chipIn 200ms var(--ease-out) both}
 .cwrap:has(.box.rec) #dict{display:none}
-.think2{position:relative;width:1.875rem;height:1.5rem;flex:none;margin:-.125rem 0 -.125rem -.125rem}
-.think2 b{position:absolute;height:3.4px;clip-path:polygon(0 0,25% 6%,75% 6%,100% 0,100% 100%,75% 94%,25% 94%,0 100%);background:var(--mark);animation:think2 1.5s cubic-bezier(.45,0,.55,1) infinite}
-.think2 b:nth-child(1){top:4.8px;left:6.4px;width:17.2px}
-.think2 b:nth-child(2){top:15.6px;left:-.3px;width:30.6px;animation-direction:reverse}
-@keyframes think2{0%,100%{transform:translateX(-4px);opacity:.35}50%{transform:translateX(4px);opacity:1}}
-@media (prefers-reduced-motion:reduce){.think2 b{animation:none;opacity:.7}}
-.steps summary .think2{width:30px;height:21px;margin:0;zoom:.45}
+/* Denkt nach, „Tausch“: die zwei Striche aus 云, fein und klein; der kurze wird lang, der lange kurz */
+.think2{position:relative;width:14px;height:14px;flex:none}
+.think2 b{position:absolute;left:0;top:4px;width:14px;height:1.25px;border-radius:1px;background:var(--mark);opacity:.85;animation:tauschA 2.6s cubic-bezier(.6,0,.2,1) infinite}
+.think2 b+b{top:9px;animation-name:tauschB}
+@keyframes tauschA{0%,14%,100%{transform:scaleX(.5)}50%,64%{transform:none}}
+@keyframes tauschB{0%,14%,100%{transform:none}50%,64%{transform:scaleX(.5)}}
+@media (prefers-reduced-motion:reduce){.think2 b{animation:none}.think2 b:first-child{transform:scaleX(.5)}}
+/* nur ein Schritt: nichts aufzuklappen, sonst stünde dasselbe zweimal da */
+.steps.solo summary{cursor:default}.steps.solo summary::after{visibility:hidden}.steps.solo .rows{display:none}
 #form .box.rec.sending .mic .mic-ln{opacity:0}
 #form .box.rec.sending .mic::after{content:"";position:absolute;inset:0;margin:auto;width:.875rem;height:.875rem;border-radius:50%;border:1.5px solid rgba(239,239,239,.2);border-top-color:rgba(239,239,239,.75);animation:recspin 800ms linear infinite}
 @keyframes recspin{to{transform:rotate(360deg)}}

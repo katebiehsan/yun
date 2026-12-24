@@ -1,2 +1,2 @@
-/* Denk-Anzeige: die zwei waagerechten Striche von 云 schieben sich gegeneinander (rein CSS, nur transform und opacity). */
+/* Denk-Anzeige: die zwei waagerechten Striche von 云 tauschen ihre Länge (rein CSS, nur transform). */
 export const spinner = () => '<span class="think2" aria-hidden="true"><b></b><b></b></span>';

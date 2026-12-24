@@ -24,7 +24,7 @@ export function stepsHtml(m) {
 
 /* Laufende Anzeige im Antwortfeld. Der Rest des Feldes (.rb) gehört dem Text der Antwort. */
 export function runStatus(root, first) {
-  root.innerHTML = `<details class="steps live"><summary>${spinner()}<span class="lbl"></span><span class="tm"></span></summary><div class="rows"></div></details><div class="rb"></div>`;
+  root.innerHTML = `<details class="steps live solo"><summary>${spinner()}<span class="lbl"></span><span class="tm"></span></summary><div class="rows"></div></details><div class="rb"></div>`;
   root._rb = root.querySelector(".rb");
   const lbl = root.querySelector(".lbl"), tm = root.querySelector(".tm"), box = root.querySelector(".rows");
   const t0 = performance.now(), list = [];
@@ -32,7 +32,8 @@ export function runStatus(root, first) {
   const close = (now) => { if (!cur) return; const last = list[list.length - 1]; const ms = now - cur.t;
     if (last && last[0] === cur.l) last[1] += ms; else list.push([cur.l, ms]); };
   const shown = () => (cur ? [...list.filter((_, i) => !(i === list.length - 1 && list[i][0] === cur.l)), [cur.l, 0]] : list);
-  const draw = () => { box.innerHTML = rows(shown(), true); };
+  const det = root.querySelector(".steps");
+  const draw = () => { const l = shown(); det.classList.toggle("solo", l.length < 2); box.innerHTML = rows(l, true); };
   const tick = () => { const s = Math.floor((performance.now() - t0) / 1000); tm.textContent = s >= 2 ? `${s} s` : ""; };
   const timer = setInterval(tick, 1000);
   function set(label) {
