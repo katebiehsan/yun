@@ -3,7 +3,7 @@ import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen } from "./papierkorb.js";
-import { MODELS, SHOWN, EFFORTS, extras, addExtra, dropExtra, lookupModel } from "./models.js";
+import { MODELS, SHOWN, EFFORTS, extras, addExtra, dropExtra, lookupModel, levelFor, effortsOf } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
@@ -82,7 +82,7 @@ export function draggable(grab, el, shut) {
   grab.addEventListener("pointerup", end); grab.addEventListener("pointercancel", end);
 }
 /* Modellauswahl: Seite aus den Einstellungen, wie in der Claude-App. Aufwand = wie gründlich das Modell nachdenkt. */
-const effortKey = () => (S.think ? S.effort : MODELS[S.choice]?.always ? "low" : "off");
+const effortKey = () => (S.think ? levelFor(S.choice, S.effort) : MODELS[S.choice]?.always ? "low" : "off");
 const effortLabel = () => EFFORTS.find((e) => e.key === effortKey())?.label || "Aus";
 function markChoice() {
   const m = MODELS[S.choice];
@@ -110,9 +110,8 @@ function modelPage() {
   ], { compact: true });
 }
 function effortPage() {
-  const always = MODELS[S.choice]?.always;
   openPage("Aufwand", [
-    group(...EFFORTS.filter((e) => !(always && e.key === "off")).map((e) => row({
+    group(...effortsOf(S.choice).map((e) => row({
       title: e.label, check: true, pressed: e.key === effortKey(),
       onClick: () => { setEffort(e.key); modelPage(); },
     }))),
@@ -200,15 +199,15 @@ export function startEinstellungen() {
     let g = null, skip = false;
     const parts = () => [...chip.children];
     const slide = (from, to, ms = 220) => parts().forEach((c) => c.animate([{ transform: `translateX(${from}px)`, opacity: from === to ? 1 : 0.2 }, { transform: `translateX(${to}px)`, opacity: 1 }], { duration: ms, easing: EASE }));
-    /* Stärke direkt im Eingabefeld: die Knopfzeile wird kurz zu einem Regler (Aus · Niedrig · Mittel · Hoch) */
+    /* Stärke direkt im Eingabefeld: die Knopfzeile wird kurz zu einem Regler (Aus · Niedrig · Mittel · Hoch, je nach Modell) */
     function effortMenu() {
       const box = chip.closest(".box"), crow = box.querySelector(".crow");
       if (crow.querySelector(".effseg")) return;
-      const always = MODELS[S.choice]?.always, now = effortKey();
+      const now = effortKey();
       const seg = el("div.effseg", { role: "radiogroup", "aria-label": "Denkstufe" });
       const shut = () => { seg.classList.add("out"); document.removeEventListener("pointerdown", away, true); setTimeout(() => { seg.remove(); box.classList.remove("eff"); }, calm() ? 0 : 160); };
       const away = (ev) => { if (!seg.contains(ev.target)) shut(); };
-      seg.append(...EFFORTS.filter((e) => !(always && e.key === "off")).map((e) => {
+      seg.append(...effortsOf(S.choice).map((e) => {
         const b = el("button", { type: "button", role: "radio", "aria-checked": String(e.key === now) });
         b.textContent = e.label;
         b.addEventListener("click", () => { setEffort(e.key); shut(); });

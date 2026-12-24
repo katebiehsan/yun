@@ -29,6 +29,7 @@ export async function converse({ ask, body, tools = [], totals, onChunk, onRound
       if (!usage) return;
       if (typeof usage.cost === "number") totals.cost = (totals.cost || 0) + usage.cost;
       totals.completion_tokens = (totals.completion_tokens || 0) + (usage.completion_tokens || 0);
+      totals.reasoning_tokens = (totals.reasoning_tokens || 0) + (usage.completion_tokens_details?.reasoning_tokens || 0);
       totals.searches = (totals.searches || 0) + (usage.server_tool_use_details?.web_search_requests ?? usage.server_tool_use?.web_search_requests ?? 0);
       usage = null;
     };
