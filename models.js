@@ -1,9 +1,9 @@
 /* Alle Modelle an einer Stelle. Preise: OpenRouter, Stand Dez. 2026, je nach Anbieter verschieden.
    est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst, für die Preisanzeige beim Hinzufügen. */
 export const MODELS = {
-  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6], minTps: 150, noMid: true },
-  max:  { name: "Qwen 4 Max",                slug: "qwen/qwen4-max",                    short: "Qwen", use: "Lange Texte und genaue Struktur", ver: "4 Max",     inUsd: 1.43, est: [1.43, 4.3] },
-  kimi: { name: "Kimi K3.1 Pro",            slug: "moonshotai/kimi-k3.1-pro",          short: "Kimi", use: "Nachbereitung und tiefes Nachdenken", ver: "K3.1 Pro",     inUsd: 2, est: [2, 10], always: true, minTps: 90, noMid: true },
+  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6], minTps: 150, noMid: true, cap: [0.15, 0.6], quant: ["fp8", "fp16", "bf16", "fp32", "unknown"] },
+  max:  { name: "Qwen 4 Max",                slug: "qwen/qwen4-max",                    short: "Qwen", use: "Lange Texte und genaue Struktur", ver: "4 Max",     inUsd: 1.43, est: [1.43, 4.3], noMid: true },
+  kimi: { name: "Kimi K3.1 Pro",            slug: "moonshotai/kimi-k3.1-pro",          short: "Kimi", use: "Nachbereitung und tiefes Nachdenken", ver: "K3.1 Pro",     inUsd: 2, est: [2, 10], noTemp: true, minTps: 90, noMid: true, cap: [2, 10] },
   glm:  { name: "GLM 5.4",                  slug: "z-ai/glm-5.4",                      short: "GLM", use: "Code und Aufgaben in Schritten", ver: "5.4",      inUsd: 1.4, est: [1.4, 4.4], always: true, noMid: true },
   haiku:  { name: "Claude Haiku 5.5",  slug: "anthropic/claude-haiku-5.5",  short: "Haiku",  use: "Sehr schnell, kurze Fragen und Alltag", ver: "5.5", inUsd: 0.1, est: [0.1, 0.5], noTemp: true },
   sonnet: { name: "Claude Sonnet 5.6", slug: "anthropic/claude-sonnet-5.6", short: "Sonnet", use: "Starke Allrounder-Antworten und Code", ver: "5.6", inUsd: 2, est: [2, 10], noTemp: true, always: true },
@@ -12,22 +12,29 @@ export const MODELS = {
 export const SHOWN = ["ds", "sonnet", "max", "kimi"];
 /* Aufwand = wie lange das Modell nachdenkt (reasoning.effort bei OpenRouter). "off" = nicht nachdenken. */
 export const EFFORTS = [{ key: "off", label: "Aus" }, { key: "low", label: "Niedrig" }, { key: "medium", label: "Mittel" }, { key: "high", label: "Hoch" }];
-/* noMid = das Modell kennt laut OpenRouter (supported_efforts, 24.12.2026) nur low, high und max. „Mittel“ hat dort keine Bedeutung, Vorgabe
+/* noMid = das Modell kennt laut OpenRouter (supported_efforts, 25.12.2026) nur low, high und max. „Mittel“ hat dort keine Bedeutung, Vorgabe
    wäre high oder max. Darum bietet Yún es dort nicht an, und ein gemerktes „Mittel“ gilt als „Niedrig“. */
 export const levelFor = (key, level) => (level === "medium" && MODELS[key]?.noMid ? "low" : level);
 export const effortsOf = (key) => EFFORTS.filter((e) => !(MODELS[key]?.always && e.key === "off") && !(MODELS[key]?.noMid && e.key === "medium"));
-/* always = das Modell lässt sich nicht abschalten (Kimi, Sonnet, GLM): ohne Nachdenken "low", Temperatur weglassen.
+/* always = das Modell lässt sich nicht abschalten (Sonnet, GLM): ohne Nachdenken "low", Temperatur weglassen.
    minTps = Anbieter mit mindestens so vielen Token pro Sekunde und erstem Wort binnen 1 s bevorzugen, darunter zählt weiter der Preis.
    (Stand 24.12.2026: DeepSeek 62 bis 514 Token/s je Anbieter, 37 von 61 schaffen 150 zum gleichen Preis; Kimi 29 bis 168.)
+   cap = Höchstpreis in Dollar je Mio. Tokens [rein, raus], der Preis beim Hersteller. Teurere Schnell-Endpunkte (bis Faktor 2 bis 5) fallen weg.
+   quant = nur Anbieter mit diesen Zahlenformaten; die stark gekürzten 4-Bit-Fassungen antworten oft schlechter.
    Fällt ein Modell bei allen Anbietern aus, antwortet DeepSeek (models); in der Infozeile steht es dann dabei. */
 export function params(key, think, level = "high") {
   const m = MODELS[key];
+  const provider = {
+    ...(m.minTps ? { preferred_min_throughput: { p50: m.minTps }, preferred_max_latency: { p50: 1 } } : {}),
+    ...(m.cap ? { max_price: { prompt: m.cap[0], completion: m.cap[1] } } : {}),
+    ...(m.quant ? { quantizations: m.quant } : {}),
+  };
   return {
     model: m.slug,
     ...(m.always || m.noTemp ? {} : { temperature: 0.4 }),
     reasoning: think ? { effort: levelFor(key, level) } : m.always ? { effort: "low" } : { enabled: false },
     ...(m.slug === MODELS[HELPER].slug ? {} : { models: [m.slug, MODELS[HELPER].slug] }),
-    ...(m.minTps ? { provider: { preferred_min_throughput: { p50: m.minTps }, preferred_max_latency: { p50: 1 } } } : {}),
+    ...(Object.keys(provider).length ? { provider } : {}),
   };
 }
 

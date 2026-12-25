@@ -898,6 +898,8 @@ async def main():
 
             r = await pg.evaluate("import('/models.js').then((m) => [m.params('ds', true, 'medium').reasoning.effort, m.params('ds', true, 'high').reasoning.effort, m.params('sonnet', true, 'medium').reasoning.effort, m.effortsOf('ds').map((e) => e.key), m.effortsOf('sonnet').map((e) => e.key)])")
             t.ok(r == ["low", "high", "medium", ["off", "low", "high"], ["low", "medium", "high"]], f"Aufwand: nur Stufen, die das Modell kennt {r}")
+            r = await pg.evaluate("""import('/models.js').then((m) => [m.params('ds', true).provider.max_price, m.params('ds', true).provider.quantizations.includes('fp4'), m.params('kimi', false).reasoning, m.params('max', true, 'medium').reasoning.effort, m.params('sonnet', true).provider ?? null])""")
+            t.ok(r == [{"prompt": 0.15, "completion": 0.6}, False, {"enabled": False}, "low", None], f"Anbieterwahl: Preisgrenze, keine 4-Bit-Fassungen, Kimi abschaltbar {r}")
             await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"reasoning": "a"}] * 8 + [{"content": "Fertig."}], "gap": 100, "usage": {"cost": 0.001, "completion_tokens": 1000, "completion_tokens_details": {"reasoning_tokens": 900}}})
             await send(pg, "Tempo"); await idle(pg)
             meta = await pg.evaluate("[...document.querySelectorAll('.msg.bot .meta')].pop().textContent")
