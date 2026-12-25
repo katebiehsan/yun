@@ -3,8 +3,8 @@ import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen } from "./papierkorb.js";
-import { MODELS, SHOWN, EFFORTS, extras, addExtra, dropExtra, lookupModel, levelFor, effortsOf } from "./models.js";
-import { openPage, closePage, backPage, el, icon, row, group, foot, field, confirmRow, anchorMenu } from "./ui.js";
+import { MODELS, SHOWN, EFFORTS, levelFor, effortsOf } from "./models.js";
+import { openPage, closePage, backPage, el, icon, row, group, foot, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
 import { workerOn, syncOn, bgOn, wUrl, cleanUrl, testWorker } from "./worker.js";
@@ -99,14 +99,12 @@ const choose = (key) => { setModel(key); closePage(); };
 /* Preis je Million Tokens (rein), mehr nicht */
 const cost = (k) => `${MODELS[k].inUsd.toLocaleString("de-DE")} $ je Mio. Tokens`;
 function modelPage() {
-  const main = SHOWN.filter((k) => MODELS[k]);
   const val = el("em.vr", {}, el("span", { text: effortLabel() }));
   const aufwand = el("button.opt", { type: "button", onclick: effortPage }, el("span", {}, el("strong", { text: "Aufwand" })), val);
   aufwand.insertAdjacentHTML("beforeend", icon("chevron-right", "go"));
-  const weitere = row({ title: "Weitere Modelle", sub: S.choice && !main.includes(S.choice) && MODELS[S.choice] ? `Aktiv: ${MODELS[S.choice].short}` : undefined, chevron: true, onClick: morePage });
   openPage("Modell", [
-    group(...main.map((k) => row({ title: MODELS[k].name, sub: MODELS[k].use ? `${MODELS[k].use} · ${cost(k)}` : cost(k), check: true, pressed: k === S.choice, onClick: () => choose(k) }))),
-    group(aufwand), group(weitere),
+    group(...SHOWN.map((k) => row({ title: MODELS[k].name, sub: MODELS[k].use ? `${MODELS[k].use} · ${cost(k)}` : cost(k), check: true, pressed: k === S.choice, onClick: () => choose(k) }))),
+    group(aufwand),
   ], { compact: true });
 }
 function effortPage() {
@@ -116,30 +114,6 @@ function effortPage() {
       onClick: () => { setEffort(e.key); modelPage(); },
     }))),
     foot("Mehr Aufwand kostet mehr und dauert länger."),
-  ], { back: modelPage, compact: true });
-}
-function morePage(note = "") {
-  const keys = extras(), rest = Object.keys(MODELS).filter((k) => !MODELS[k].extra && !SHOWN.includes(k));
-  const box = field({ placeholder: "z. B. z-ai/glm-5.3-flash", label: "OpenRouter-Modellname", max: 120 });
-  box.input.setAttribute("autocapitalize", "off"); box.input.setAttribute("autocorrect", "off"); box.input.setAttribute("spellcheck", "false");
-  const status = foot(typeof note === "string" && note ? note : "Gib den Namen so ein, wie er bei OpenRouter steht. Der Preis wird dort nachgeschlagen.");
-  const add = async () => {
-    const slug = box.input.value.trim();
-    if (!slug) return;
-    status.textContent = "Wird gesucht …";
-    try {
-      const m = await lookupModel(slug);
-      addExtra(m);
-      morePage(`${m.name} ist da. Preis ${m.est[0]} $ rein, ${m.est[1]} $ raus je Mio. Tokens.`);
-    } catch (e) { status.textContent = String(e?.message || e); }
-  };
-  box.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
-  openPage("Weitere Modelle", [
-    [...rest, ...keys].length ? group(...[...rest, ...keys].map((k) => row({ title: MODELS[k].name, sub: MODELS[k].use ? `${MODELS[k].use} · ${cost(k)}` : cost(k), check: true, pressed: k === S.choice, onClick: () => choose(k) }))) : null,
-    group(box, row({ lead: "plus", title: "Hinzufügen", cls: "act", onClick: add })), status,
-    keys.length ? group(...keys.map((k) => confirmRow({ lead: "trash", title: `${MODELS[k].short} entfernen`, again: "Nochmal tippen zum Entfernen", onConfirm: () => {
-      const was = S.choice === k; dropExtra(k); if (was) setModel("ds"); morePage();
-    } }))) : null,
   ], { back: modelPage, compact: true });
 }
 function fcState() {
@@ -218,11 +192,9 @@ export function startEinstellungen() {
     }
     /* Tippen: kleine Liste der Modelle direkt am Knopf */
     function modelPop() {
-      const keys = [...SHOWN.filter((k) => MODELS[k]), ...extras()];
-      if (S.choice && MODELS[S.choice] && !keys.includes(S.choice)) keys.push(S.choice);
       chip.classList.add("held");
       anchorMenu(chip, [
-        ...keys.map((k) => ({ title: `${MODELS[k].short}${MODELS[k].ver ? " " + MODELS[k].ver : ""}`, check: k === S.choice, onClick: () => setModel(k) })),
+        ...SHOWN.map((k) => ({ title: `${MODELS[k].short}${MODELS[k].ver ? " " + MODELS[k].ver : ""}`, check: k === S.choice, onClick: () => setModel(k) })),
       ], { above: true });
       const off = () => { chip.classList.remove("held"); document.removeEventListener("pointerdown", off, true); };
       setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
@@ -248,7 +220,7 @@ export function startEinstellungen() {
         skip = true; setTimeout(() => { skip = false; }, 60);
         const v = Math.abs(s.dx) / Math.max(1, performance.now() - s.t);
         if (Math.abs(s.dx) >= 28 || v > 0.3) {
-          const list = [...Object.keys(MODELS).filter((k) => !MODELS[k].extra), ...extras()], i = list.indexOf(S.choice);
+          const list = SHOWN, i = list.indexOf(S.choice);
           const dir = s.dx < 0 ? 1 : -1;
           setModel(list[(i + dir + list.length) % list.length]);
           slide(dir * 18, 0);

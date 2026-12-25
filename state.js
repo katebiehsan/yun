@@ -1,5 +1,5 @@
 /* Yún: gemeinsamer Zustand, Konstanten und DOM-Anker. Alle Module lesen und schreiben hier (S.cur, S.busy, ...). */
-import { MODELS } from "./models.js";
+import { keyOf } from "./models.js";
 import { spinner } from "./think3d.js";
 import { createMemory } from "./memory.js";
 
@@ -56,7 +56,7 @@ $("jump").addEventListener("click", () => {
 
 /* Veränderlicher Zustand, den mehrere Module brauchen */
 export const S = {
-  choice: MODELS[store.get("aql.model")] ? store.get("aql.model") : "ds",
+  choice: keyOf(store.get("aql.model")),
   think: store.get("aql.think") !== "0",
   effort: ["low", "medium", "high"].includes(store.get("aql.effort")) ? store.get("aql.effort") : "medium",
   temp: false,
