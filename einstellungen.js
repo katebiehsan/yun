@@ -2,7 +2,7 @@
 import { getFile, putFile, listFiles, delFile } from "./files.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
-import { inhalt, ergaenzen } from "./papierkorb.js";
+import { inhalt, ergaenzen, chatDateien } from "./papierkorb.js";
 import { MODELS, SHOWN, EFFORTS, levelFor, effortsOf } from "./models.js";
 import { openPage, closePage, backPage, el, icon, row, group, foot, confirmRow, anchorMenu } from "./ui.js";
 import { loadCredit } from "./credit.js";
@@ -134,7 +134,7 @@ let backupFiles = [];
 async function prepareBackup() {
   await ready;
   await Promise.all([projects.ready, memory.ready]);
-  const ids = [...new Set([...S.chats.flatMap((c) => c.files || []), ...projects.usedFiles()])];
+  const ids = [...new Set([...S.chats.flatMap((c) => c.files || []), ...chatDateien(await inhalt()), ...projects.usedFiles()])];
   const list = await Promise.all(ids.map((id) => load(id)));
   backupFiles = list.filter(Boolean).map(({ orig, ...r }) => ({ ...r, docs: r.docs.map(({ data, ...d }) => d) }));
 }

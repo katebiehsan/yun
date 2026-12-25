@@ -1554,3 +1554,16 @@ body:not(.wide).drawer-open .toast{left:calc(var(--dw) / 2);bottom:calc(env(safe
 #pBody .opt.field.psearch{flex-direction:row;align-items:center;gap:.75rem;height:3rem;min-height:0;padding-block:0}
 #pBody .psearch>svg{visibility:visible;flex:none;width:1.125rem;height:1.125rem;color:var(--text-2)}
 #pBody .seg:has(>.psearch){height:3rem;min-height:0;padding:0;margin-bottom:max(.75rem,env(safe-area-inset-bottom,0px))}
+.drawer .d-list .d-label.d-recent.erst{padding-top:1.625rem}
+/* Maße aus den Claude-Aufnahmen (402 × 874 pt) */
+body:not(.wide) .drawer.sel .d-selhead{margin-right:-.5rem;gap:.75rem}
+body:not(.wide) .drawer.sel .d-count{margin-left:-.5rem}
+.drawer.sel .d-row::before{left:calc(-2.4375rem + 1px)}
+.drawer .d-row .ic.d-lead{margin-left:2px;margin-right:2px}
+.drawer .d-list .d-label.d-recent:not(.erst){padding-top:2.4375rem;padding-bottom:.875rem}
+.drawer .d-recent button{margin-right:-.625rem}
+.d-run{width:1rem;height:1rem;box-sizing:border-box}
+body:not(.wide) .drawer.sel .d-bottom{padding:.75rem .5rem 0;margin:-4px -4px 4px}
+body:not(.wide) .drawer .d-row{font-size:1rem}
+.drawer .d-top .d-done .ic{color:#191919;--ic-b:3;width:1.5rem;height:1.5rem}
+.drawer .d-top .d-more .ic{color:var(--ink);width:1.5rem;height:1.5rem}
