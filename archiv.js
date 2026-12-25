@@ -1,7 +1,8 @@
 /* Einstellungen → Archiv und Papierkorb: Abgehaktes zum Nachsehen und Zurückholen, Gelöschtes bleibt 30 Tage */
 import { row, group, foot, field, openPage, confirmRow, anchorMenu } from "./ui.js";
-import { inhalt, entfernen, leeren, TAGE } from "./papierkorb.js";
+import { inhalt, entfernen, loeschen, leeren, TAGE } from "./papierkorb.js";
 import { dayLong, key } from "./kalender.js";
+import { restoreChats } from "./seitenleiste.js";
 
 const tagText = (ts) => dayLong(key(new Date(ts)));
 
@@ -33,16 +34,16 @@ export async function showArchiv(app, still) {
 async function showKorb(app, still) {
   const { tag, kal } = app;
   const bin = await inhalt(), again = () => showKorb(app, true);
-  const NAME = { notiz: "Notiz", termin: "Termin", frist: "Frist" }, ICON = { notiz: "text-document", termin: "calendar", frist: "flag" };
+  const NAME = { chat: "Chat", notiz: "Notiz", termin: "Termin", frist: "Frist" }, ICON = { chat: "bubble", notiz: "text-document", termin: "calendar", frist: "flag" };
   const rows = bin.map((x) => {
     const f = x.items[0] || {}, n = x.items.length;
     const b = row({ lead: ICON[x.art] || "trash", title: f.t || f.title || f.titel || "Ohne Titel", sub: `${n > 1 ? `${n} Termine` : NAME[x.art]} · gelöscht am ${tagText(x.weg)}`, onClick: () => anchorMenu(b, [
       { title: "Wiederherstellen", lead: "arrow-uturn-backward", onClick: async () => {
         const hit = await entfernen(x.id);
-        if (hit) await (hit.art === "notiz" ? tag.insert(hit.items) : kal.insert(hit.art, hit.items));
+        if (hit) await (hit.art === "chat" ? restoreChats(hit.items) : hit.art === "notiz" ? tag.insert(hit.items) : kal.insert(hit.art, hit.items));
         again();
       } },
-      { title: "Endgültig löschen", lead: "trash", cls: "danger", onClick: async () => { await entfernen(x.id); again(); } },
+      { title: "Endgültig löschen", lead: "trash", cls: "danger", onClick: async () => { await loeschen(x.id); again(); } },
     ]) });
     return b;
   });

@@ -62,7 +62,7 @@ function moreMenu() {
     { title: "Auswahl aufheben", onClick: () => { leiste.sel.clear(); paintSel(); } },
     ...(!n ? [] : ["-",
       arch ? null : { lead: all("pinned") ? "pin-slash" : "pin", title: all("pinned") ? "Nicht mehr anpinnen" : "Anpinnen", onClick: run((l) => { const off = all("pinned"); for (const c of l) if (off) delete c.pinned; else c.pinned = true; persist(...l); }) },
-      arch ? null : { lead: all("unread") ? "bubble-check" : "bubble-dot", title: all("unread") ? "Als gelesen markieren" : "Als ungelesen markieren", onClick: run((l) => { const off = all("unread"); for (const c of l) if (off) delete c.unread; else c.unread = true; persist(...l); }) },
+      arch || busy ? null : { lead: all("unread") ? "bubble-check" : "bubble-dot", title: all("unread") ? "Als gelesen markieren" : "Als ungelesen markieren", onClick: run((l) => { const off = all("unread"); for (const c of l) if (off) delete c.unread; else c.unread = true; persist(...l); }) },
       n === 1 ? { lead: "pencil", title: "Umbenennen", onClick: run(([c]) => cmenu.rename(c)) } : null,
       { lead: "square-stack", title: "Zu Projekt hinzufügen", disabled: busy, onClick: () => projectSheet(chosen(), endSelect) },
       { lead: "archivebox", title: arch ? "Zurückholen" : "Archivieren", disabled: busy, onClick: run((l) => {
@@ -78,7 +78,7 @@ function moreMenu() {
 export async function askDelete(list, done) {
   const gone = list.filter((c) => !jobs.has(c));
   if (!gone.length) { toast("Erst wenn die Antwort fertig ist"); return false; }
-  const ok = await askConfirm({ title: `${gone.length} ${gone.length === 1 ? "Chat" : "Chats"} löschen?`, text: "Dies kann nicht rückgängig gemacht werden.", ok: "Löschen" });
+  const ok = await askConfirm({ title: `${gone.length} ${gone.length === 1 ? "Chat" : "Chats"} löschen?`, text: "30 Tage im Papierkorb, dann endgültig weg.", ok: "Löschen" });
   if (!ok) return false;
   done?.();
   keep(() => { for (const c of gone) removeChat(c); });
@@ -122,7 +122,7 @@ export function startAuswahl() {
   label = el("p.d-vtitle");
   count = el("p.d-count", { "aria-live": "polite" });
   more = btn("d-round d-more", "ellipsis", "Mehr zur Auswahl", () => moreMenu());
-  head = el("div.d-selhead", {}, count, more, btn("d-round d-done", "checkmark", "Auswahl beenden", endSelect));
+  head = el("div.d-selhead", {}, count, more, btn("d-round d-done", "done", "Auswahl beenden", endSelect));
   d.querySelector(".d-top").append(label, head);
   d.querySelector(".d-bottom").prepend(btn("d-round d-vf", "pin", "Filter", (e) => filterMenu(e.currentTarget)));
   d.querySelector(".d-bottom").append(

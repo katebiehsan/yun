@@ -930,6 +930,9 @@ async def main():
             await pg.eval_on_selector(".d-strash", "e => e.click()"); await pg.wait_for_timeout(300)
             await pg.eval_on_selector(".ask .danger", "e => e.click()"); await pg.wait_for_timeout(600)
             t.ok(await pg.evaluate(zahl) == n - 1 and await pg.evaluate("document.body.classList.contains('drawer-open')"), "Löschen nimmt genau einen Chat, die Leiste bleibt offen")
+            r = await pg.evaluate("""import('/papierkorb.js').then(async (p) => { const hit = (await p.inhalt()).find((x) => x.art === 'chat'); if (!hit) return null;
+                const s = await import('/seitenleiste.js'); await s.restoreChats((await p.entfernen(hit.id)).items); return [hit.items[0].messages.length, document.querySelectorAll('#dList .d-row').length] })""")
+            t.ok(r and r[0] > 0 and r[1] == n, f"Gelöschter Chat liegt im Papierkorb und kommt zurück {r}")
 
             errs = [x for x in errs if "example.com" not in x]   # gewollt: Widget-Test prüft, dass Netz gesperrt ist
             t.ok(not errs, f"keine Konsolenfehler {errs}")

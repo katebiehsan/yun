@@ -2,6 +2,7 @@
 import { swipeRows } from "./wischen.js";
 import { bindHold } from "./chatmenu.js";
 import { delFile } from "./files.js";
+import { wegwerfen, inhalt, chatDateien } from "./papierkorb.js";
 import { MODELS, OLD } from "./models.js";
 import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow, toast } from "./ui.js";
 import { openChats } from "./db.js";
@@ -112,14 +113,14 @@ export function renderList() {
     if (!list.children.length && q) list.append(none("Nichts gefunden"));
   } else {
     const pinned = rows.filter((c) => c.pinned), others = rows.filter((c) => !c.pinned), open = store.get("aql.pins") !== "0" || !!q;
-    label.hidden = !!q && !pinned.length;
+    label.hidden = !pinned.length;
     label.classList.add("fold");
     label.innerHTML = 'Angepinnt<svg class="ic" aria-hidden="true"><use href="#sf-chevron-right"/></svg>';
     label.setAttribute("role", "button"); label.tabIndex = 0; label.setAttribute("aria-expanded", String(open));
     const fold = document.createElement("div"); fold.className = "d-fold"; fold.dataset.open = String(open);
     fold.appendChild(document.createElement("div")).inert = !open;
     for (const c of pinned) fold.firstChild.append(rowOf(c, true));
-    const recent = document.createElement("div"); recent.className = "d-label d-recent";
+    const recent = document.createElement("div"); recent.className = pinned.length ? "d-label d-recent" : "d-label d-recent erst";
     recent.innerHTML = '<span>Zuletzt verwendet</span><button type="button" aria-label="Filter"><svg class="ic" aria-hidden="true"><use href="#sf-filter"/></svg></button>';
     list.append(fold, recent);
     for (const c of others) list.append(rowOf(c));
@@ -241,7 +242,8 @@ function purgeArchive() {
   const old = S.chats.filter((c) => c.archived && !c.temp && !jobs.has(c) && c !== S.cur && Date.now() - (c.archivedAt || c.ts || Date.now()) > days * 864e5);
   if (!old.length) return;
   S.chats = S.chats.filter((c) => !old.includes(c));
-  for (const c of old) { delete S.texts[c.id]; S.vault.remove(c.id, S.chats).catch(() => {}); dropUnused(c.files || []); }
+  for (const c of old) delete S.texts[c.id];
+  trashChats(old);
   keepTexts(); renderList(); S.tabs?.refresh();
 }
 export function archivePage() {
@@ -274,16 +276,31 @@ export function removeChat(c) {
   if (c.temp) { if (c === S.cur) newChat(); return; }
   delete S.texts[c.id]; keepTexts();
   const gone = c.files || [], open = c === S.cur;
-  S.chats = S.chats.filter((x) => x !== c); S.vault.remove(c.id, S.chats).catch(() => warn(SAVE_FAILED));
+  S.chats = S.chats.filter((x) => x !== c); trashChats([c]);
   if (open) newChat(); else renderList();
   dropUnused(gone); S.tabs.refresh();
+}
+/* Erst in den Papierkorb, dann aus dem Speicher: klappt das Ablegen nicht, bleibt der Chat gespeichert */
+function trashChats(list) {
+  const keep = list.filter((c) => c.messages.length);
+  wegwerfen("chat", ...keep.map((c) => [c])).then(
+    () => { for (const c of list) S.vault.remove(c.id, S.chats).catch(() => warn(SAVE_FAILED)); },
+    () => warn(SAVE_FAILED));
+}
+export async function restoreChats(items) {
+  await ready;
+  const back = items.filter((c) => !S.chats.some((x) => x.id === c.id));
+  S.chats.push(...back); S.chats.sort((a, b) => (parseInt(b.id, 36) || b.ts || 0) - (parseInt(a.id, 36) || a.ts || 0));
+  await S.vault.save(back, S.chats).catch(() => warn(SAVE_FAILED));
+  renderList(); S.tabs?.refresh();
 }
 /* Eine Datei verschwindet erst, wenn kein Chat, kein Projekt und kein Entwurf sie mehr nutzt.
    Ist unklar, was gespeichert ist, bleibt sie liegen. */
 export async function dropUnused(ids) {
   await Promise.all([ready, projects.ready]);
   if (!S.vault?.safe || !projects.loaded()) return;
-  const used = new Set([...S.chats.flatMap((c) => c.files || []), ...projects.usedFiles(), ...S.draft.files, ...reading.flatMap((j) => j.files)]);
+  const bin = await inhalt();
+  const used = new Set([...chatDateien(bin), ...S.chats.flatMap((c) => c.files || []), ...projects.usedFiles(), ...S.draft.files, ...reading.flatMap((j) => j.files)]);
   for (const id of ids) if (!used.has(id)) { ocr.get(id)?.ctrl.abort(); recs.delete(id); delFile(id).catch(() => {}); }
 }
 
