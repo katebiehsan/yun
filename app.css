@@ -27,7 +27,7 @@ button,[role="button"]{user-select:none;-webkit-user-select:none;font:inherit;co
 /* Seitenleiste */
 /* Seitenleiste: schwebende, durchsichtige Fläche über dem Chat, ohne Rand (13.12.2026). Geschlossen liegt sie links außerhalb. */
 /* Wie bei Claude: Die Leiste ist der Graphit-Grund selbst, die Seite schiebt sich als Karte nach rechts und gibt sie frei. */
-.drawer{position:absolute;left:0;top:0;bottom:0;z-index:0;width:var(--dw);display:flex;flex-direction:column;padding:max(1.75rem,var(--top)) 1rem max(1.5rem,env(safe-area-inset-bottom,0px)) 1.5rem;background:var(--drawer);visibility:hidden;transition:visibility 0s 250ms}
+.drawer{position:absolute;left:0;top:0;bottom:0;z-index:0;width:var(--dw);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 1rem max(1.5rem,calc(env(safe-area-inset-bottom,0px) - .375rem)) 1rem;background:var(--drawer);visibility:hidden;transition:visibility 0s 250ms}
 body.drawer-open .drawer{visibility:visible;transition-delay:0s}
 /* Die Leiste blendet ein und wächst dabei leicht mit, Seite und Leiste laufen auf derselben Kurve. */
 body:not(.wide) .drawer{opacity:0;transform:scale(.95);transition:transform 350ms var(--ease-drawer),opacity 350ms var(--ease-drawer),visibility 0s 350ms}
@@ -50,7 +50,7 @@ body:not(.wide).drawer-open .main{transform:translateX(var(--dw));touch-action:n
 .d-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .d-list .d-label{padding-left:.5rem}
 /* Zeilen wie in der Vorlage: 48pt Raster, neutrale Grautöne */
-.drawer .d-label{color:var(--text-2);font-weight:500}
+.drawer .d-label{color:var(--text-2);font-weight:500;font-size:.9rem;padding-top:1.625rem;padding-bottom:.875rem}
 .drawer .d-list .d-label{padding-top:2rem;padding-bottom:.75rem}
 .drawer .d-row{min-height:3rem;padding:.375rem .5rem;gap:1rem;color:var(--ink);border:solid transparent;border-width:.125rem 0;background-clip:padding-box}
 .drawer .d-row[aria-current="true"],.drawer .d-row:active{background-color:rgba(255,255,255,.1)}
@@ -609,7 +609,7 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .box.tall #input{padding:.5rem .625rem .25rem}
 .d-top{justify-content:flex-start;padding:0 .5rem}
 .d-name{color:var(--ink)}
-.d-name svg{display:block;width:4.5rem;height:auto}
+.d-name svg{display:block;width:2.75rem;height:auto}
 .d-bottom{gap:.75rem;padding:.75rem .5rem 0}
 .d-search{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;padding:0 1rem}
 .d-search .ic{flex:none;width:1rem;height:1rem;color:var(--text-2);--ic-b:1}
