@@ -609,7 +609,7 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 .box.tall #input{padding:.5rem .625rem .25rem}
 .d-top{justify-content:flex-start;padding:0 .5rem}
 .d-name{color:var(--ink)}
-.d-name svg{display:block;width:2.3125rem;height:auto}
+.d-name svg{display:block;width:4.5rem;height:auto}
 .d-bottom{gap:.75rem;padding:.75rem .5rem 0}
 .d-search{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;padding:0 1rem}
 .d-search .ic{flex:none;width:1rem;height:1rem;color:var(--text-2);--ic-b:1}
@@ -706,13 +706,6 @@ body.temp #ghostBtn .x{opacity:1;transition:opacity 160ms ease 60ms}
 #form .box.rec.sending .wavebar{display:none}
 #form .box.rec.sending .wavetxt{display:block;align-self:center;justify-self:center;font-size:.8125rem;color:rgba(239,239,239,.6);animation:chipIn 200ms var(--ease-out) both}
 .cwrap:has(.box.rec) #dict{display:none}
-/* Denkt nach, „Tausch“: die zwei Striche aus 云, fein und klein; der kurze wird lang, der lange kurz */
-.think2{position:relative;width:14px;height:14px;flex:none}
-.think2 b{position:absolute;left:0;top:4px;width:14px;height:1.25px;border-radius:1px;background:var(--mark);opacity:.85;animation:tauschA 2.6s cubic-bezier(.6,0,.2,1) infinite}
-.think2 b+b{top:9px;animation-name:tauschB}
-@keyframes tauschA{0%,14%,100%{transform:scaleX(.5)}50%,64%{transform:none}}
-@keyframes tauschB{0%,14%,100%{transform:none}50%,64%{transform:scaleX(.5)}}
-@media (prefers-reduced-motion:reduce){.think2 b{animation:none}.think2 b:first-child{transform:scaleX(.5)}}
 /* nur ein Schritt: nichts aufzuklappen, sonst stünde dasselbe zweimal da */
 .steps.solo summary{cursor:default}.steps.solo summary::after{visibility:hidden}.steps.solo .rows{display:none}
 #form .box.rec.sending .mic .mic-ln{opacity:0}
