@@ -1,6 +1,6 @@
 /* Yún: Eingabefeld (Größe, Tastatur, Entwürfe, Warteschlange, Slash-Liste, Bearbeiten, Kürzel) */
 import { zeigeNotizen } from "./leiste.js";
-import { MODELS, SHOWN } from "./models.js";
+import { MODELS, SHOWN, keyOf } from "./models.js";
 import { pageOpen, el, icon } from "./ui.js";
 import { copyText } from "./artifacts.js";
 import { $, chat, input, send, store, calm, toBottom, S } from "./state.js";
@@ -87,7 +87,7 @@ export function drain(c) {
   list.paused = false; list.now = false;
   /* Alles Wartende geht zusammen los, in deiner Reihenfolge; Modell und Aufwand der zuletzt abgeschickten Nachricht gelten */
   const all = list.items.splice(0);
-  const it = { q: all.map((x) => x.q).join("\n\n"), cfg: all[all.length - 1].cfg, count: all.length };
+  const it = { q: all.map((x) => x.q).join("\n\n"), cfg: { ...all[all.length - 1].cfg, choice: keyOf(all[all.length - 1].cfg.choice) }, count: all.length };
   keepQueue(); renderQueue();
   onSubmit(null, it);
 }

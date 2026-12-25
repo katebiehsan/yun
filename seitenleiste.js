@@ -1,7 +1,7 @@
 /* Yún: Seitenleiste und Chat-Verlauf (Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito) */
 import { swipeRows } from "./wischen.js";
 import { delFile } from "./files.js";
-import { MODELS } from "./models.js";
+import { MODELS, OLD } from "./models.js";
 import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow, toast } from "./ui.js";
 import { openChats } from "./db.js";
 import { workerOn } from "./worker.js";
@@ -120,7 +120,7 @@ function togglePins() {
 /* Modellwechsel: leise Zeile vor der ersten Frage an das neue Modell ("Kimi statt DeepSeek") */
 export function modelOf(m) {
   if (m.model) return m.model;
-  return Object.keys(MODELS).find((k) => m.meta?.startsWith(MODELS[k].name)) || "";
+  return Object.keys(MODELS).find((k) => m.meta?.startsWith(MODELS[k].name)) || Object.keys(OLD).find((k) => m.meta?.startsWith(OLD[k])) || "";
 }
 /* Hinweiszeilen im Chat wie in Claude: "Chat komprimiert" zwischen zwei feinen Linien, Modellwechsel als leiser, mittiger Text */
 function noteLine(cls, html) {
@@ -129,7 +129,7 @@ function noteLine(cls, html) {
   n.innerHTML = cls === "sq" ? `<i></i><span>${html}</span><i></i>` : `<span>${html}</span>`;
   return n;
 }
-const label = (k) => { const m = MODELS[k]; return m ? `${m.short}${m.ver ? " " + m.ver : ""}` : k; };
+const label = (k) => { const m = MODELS[k]; return m ? `${m.short}${m.ver ? " " + m.ver : ""}` : OLD[k] || k; };
 export const switchLine = (now) => noteLine("wechsel", `Zu ${esc(label(now))} gewechselt`);
 export const squeezeLine = () => noteLine("sq", "Chat komprimiert");
 const FIRST = 12;
