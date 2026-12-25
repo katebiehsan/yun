@@ -36,8 +36,8 @@ export function createProjects(app) {
   }
   const complain = (e) => { const f = document.querySelector("#pBody .state"); if (f) f.textContent = `Nicht gespeichert: ${e.message}`; };
 
-  async function create(name) {
-    const p = { id: newId("p"), name, instruction: "", files: [], sums: [], ts: Date.now() };
+  async function create(name, instruction = "") {
+    const p = { id: newId("p"), name, instruction, files: [], sums: [], ts: Date.now() };
     await commit([...all, p]);
     return p;
   }
@@ -119,16 +119,22 @@ export function createProjects(app) {
     return [bar, hits, ...lists];
   }
   function showNew(done, back) {
-    let name = "";
+    let name = "", goal = "", busy = false;
     const state = foot("");
     state.classList.add("state");
+    const ok = el("button.circle.pok", { type: "button", "aria-label": "Projekt anlegen", disabled: true, html: icon("checkmark") });
     const make = async () => {
-      if (!name.trim()) { state.textContent = "Gib dem Projekt einen Namen."; return; }
-      try { done(await create(name.trim().slice(0, 40))); } catch (e) { complain(e); }
+      if (!name.trim() || busy) return;
+      busy = true;
+      try { done(await create(name.trim().slice(0, 40), goal.trim())); } catch (e) { busy = false; complain(e); }
     };
-    const f = field({ placeholder: "Name", max: 40, onInput: (v) => (name = v) });
+    ok.addEventListener("click", make);
+    const f = field({ placeholder: "Projekt benennen", label: "Name", max: 40, onInput: (v) => { name = v; ok.disabled = !v.trim(); } });
+    const g = field({ placeholder: "Projekt, Ziele oder Thema beschreiben", label: "Ziel", max: 4000, onInput: (v) => (goal = v) });
     f.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
-    openPage("Neues Projekt", [group(f), group(row({ lead: "checkmark-circle", title: "Projekt anlegen", cls: "act", onClick: make })), state], { back });
+    g.input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
+    openPage("Projekt erstellen", [el("p.plabel", { text: "Woran arbeitest du?" }), group(f), el("p.plabel", { text: "Was möchtest du erreichen?" }), group(g), state], { back, actions: [ok] });
+    const x = document.getElementById("pX"); x.querySelector("use").setAttribute("href", "#sf-xmark"); x.setAttribute("aria-label", "Schließen");   /* wie in Claude: X statt Pfeil */
     f.input.focus();
   }
 
@@ -185,7 +191,7 @@ export function createProjects(app) {
       recap ? group(row({ lead: "puzzlepiece-extension", title: "Nachbereiten", cls: "act", onClick: () => { closePage(); app.start(id, recap.id); } })) : null,
       ...(p.uni ? app.extra?.(p, () => showProject(id)) || [] : []),
       chats.length ? heading("Chats") : null,
-      chats.length ? group(...chats.map((c) => { const b = row({ lead: "message", title: c.title, cls: "prow", onClick: () => { closePage(); app.openChat(c.id); } }); if (c.ts) b.append(el("em.when", { text: ago(c.ts) })); return b; })) : null,
+      chats.length ? group(...chats.map((c) => { const b = row({ lead: "message", title: c.title, cls: "prow", onClick: () => { closePage(); app.openChat(c.id); } }); if (c.ts) b.append(el("em.when", { text: ago(c.ts) })); b.dataset.chat = c.id; return b; })) : null,
       chats.length ? null : emptyState("bubble-left-and-bubble-right", "Frag Yún alles", `Chats in diesem ${wordOf(p)} stehen hier.`),
     ], { inline: true, back: fromChat === p.id ? () => { fromChat = null; } : homeOf(p), still, actions: headActions(p), fab: { label: "Neuer Chat", onClick: () => { closePage(); app.start(id); } } });
   }

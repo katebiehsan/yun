@@ -207,3 +207,22 @@ export function askText({ title, text, value = "", ok = "Speichern", max = 120 }
     requestAnimationFrame(() => { layer.classList.add("on"); input.focus(); input.select(); });
   });
 }
+/* Rückfrage in der Mitte wie in Claude: Abbrechen und die Aktion in Rot */
+export function askConfirm({ title, text, ok }) {
+  return new Promise((resolve) => {
+    const cancel = el("button", { type: "button", class: "ghost", text: "Abbrechen" }), yes = el("button", { type: "button", class: "danger", text: ok });
+    const card = el("div.ask.mid", { role: "alertdialog", "aria-modal": "true", "aria-label": title }, el("h2", { text: title }), el("p", { text }), el("div.ask-b", {}, cancel, yes));
+    const layer = el("div.askl", {}, card);
+    let done = false;
+    const key = (e) => { if (e.key === "Escape") finish(false); };
+    const finish = (v) => {
+      if (done) return; done = true; document.removeEventListener("keydown", key);
+      layer.classList.remove("on"); setTimeout(() => layer.remove(), calm() ? 0 : 200); resolve(v);
+    };
+    document.addEventListener("keydown", key);
+    cancel.addEventListener("click", () => finish(false)); yes.addEventListener("click", () => finish(true));
+    layer.addEventListener("pointerdown", (e) => { if (!card.contains(e.target)) { e.preventDefault(); finish(false); } });
+    document.body.append(layer);
+    requestAnimationFrame(() => layer.classList.add("on"));
+  });
+}

@@ -263,6 +263,7 @@ function paint(el, text, th) {
 export const jobs = new Map();              /* Chat → laufende Antwort */
 export function setBusy() {
   S.busy = !!S.cur && jobs.has(S.cur);
+  renderList();   /* Ladekreis in der Chatliste */
   markSend();
   syncSend(); keepAwake(); syncUpd();
 }

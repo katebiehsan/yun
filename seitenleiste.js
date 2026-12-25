@@ -1,5 +1,6 @@
 /* Yún: Seitenleiste und Chat-Verlauf (Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito) */
 import { swipeRows } from "./wischen.js";
+import { bindHold } from "./chatmenu.js";
 import { delFile } from "./files.js";
 import { MODELS, OLD } from "./models.js";
 import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow, toast } from "./ui.js";
@@ -14,6 +15,7 @@ import { keepTexts, saveText, loadText } from "./eingabe.js";
 import { recs, reading, ocr, renderFiles, adoptFiles, showSent } from "./anhaenge.js";
 import { projects } from "./dienste.js";
 import { isWide, openSide } from "./breit.js";
+import { leiste, startAuswahl, startSelect, toggleSel, filterMenu, paintSel, resetLeiste, askDelete } from "./auswahl.js";
 
 /* Alles, was Chats liest oder schreibt, wartet auf "ready" */
 export const ready = openChats().then((v) => {
@@ -78,36 +80,52 @@ export function markSeen() {
 let listSig = "";
 export function renderList() {
   $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread === true && !c.archived && !c.temp));
-  const q = $("dQuery").value.trim().toLowerCase(), list = $("dList");
-  const rows = S.chats.filter((c) => !c.archived && (c.messages.length || (S.cur && S.cur.id === c.id))).filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)));
+  const q = $("dQuery").value.trim().toLowerCase(), list = $("dList"), view = leiste.view;
+  const hit = (c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q));
+  let rows = S.chats.filter((c) => !!c.archived === (view === "arch") && (c.messages.length || (S.cur && S.cur.id === c.id))).filter(hit);
+  if (view === "pins") rows = rows.filter((c) => c.pinned);
+  if (view === "arch") rows.sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+  const pinProj = view === "pins" && projects ? projects.recent(99).filter((p) => p.pinned && p.name.toLowerCase().includes(q)) : [];
   const homeName = (c) => (c.project && projects?.get(c.project)?.name) || "";
-  const sig = JSON.stringify([q, S.cur?.id, store.get("aql.pins"), rows.map((c) => [c.id, c.title, !!c.pinned, !!c.unread, homeName(c)])]);
+  const sig = JSON.stringify([view, q, S.cur?.id, store.get("aql.pins"), pinProj.map((p) => [p.id, p.name]), rows.map((c) => [c.id, c.title, !!c.pinned, !!c.unread, jobs.has(c), homeName(c)])]);
   if (sig === listSig && !list.querySelector(".swa,.swr")) return;
   listSig = sig;
-  list.innerHTML = rows.length ? "" : `<p class="d-none">${q ? "Nichts gefunden" : "Noch keine Chats"}</p>`;
-  /* Angepinnte stehen oben, unter eigener Überschrift */
-  const pinned = rows.filter((c) => c.pinned), others = rows.filter((c) => !c.pinned);
-  const label = $("dLabel"), open = store.get("aql.pins") !== "0" || !!q;
-  label.classList.toggle("fold", !!pinned.length);
-  if (pinned.length) { label.innerHTML = 'Angepinnt<svg class="ic" aria-hidden="true"><use href="#sf-chevron-right"/></svg>'; label.setAttribute("role", "button"); label.tabIndex = 0; label.setAttribute("aria-expanded", String(open)); }
-  else { label.textContent = "Zuletzt verwendet"; for (const a of ["role", "tabindex", "aria-expanded"]) label.removeAttribute(a); }
-  let fold = null;
-  if (pinned.length) {
-    fold = document.createElement("div"); fold.className = "d-fold"; fold.dataset.open = String(open);
-    fold.appendChild(document.createElement("div")).inert = !open;
-    list.appendChild(fold);
-  }
-  const rest = document.createDocumentFragment();
-  for (const c of [...pinned, ...others]) {
-    if (pinned.length && c === others[0]) rest.append(Object.assign(document.createElement("p"), { className: "d-label", textContent: "Zuletzt verwendet" }));
+  list.innerHTML = "";
+  const rowOf = (c, lead) => {
     const b = document.createElement("button");
     b.className = "d-row"; b.dataset.id = c.id;
     if (S.cur && S.cur.id === c.id) b.setAttribute("aria-current", "true");
     const home = homeName(c);
-    b.innerHTML = `<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`Projekt ${home}`)}"><use href="#sf-square-stack"/></svg>` : ""}${c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
-    (c.pinned ? fold.firstChild : rest).appendChild(b);
+    b.innerHTML = `${lead ? '<svg class="ic d-lead" aria-hidden="true"><use href="#sf-bubble"/></svg>' : ""}<span>${esc(c.title)}</span>${home ? `<svg class="ic d-proj" role="img" aria-label="${esc(`Projekt ${home}`)}"><use href="#sf-square-stack"/></svg>` : ""}${jobs.has(c) ? '<i class="d-run" role="img" aria-label="Antwortet gerade"></i>' : c.unread ? '<i class="d-dot" role="img" aria-label="Ungelesen"></i>' : ""}`;
+    return b;
+  };
+  const none = (text) => Object.assign(document.createElement("p"), { className: "d-none", textContent: text });
+  const label = $("dLabel");
+  label.hidden = !!view;
+  if (view) {
+    for (const c of rows) list.append(rowOf(c, view === "pins"));
+    for (const p of pinProj) {
+      const b = document.createElement("button"); b.className = "d-row"; b.dataset.pid = p.id;
+      b.innerHTML = `<svg class="ic d-lead" aria-hidden="true"><use href="#sf-square-stack"/></svg><span>${esc(p.name)}</span>`;
+      list.append(b);
+    }
+    if (!list.children.length && q) list.append(none("Nichts gefunden"));
+  } else {
+    const pinned = rows.filter((c) => c.pinned), others = rows.filter((c) => !c.pinned), open = store.get("aql.pins") !== "0" || !!q;
+    label.hidden = !!q && !pinned.length;
+    label.classList.add("fold");
+    label.innerHTML = 'Angepinnt<svg class="ic" aria-hidden="true"><use href="#sf-chevron-right"/></svg>';
+    label.setAttribute("role", "button"); label.tabIndex = 0; label.setAttribute("aria-expanded", String(open));
+    const fold = document.createElement("div"); fold.className = "d-fold"; fold.dataset.open = String(open);
+    fold.appendChild(document.createElement("div")).inert = !open;
+    for (const c of pinned) fold.firstChild.append(rowOf(c, true));
+    const recent = document.createElement("div"); recent.className = "d-label d-recent";
+    recent.innerHTML = '<span>Zuletzt verwendet</span><button type="button" aria-label="Filter"><svg class="ic" aria-hidden="true"><use href="#sf-filter"/></svg></button>';
+    list.append(fold, recent);
+    for (const c of others) list.append(rowOf(c));
+    if (!rows.length) list.append(none(q ? "Nichts gefunden" : "Noch keine Chats"));
   }
-  list.append(rest);
+  paintSel();
 }
 /* Angepinnt: Tipp auf die Überschrift klappt die Liste ein und aus, der Zustand bleibt */
 function togglePins() {
@@ -158,6 +176,7 @@ function drawMsgs(c, from, to) {
 }
 export function openChat(id) {
   const c = S.chats.find((x) => x.id === id); if (!c) return;
+  resetLeiste();
   saveText();
   const prev = S.cur;
   S.cur = c;
@@ -197,6 +216,7 @@ export function openChat(id) {
 export function newChat() {
   saveText();
   const prev = S.cur;
+  resetLeiste();
   S.cur = null; S.draft = { files: [] }; S.temp = false;
   stopSpeaking();
   S.tabs?.show("chat");
@@ -271,7 +291,7 @@ export async function dropUnused(ids) {
 export const isDrawer = () => document.body.classList.contains("drawer-open");
 export function setDrawer(on) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
-  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); }
+  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); } else resetLeiste();
 }
 /* Tempo beim Loslassen: gezählt werden die letzten 100 ms. Über die ganze Geste gemittelt ging ein langsamer Anfang mit
    schnellem Schluss nicht als Schnipsen durch. */
@@ -310,17 +330,30 @@ export function startSeitenleiste() {
   $("newBtn").addEventListener("click", newChat);
   $("delChat").addEventListener("click", () => {
     if (!S.cur || S.busy) return;
-    setMenu(false); removeChat(S.cur);
+    setMenu(false); askDelete([S.cur]);
   });
+  $("mNew").addEventListener("click", () => { setMenu(false); newChat(); });
+  startAuswahl();
   $("menuBtn").addEventListener("click", () => setDrawer(!isDrawer()));
-  $("dList").addEventListener("click", (e) => { const b = e.target.closest(".d-row"); if (b) openChat(b.dataset.id); });   /* ein Lauscher statt einem je Zeile */
+  $("dList").addEventListener("click", (e) => {   /* ein Lauscher statt einem je Zeile */
+    const f = e.target.closest(".d-recent button");
+    if (f) { if (!leiste.sel) filterMenu(f); return; }
+    const b = e.target.closest(".d-row");
+    if (!b) return;
+    if (b.dataset.pid) { setDrawer(false); projects.showProject(b.dataset.pid); }
+    else if (leiste.sel) toggleSel(b.dataset.id);
+    else openChat(b.dataset.id);
+  });
+  /* Halten (mit Maus: Rechtsklick) startet die Auswahl mit diesem Chat */
+  bindHold($("dList"), ".d-row[data-id]", (b) => { if (leiste.sel) return false; startSelect(b.dataset.id); return true; });
   /* Die Suche geht durch alle Nachrichten: erst, wenn du kurz innehältst */
   let suche = 0;
   $("dQuery").addEventListener("input", () => { clearTimeout(suche); suche = setTimeout(renderList, S.chats.length > 60 ? 140 : 0); });
   /* Wischen an Chats in der Leiste: Archivieren und Anpinnen wie in der Claude-App */
   swipeRows($("dList"), { rowSel: ".d-row", actions: (r) => {
     const c = S.chats.find((x) => x.id === r.dataset.id);
-    if (!c || c.temp) return null;
+    if (!c || c.temp || leiste.sel) return null;
+    if (c.archived) return [{ icon: "arrow-uturn-backward", title: "Zurückholen", run: () => archiveChat(c, false) }];
     return [
       { icon: "archivebox", title: "Archivieren", run: () => { archiveChat(c, true); toast("Chat archiviert", { action: "Rückgängig", onAction: () => archiveChat(c, false) }); } },
       { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },

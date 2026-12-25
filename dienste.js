@@ -11,13 +11,14 @@ import { createTabs } from "./views.js";
 import { createTableiste } from "./tableiste.js";
 import { createArtifacts } from "./artifacts.js";
 import { createDictation } from "./voice.js";
-import { createChatMenu } from "./chatmenu.js";
+import { createChatMenu, bindHold } from "./chatmenu.js";
+import { projectSheet, askDelete } from "./auswahl.js";
 import { createKalender } from "./kalender.js";
 import { createKartei } from "./kartei.js";
 import { createTag, startTimer } from "./tag.js";
-import { openPage, row, group } from "./ui.js";
+import { openPage, row, group, toast } from "./ui.js";
 import { $, input, send, memory, S } from "./state.js";
-import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, removeChat, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
+import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
 import { box, setInput, markHas } from "./eingabe.js";
@@ -121,19 +122,20 @@ export function startDienste() {
   $("projectsBtn").addEventListener("click", () => { setSheet(false); setDrawer(false); projects.showList(); });
   $("memoryBtn").addEventListener("click", () => { setSheet(false); memory.showPage(toSettings); });
   $("archiveBtn").addEventListener("click", () => { setSheet(false); archivePage(); });
+  /* Nach einer Aktion die offene Projektseite neu zeichnen */
+  const again = () => { if (document.body.classList.contains("psheet-open") && document.body.dataset.pid) projects.showProject(document.body.dataset.pid, { still: true }); };
   cmenu = createChatMenu({
-    list: $("dList"), render, busy: (c) => jobs.has(c),
+    render, busy: (c) => jobs.has(c),
     get: (id) => S.chats.find((c) => c.id === id),
     pin: (c) => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); },
     unread: (c) => { if (c.unread) delete c.unread; else c.unread = true; persist(c); renderList(); },
-    archive: (c) => archiveChat(c, true),
-    rename: (c, title) => { c.title = title; persist(c); renderList(); S.tabs.refresh(); },
-    /* Im Chat, aus dem gelöscht wird, bleibt die Liste offen */
-    remove: (c) => { removeChat(c); setDrawer(true); },
-    projects: () => projects.list(),
-    setProject: chatProject,
-    newProject: (done, back) => projects.createFor(done, back),
+    archive: (c) => { archiveChat(c, true); again(); },
+    rename: (c, title) => { c.title = title; persist(c); renderList(); S.tabs.refresh(); again(); },
+    assign: (c) => { const pid = $("psheet").classList.contains("inline") && document.body.classList.contains("psheet-open") && document.body.dataset.pid; projectSheet([c], null, pid ? () => projects.showProject(pid) : null); },
+    unassign: (c) => { chatProject(c, null); persist(c); again(); toast("Aus Projekt entfernt"); },
+    remove: async (c) => { if (await askDelete([c])) again(); },
   });
+  bindHold($("pBody"), ".opt[data-chat]", (b) => { cmenu.open(b.dataset.chat); return true; });
   dictation = createDictation({
     button: $("micBtn"), host: $("dict"), canvas: $("wave"), key: getKey, cents,
     submit: () => { if (!S.busy) $("form").requestSubmit(); },
