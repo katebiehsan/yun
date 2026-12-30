@@ -94,10 +94,15 @@ export function zeigeStaerke({ host, knopf, stufen, jetzt, name, vorgabe, wahl, 
   /* Tipp daneben schließt und löst sonst nichts aus */
   const daneben = (e) => {
     if (box.contains(e.target)) return;
-    e.preventDefault(); e.stopPropagation(); api.zu();
-    const schluck = (k) => { k.preventDefault(); k.stopPropagation(); };
-    for (const a of ["click", "mousedown"]) document.addEventListener(a, schluck, { capture: true, once: true });
-    setTimeout(() => { for (const a of ["click", "mousedown"]) document.removeEventListener(a, schluck, true); }, 400);
+    e.stopPropagation(); api.zu();
+    /* touchend und mousedown statt pointerdown abfangen: nur so behält das Feld unter iOS den Fokus */
+    const arten = ["touchend", "mousedown", "click"], schluck = (k) => { if (k.cancelable) k.preventDefault(); k.stopPropagation(); };
+    for (const a of arten) document.addEventListener(a, schluck, { capture: true, once: true, passive: false });
+    const fertig = () => {
+      for (const a of ["pointerup", "pointercancel"]) document.removeEventListener(a, fertig, true);
+      setTimeout(() => { for (const a of arten) document.removeEventListener(a, schluck, true); }, 400);
+    };
+    for (const a of ["pointerup", "pointercancel"]) document.addEventListener(a, fertig, true);
   };
   const taste = (e) => { if (e.key === "Escape") { e.stopPropagation(); api.zu(); } };
   setTimeout(() => { if (offen === api) document.addEventListener("pointerdown", daneben, true); }, 0);

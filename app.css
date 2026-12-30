@@ -167,8 +167,8 @@ body.temp .empty svg{opacity:0}
 .thinking svg{width:1.25rem;height:1.25rem;fill:var(--mark);overflow:visible}
 /* Vier Tropfen (denken.js): Größe über font-size, die Bewegung liegt in den Animationen. u = Lichtseite, wird nach hinten schwächer */
 .denk{position:relative;display:block;flex:none;width:1em;height:1em;font-size:1.375rem;line-height:0}
-.denk i{position:absolute;left:43%;top:35%;width:14%;height:30%;border-radius:99px;overflow:hidden;background:#34454c;opacity:0;will-change:transform,opacity}
-.denk u{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#d3e8f0,#8DB4C4 48%,#6a93a4);will-change:opacity}
+.denk i{position:absolute;left:43%;top:35%;width:14%;height:30%;border-radius:99px;overflow:hidden;background:#3b474d;opacity:0;will-change:transform,opacity}
+.denk u{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#fff,#e2eef4 48%,#aec4ce);will-change:opacity}
 .denk-ende{display:block;height:2.25rem;overflow:hidden}.denk-ende.inzeile{flex:none;width:1.375rem;height:1.375rem}
 .thinking path,.thinking circle{transform-box:fill-box;transform-origin:center}
 @keyframes shim{to{background-position:0 0}}
