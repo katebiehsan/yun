@@ -1786,9 +1786,3 @@ html:not(.kb) body:not(.wide) .yu-dock{bottom:calc(var(--nav) + var(--tb))}
 html:not(.kb) body:not(.wide):not(.typing) .composer{--rand:max(1.5625rem,calc((100% - 48rem)/2));padding-left:var(--rand);padding-right:var(--rand)}
 html:not(.kb) body:not(.wide) :is(.vadd,.yu-dock){--rand:max(1.5625rem,calc((100% - 48rem)/2));left:var(--rand);right:var(--rand)}
 #form .box:not(.tall){min-height:3.25rem;justify-content:center}
-/* 6.6 · Yǔ: Regenblau hinter der Figur. Ganz oben Graphit, damit an der Statusleiste keine Kante entsteht; der Kopf zeigt denselben Verlauf und blendet den Verlauf der Nachrichten aus */
-body[data-tab="yu"]:not(.wide){--regen:linear-gradient(#191919,#234252 5rem,#272f45 13rem,#191919 29rem) top/100% 29rem no-repeat}
-body[data-tab="yu"]:not(.wide) .main{background:var(--regen),var(--page)}
-body[data-tab="yu"]:not(.wide) .fade{display:none}
-body[data-tab="yu"]:not(.wide) .yu-kopf::before{background:var(--regen);-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
-body[data-tab="yu"]:not(.wide):not(.drawer-open) .main{border-radius:0}
