@@ -17,7 +17,7 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["fuenf", "Wolke"], ["rund", "Runde Wolke"], ["kumulus", "Kumulus"], ["locke", "Locke"], ["schweif", "Schweif"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
+const FIGUREN = [["fuenf", "Wolke"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
 const FRUEHER = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
 /* 7.1: einmal auf die Wolke mit fünf Lappen umstellen, danach gilt deine Wahl */
 if (!store.get("yun.figur71")) { store.set("yun.figur71", "1"); store.set(FIGUR, "fuenf"); }
@@ -73,15 +73,6 @@ export function createYu(app) {
   }, { passive: true, capture: true });
   const laeuft = () => stand.agenten.filter((a) => a.state !== "ruht").length;
   const ungelesen = () => stand.agenten.filter((a) => a.neu);
-
-  /* Auch das kleine Symbol in der Tableiste lebt: es blinzelt ab und zu, jedes dritte Mal zwinkert es. Nur solange du hier bist */
-  let wimpern = 0, runde = 0;
-  function blinzle() {
-    clearTimeout(wimpern); wimpern = setTimeout(blinzle, 4500 + Math.random() * 4500);
-    if (!sichtbar() || calm()) return;
-    const zu = ++runde % 3 ? [".auge", 170] : [".auge.r", 380];
-    for (const n of document.querySelectorAll(`#tabs [data-tab="yu"] ${zu[0]}`)) n.animate([{ transform: "none" }, { transform: "scaleY(.1)", offset: .35 }, { transform: "scaleY(.1)", offset: .65 }, { transform: "none" }], { duration: zu[1], easing: "ease-in-out" });
-  }
 
   /* ---------- Daten ---------- */
   function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); document.querySelector('#tabs [data-tab="yu"] .ti')?.classList.toggle("arb", laeuft() > 0); arbeitet("yu", laeuft() > 0); }
@@ -210,7 +201,7 @@ export function createYu(app) {
   const begruessung = () => [el("div.yc.yu", {}, el("div.yc-b", { text: `Hallo, ich bin ${NAME}. Gib mir eine Aufgabe, ich arbeite weiter, während du weg bist, und melde mich, sobald etwas fertig ist.` })), el("div.yc.yu.zu", {}, el("div.yc-b", { text: "Zum Beispiel:" })),
     el("div.yc-bsp", {}, ...BEISPIELE.map((t) => el("button", { type: "button", text: t, onclick: () => { ein.value = t; ein.focus({ preventScroll: true }); passt(); } })))];
   async function nodes() {
-    await laden(); if (!wimpern) blinzle();
+    await laden();
     if (!cv) flaeche();
     bild = ""; const neues = ungelesen().length > 0;
     figur(erst).then(() => { erst = false; });

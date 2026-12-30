@@ -327,16 +327,14 @@ export function tempo() {
 let md = null;
 const drawer = document.getElementById("drawer");
 const schleier = document.getElementById("schleier");
-/* Die Seite bleibt stehen und verschwimmt, die Leiste gleitet mit dem Finger darüber (Aufnahme vom 30.12.2026). Bewegt werden nur
-   Deckkraft und transform: der Weichzeichner selbst ist immer gleich stark und wird nur ein- und ausgeblendet, so rechnet der Browser unterwegs kein Layout.
+/* Die Seite bleibt stehen und verblasst, die Leiste liegt als feste Fläche darüber und folgt dem Finger 1:1. Bewegt werden nur
+   Deckkraft und transform, so rechnet der Browser unterwegs kein Layout.
    Ohne Wert gilt wieder die CSS-Regel. */
 function ziehen(x, w) {
   const an = x !== undefined, t = an ? Math.max(0, Math.min(1, x / w)) : 0;
   for (const n of [drawer, schleier]) { n.style.transition = an ? "none" : ""; n.style.visibility = an ? "visible" : ""; }
-  schleier.classList.toggle("zieht", an);
-  schleier.style.opacity = an ? Math.min(1, t * 4).toFixed(3) : ""; if (an) schleier.style.setProperty("--t", t.toFixed(3));
-  drawer.style.opacity = an ? Math.min(1, t * 1.5).toFixed(3) : "";
-  drawer.style.transform = an ? `translate3d(${((t - 1) * w * .6).toFixed(1)}px,0,0)` : "";
+  schleier.style.opacity = an ? t.toFixed(3) : "";
+  drawer.style.transform = an ? `translate3d(${((t - 1) * w).toFixed(1)}px,0,0)` : "";
 }
 /* Schließen: nach links wischen, überall außer auf einem Chat (dort gehört das Wischen seinen Knöpfen), oder neben die Leiste tippen */
 function griffZu() {
@@ -352,7 +350,7 @@ function griffZu() {
       if (dx > 0 || Math.abs(dy) > Math.abs(dx)) { md = null; return; }
       md.zieht = true; md.x = e.clientX; return;
     }
-    md.dx = Math.min(0, dx); md.v.add(md.dx); ziehen(md.w + md.dx * 1.15, md.w);
+    md.dx = Math.min(0, dx); md.v.add(md.dx); ziehen(md.w + md.dx, md.w);
   };
   const ende = (e) => {
     if (!md || e.pointerId !== md.id) return;

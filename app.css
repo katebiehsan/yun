@@ -1616,7 +1616,7 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .tabbar button[hidden],.s-row[hidden]{display:none}
 .ti .a{fill:none;stroke:currentColor;stroke-width:var(--sw);stroke-linecap:round;stroke-linejoin:round}
 .ti .wesen{transform-box:view-box;transform-origin:12px 19px}
-.ti .a.auge{stroke-width:2.7}[data-tab="yu"][aria-current] .ti .a{stroke:#3a5c72}
+.ti .a.auge{stroke-width:2.7}[data-tab="yu"][aria-current] .ti .a{stroke:#191919}
 /* Ein Agent arbeitet: der Blick der Wolke wandert */
 .ti.arb .blick{animation:schau 2.6s cubic-bezier(.5,0,.2,1) infinite}
 @keyframes schau{0%,18%{transform:none}30%,48%{transform:translate(1.5px,-.4px)}62%,82%{transform:translate(-1.5px,-.4px)}96%,100%{transform:none}}
@@ -1850,22 +1850,20 @@ body.psheet-open #psheet.blatt{transform:none;transition:transform 380ms cubic-b
 #psheet.blatt .opt .ic{transition:opacity 160ms ease,transform 260ms cubic-bezier(.3,1.5,.5,1)}
 #psheet.blatt .opt[aria-pressed="false"] .ic{transform:scale(.4)}
 
-/* Seitenleiste am iPhone: die Seite bleibt stehen und verschwimmt, die Leiste gleitet von links darüber */
-/* Erst verschwimmt die Seite (schnell), dann dunkelt sie ab: so steht nie scharfer Text hinter dem Menü */
-.schleier{position:fixed;inset:0;z-index:2;opacity:0;visibility:hidden;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transition:opacity 160ms ease 140ms,visibility 0s 300ms;touch-action:none}
-.schleier::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgb(var(--page-rgb) / .95) 45%,rgb(var(--page-rgb) / .72));opacity:0;transition:opacity 260ms ease}
+/* Seitenleiste am iPhone: eine feste Fläche in Graphit gleitet mit dem Finger über die Seite. Die Seite bleibt stehen und verblasst zum Seitenton,
+   ohne Weichzeichner: der machte aus Knöpfen helle Flecken, die an Status- und Browserleiste abgeschnitten waren */
+.schleier{position:fixed;inset:0;z-index:2;opacity:0;visibility:hidden;background:rgb(var(--page-rgb) / .72);transition:opacity 380ms var(--ease-drawer),visibility 0s 380ms;touch-action:none}
 html.voll .schleier{bottom:auto;height:100vh}
 body.wide .schleier{display:none}
-body:not(.wide).drawer-open .schleier{opacity:1;visibility:visible;transition:opacity 120ms ease,visibility 0s}
-body:not(.wide).drawer-open .schleier::before{opacity:1}
-.schleier.zieht::before,body:not(.wide).drawer-open .schleier.zieht::before{opacity:var(--t);transition:none}
-body:not(.wide) .drawer{z-index:3;background:none;opacity:0;transform:translate3d(-4.5rem,0,0);transition:transform 380ms var(--ease-drawer),opacity 240ms ease,visibility 0s 380ms}
-body:not(.wide).drawer-open .drawer{opacity:1;transform:none;transition-delay:0s}
+body:not(.wide).drawer-open .schleier{opacity:1;visibility:visible;transition-delay:0s}
+body:not(.wide) .drawer{z-index:3;opacity:1;transform:translate3d(-100%,0,0);transition:transform 380ms var(--ease-drawer),visibility 0s 380ms}
+body:not(.wide).drawer-open .drawer{transform:none;transition-delay:0s}
+/* Kante: feine Linie, oben und unten auslaufend */
+body:not(.wide) .drawer::after{content:"";position:absolute;top:0;bottom:0;left:100%;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.1) 18%,rgba(255,255,255,.1) 82%,transparent);pointer-events:none}
 body:not(.wide) .main,body:not(.wide).drawer-open .main{transform:none;border-radius:0;transition:none}
 body:not(.wide) .main::after{content:none}
 body:not(.wide).drawer-open .tabbar{opacity:1}
-@media (prefers-reduced-transparency:reduce){.schleier{-webkit-backdrop-filter:none;backdrop-filter:none}.schleier::before{background:rgb(var(--page-rgb) / .97)}}
-@media (prefers-reduced-motion:reduce){body:not(.wide) .drawer{transform:none;transition:opacity 200ms ease,visibility 0s 200ms}}
+@media (prefers-reduced-motion:reduce){body:not(.wide) .drawer{opacity:0;transform:none;transition:opacity 200ms ease,visibility 0s 200ms}body:not(.wide).drawer-open .drawer{opacity:1}}
 /* Oben dieselben drei Wege wie in der Tableiste */
 body:not(.wide) .d-nav{display:block;padding:.75rem 0 0}
 body:not(.wide) .d-nav [data-nav]:not([data-nav="chat"],[data-nav="yu"],[data-nav="bereiche"]){display:none}

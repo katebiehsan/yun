@@ -169,9 +169,9 @@ void main(){
 
 /* ---------- Neue Palette: glatte, seidenmatte Körper aus einfachen Formen ----------
    koerper = Form · farbe = Grundton an der Stelle · augen = Mitte zwischen den Augen (x,y), halber Abstand */
-export const NEUE = ["fuenf", "rund", "locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
+export const NEUE = ["fuenf", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
 const WEICH = {
-  /* Hauptfigur seit 7.1, Umriss von Ehsan: eine Kuppe oben, zwei seitlich, zwei unten. Weiß und matt, runde Knopfaugen in dunklem Blaugrau */
+  /* Hauptfigur seit 7.1, Umriss von Ehsan: eine Kuppe oben, zwei seitlich, zwei unten. Weiß und matt, dieselben Augen wie die anderen */
   fuenf: `
 float koerper(vec3 p){
   p.y+=.02; float w=.010*sin(uT*1.8)+uW*.03*sin(uT*5.); vec3 k=vec3(1.,1.,1.12); float d=length((p-vec3(0,-.02,.05))*k)-.54;
@@ -179,53 +179,7 @@ float koerper(vec3 p){
   return smin(d,smin(length((p-vec3(-.30,-.40,0))*k)-.355,length((p-vec3(.30,-.40,0))*k)-.355,.10),.11);
 }
 vec3 farbe(vec3 p){ return mix(vec3(.87,.92,.95),vec3(.985,.99,1.),smoothstep(-.75,-.05,p.y)); }
-const vec3 AUGE=vec3(.0,.0,.225);
-#define EIGEN
-/* Knopfauge: gewölbt, Lichtpunkt oben links auf beiden Seiten; geschlossen ein Bogen (w: Ort zur Augenmitte, z: wie weit zu, r: Bogen nach oben oder unten, g: Größe) */
-void gesicht(inout vec3 f,vec2 w,float seite,float z,float r,float g){
-  vec2 a=vec2(w.x*seite,w.y)/g, b=w; b.y+=r*(b.x*b.x*6.-.02);
-  float s=mix(length(w)-.092*g,length(vec2(b.x-clamp(b.x,-.088,.088),b.y))-.028,smoothstep(.45,.55,z)), auf=1.-smoothstep(.0,.35,z);
-  vec3 c=mix(vec3(.17,.30,.40),vec3(.38,.54,.65),auf*smoothstep(.13,.0,length(a-vec2(-.020,.030)))); c=mix(c,vec3(1.),auf*(1.-smoothstep(.022,.030,length(a-vec2(-.030,.036)))));
-  f=mix(f,c,(1.-smoothstep(-.004,.006,s))*smoothstep(.7,1.,uF));
-}`,
-  /* Hauptfigur seit 6.5: fast kreisrund, glatter Bauch, oben eine große und eine kleine Kuppe, unten im Blau von Yún */
-  rund: `
-float koerper(vec3 p){
-  p.y+=.03; p*=.92; float w=.015*sin(uT*1.4)+uW*.03*sin(uT*5.);
-  float d=elli(p-vec3(0,-.16,.04),vec3(.82,.62,.64)); d=smin(d,length(p-vec3(-.15,.29+w,0))-.49,.07); return smin(d,length(p-vec3(.47,.12-w,0))-.34,.07);
-}
-vec3 farbe(vec3 p){ return mix(vec3(.58,.75,.82),vec3(.98,.99,1.),smoothstep(-.70,.28,p.y)); }
-const vec3 AUGE=vec3(.0,-.06,.155);`,
-  /* Hauptfigur Yún, drei Entwürfe. Locke: nach den Glückswolken der chinesischen Kunst, oben rollt sie sich ein */
-  locke: `
-float koerper(vec3 p){
-  p.y+=.10; float w=.02*sin(uT*1.4), d=length((p-vec3(0,-.12,.05))*vec3(.94,1.,1.))-.54;
-  d=smin(d,length(p-vec3(-.56,-.24+w,0))-.33,.12); d=smin(d,length(p-vec3(.58,-.22-w,0))-.35,.12); d=smin(d,length(p-vec3(-.22,.22,-.02))-.40,.14);
-  float z=.06*sin(uT*1.7)+uW*.14*sin(uT*6.), k=rolle(p-vec3(.10,.47,.02),3.3+z,4.9,vec2(.29,.12),vec2(.185,.105));
-  d=smin(d,k,.10); return -smin(-d,p.y+.54,.24)*.92;
-}
-vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
-const vec3 AUGE=vec3(.0,-.12,.155);`,
-  /* Kumulus: satte Haufenwolke, breit und unten flach */
-  kumulus: `
-float koerper(vec3 p){
-  p.y+=.06; float w=.02*sin(uT*1.4), d=length((p-vec3(0,-.10,.08))*vec3(.92,1.,1.))-.54;
-  d=smin(d,length(p-vec3(-.60,-.26+w,0))-.32,.13); d=smin(d,length(p-vec3(.62,-.24-w,0))-.34,.13);
-  d=smin(d,length(p-vec3(-.36,.14,-.03))-.36,.13); d=smin(d,length(p-vec3(.06,.36+w,-.03))-.40,.13); d=smin(d,length(p-vec3(.44,.12,-.03))-.34,.13);
-  return -smin(-d,p.y+.54,.24);
-}
-vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
-const vec3 AUGE=vec3(.0,-.04,.155);`,
-  /* Schweif: zieht nach rechts aus und rollt sich am Ende hoch */
-  schweif: `
-float koerper(vec3 p){
-  p.x+=.10; p.y-=.02; float z=.04*sin(uT*1.6)+uW*.10*sin(uT*5.), d=length(p-vec3(-.20,-.02,.05))-.54;
-  d=smin(d,length(p-vec3(-.64,-.22,0))-.31,.12); d=smin(d,length(p-vec3(.24,.10,0))-.37,.12); d=smin(d,length(p-vec3(-.30,.30,-.03))-.33,.12);
-  float k=min(kap(p,vec3(.10,-.30,0),vec3(.62,-.33,0),.205),rolle(vec3(p.x-.62,-(p.y+.08),p.z),1.57-z,4.6,vec2(.25,.09),vec2(.205,.125)));
-  d=smin(d,k,.12); return -smin(-d,p.y+.54,.20)*.92;
-}
-vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
-const vec3 AUGE=vec3(-.16,.02,.155);`,
+const vec3 AUGE=vec3(.0,.0,.155);`,
   /* 云 (Wolke) als weicher Körper, nur für das App-Icon, ohne Augen */
   zeichenyun: `
 float koerper(vec3 p){
@@ -309,8 +263,6 @@ float smax(float a,float b,float k){return -smin(-a,-b,k);}
 float kap(vec3 p,vec3 a,vec3 b,float r){vec3 g=p-a,h=b-a;return length(g-h*clamp(dot(g,h)/dot(h,h),0.,1.))-r;}
 float elli(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
-/* eingerollter Schweif: ab Winkel w0 im Uhrzeigersinn über l, Bahn r.x→r.y, Dicke d.x→d.y */
-float rolle(vec3 p,float w0,float l,vec2 r,vec2 d){float a=mod(w0-atan(p.y,p.x),6.28318),f=a>(l+6.28318)*.5?0.:min(a/l,1.),w=w0-f*l;return length(p-vec3(mix(r.x,r.y,f)*vec2(cos(w),sin(w)),0.))-mix(d.x,d.y,f);}
 ${WEICH[art]}
 float map(vec3 p){ p=uM*(p-vec3(uO,0.))/uS; float d=koerper(p); return (uF<.999?mix(length(p)-.46,d,uF):d)*min(uS.x,uS.y); }
 void main(){
@@ -329,14 +281,10 @@ void main(){
   vec2 w=q.xy-AUGE.xy-uL*vec2(.105,.060); float zw=step(.5,uZ.x*sign(w.x)); w.x=abs(w.x)-AUGE.z;
   if(q.z>0.&&n.z>.05){
     float z=uJ>.5?1.:1.-smoothstep(.0,.75,mix(uB,min(uB,uZ.y),zw));
-#ifdef EIGEN
-    gesicht(f,w,sign(q.x-AUGE.x-uL.x*.105),z,uJ>.5||zw>.5?1.:-1.,uZ.z);
-#else
     vec2 r=mix(vec2(.063,.101)*uZ.z,vec2(.084,.027),z);
     w.y+=(uJ>.5||zw>.5?1.:-1.)*z*(w.x*w.x*6.5-.016);
     float s=(length(w/r)-1.)*min(r.x,r.y), x=(1.-smoothstep(-.004,.005,s))*smoothstep(.7,1.,uF);
     vec3 s0=vec3(.062)+vec3(.30)*smoothstep(.36,.0,length((w/r-vec2(-.42,.58))*vec2(1.3,1.)))*(1.-z); f=mix(f,s0,x);
-#endif
   }
   f+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.;   /* gegen Stufen im weichen Verlauf */
   gl_FragColor=vec4(clamp(f,0.,1.)*a,a);
@@ -382,8 +330,11 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     for (const n of ["uT", "uW", "uB", "uF", "uJ", "uP", "uL", "uM", "uS", "uO", "uZ"]) u[n] = gl.getUniformLocation(pr, n);
     return true;
   }
+  /* Doppelt so fein gezeichnet wie angezeigt: beim Verkleinern glätten sich alle Kanten, auch die innerhalb der Figur (Stiel, Augen).
+     Kommt das Gerät dauerhaft unter 25 Bilder je Sekunde, geht es einfach fein weiter */
+  let fein = 2, lahm = 0;
   const size = () => {
-    const px = Math.min(660, Math.round((cv.clientWidth || 200) * Math.min(devicePixelRatio || 1, 3)));
+    const px = Math.min(720, Math.round((cv.clientWidth || 100) * Math.min(devicePixelRatio || 1, 3)) * fein);
     if (cv.width !== px) { cv.width = cv.height = px; gl.viewport(0, 0, px, px); }
     return px;
   };
@@ -427,6 +378,7 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
   function frame(now) {
     raf = 0; if (!on || !seen || dead) return;
     if (muede > .95 && ++bilder % 3) { raf = requestAnimationFrame(frame); return; }   /* schläft: ein Drittel der Bilder genügt */
+    if (fein > 1 && last && muede < .5) { lahm = now - last > 40 ? lahm + 1 : Math.max(0, lahm - 2); if (lahm > 24) fein = 1; }
     const dt = Math.min(.05, (now - (last || now - 16)) / 1000); last = now; step(dt); draw();
     raf = requestAnimationFrame(frame);
   }

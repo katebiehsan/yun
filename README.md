@@ -21,7 +21,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `stream.js` | Antworten: Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss |
 | `eingabe.js` | Eingabefeld: Größe, Tastatur, Entwürfe, Warteschlange, Slash-Liste, Kürzel |
 | `breit.js` | iPad-Ansicht: feste Seitenleiste, Projekte darin |
-| `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito; am iPhone gleitet die Leiste über die verschwommene Seite |
+| `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito; am iPhone gleitet sie als feste Fläche über die Seite und folgt dem Finger |
 | `einstellungen.js` | Menü, Schlüssel, Modell und Aufwand, Guthaben, Schalter, Backup |
 | `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben |
 | `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera |
@@ -36,7 +36,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `tableiste.js` | Tableiste mit drei Tabs (Chat, Yǔ, Bereiche): Drücken, Wischen (Linse, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `bereiche.js` | Tab „Bereiche“: Kacheln für Projekte, Artefakte, Kartei, Kalender, Skills, Gedächtnis (und Tag, falls eingeschaltet) |
 | `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen, Schritte mit Uhrzeit, Entwürfe zum Freigeben, Rückfragen, eigene Regeln); Zeitplan aus dem Text lesen |
-| `wesen.js` | Yǔs Figur: 3D in WebGL, blinzelt, zwinkert, dreht sich, hört beim Diktieren zu und schläft ein; zwölf Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
+| `wesen.js` | Yǔs Figur: 3D in WebGL, blinzelt, zwinkert, dreht sich, hört beim Diktieren zu und schläft ein; acht Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
 | `denken.js` | Denk-Anzeige „Vier Tropfen“: räumlich, je Schritt ein Zustand (denkt, sucht, baut, schreibt, fertig) |
 | `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
