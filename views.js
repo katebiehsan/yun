@@ -39,22 +39,22 @@ export function createTabs(views, { redirect, refreshed, shown } = {}) {
   async function yuPlay(btn) {
     if (calm()) return;
     const art = btn.querySelector(".ti").dataset.art, set = art && art !== "zeichen" ? (await import("./wesen.js")).SYMBOL_BEWEGUNG[art] : YU_ANIM;
-    for (const [sel, [k, o]] of Object.entries(set)) btn.querySelector(sel)?.animate(k, { ...o, delay: TAB_LEAD, easing: "ease-out" });
+    for (const [sel, [k, o]] of Object.entries(set)) for (const el of btn.querySelectorAll(sel)) el.animate(k, { ...o, delay: TAB_LEAD, easing: "ease-out" });   /* auch die Kopie der gleitenden Pille */
   }
   function tabPlay(btn) {
     if (btn.dataset.tab === "yu") { yuPlay(btn); return; }
     const set = TAB_ANIM[btn.dataset.tab];
     if (!set || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for (const [sel, rows] of Object.entries(set)) {
-      const el = btn.querySelector(sel);
-      if (!el) continue;
-      for (const a of el.getAnimations()) a.cancel();
       const last = rows[rows.length - 1][0];
       const frames = rows.map(r => ({
         offset: r[0] / last,
         transform: r.length === 2 ? `scale(${r[1]})` : `translate(${r[1]}px,${r[2]}px)${r[3] ? ` scale(${[].concat(r[3]).join(",")})` : ""}${r[4] ? ` rotate(${r[4]}deg)` : ""}`
       }));
-      el.animate(frames, { duration: last * TAB_FR, delay: TAB_LEAD, easing: "linear", fill: "backwards" });
+      for (const el of btn.querySelectorAll(sel)) {   /* das Symbol und, solange die Pille gleitet, seine Kopie */
+        for (const a of el.getAnimations()) a.cancel();
+        el.animate(frames, { duration: last * TAB_FR, delay: TAB_LEAD, easing: "linear", fill: "backwards" });
+      }
     }
   }
   function show(name) {
