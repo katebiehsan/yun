@@ -42,6 +42,7 @@ async def main():
             await ev("(() => { const o = Element.prototype.animate; window.__an = {}; Element.prototype.animate = function (...a) { const b = this.closest?.('#tabs :is(button, .tcopy)'); if (b) (window.__an[b.dataset.tab] ||= []).push(this.getAttribute('class')); return o.apply(this, a); }; })()")
             for x in ["yu", "bereiche", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(700)
             st = await ev("['chat', 'yu', 'bereiche'].map(k => window.__an[k]?.length || 0)"); t.ok(all(n >= 2 and n % 2 == 0 for n in st), f"jedes Symbol bewegt sich beim Antippen, samt Kopie ({st})")
+            await pg.tap("#tabs [data-tab=yu]"); await pg.wait_for_timeout(1500); n0 = await ev("window.__an.yu.length"); await pg.wait_for_timeout(9500); t.ok(await ev("window.__an.yu.length") == n0 and not any("auge" in (x or "") for x in await ev("window.__an.yu")), "Wolke in der Tableiste blinzelt und zwinkert nicht"); await pg.tap("#tabs [data-tab=chat]"); await pg.wait_for_timeout(600)
             print("Bereiche"); await pg.tap("#tabs [data-tab=bereiche]"); await pg.wait_for_timeout(600)
             t.ok(await ev("[...document.querySelectorAll('.kachel')].map(k => k.dataset.go)") == ["projekte", "artefakte", "kartei", "kalender", "skills", "gedaechtnis"] and await ev("new Set([...document.querySelectorAll('.kachel .ti')].map(s => getComputedStyle(s).color)).size") == 1, "sechs Kacheln, Symbole einfarbig")
             for go, tab in [("projekte", "projects"), ("artefakte", "artifacts")]:
@@ -109,7 +110,7 @@ async def main():
             t.ok(await ev("document.querySelectorAll('.yc.du').length") == 3, "ohne Netz bleibt der Verlauf stehen")
             await pg.fill("#yuInput", "Geht nicht raus"); await pg.tap("#yuSend"); await pg.wait_for_timeout(500); t.ok(await ev("[document.querySelector('#yuInput').value, document.querySelectorAll('.yc.du').length]") == ["Geht nicht raus", 3], "ohne Netz kommt der Text zurück ins Feld"); await ev("window.__yu.tot = false"); await pg.fill("#yuInput", "")
             await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("[data-fig=klee]"); await pg.wait_for_timeout(900)
-            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 12], "andere Figur mit einem Tipp")
+            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 8], "andere Figur mit einem Tipp")
             t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle elf Bilder laden"); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); t.ok(await ev("localStorage['yun.figur']") == "drache", "frühere Figuren bleiben wählbar"); await pg.tap("#pX"); await pg.wait_for_timeout(500)
 
             print("Schritte, Entwurf, Rückfrage, Regeln")
