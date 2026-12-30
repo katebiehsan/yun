@@ -439,7 +439,7 @@ export async function onSubmit(e, item = null) {
       onRound: () => { if (out) out += "\n\n"; if (reas) reas += "\n\n"; run.set("Denkt nach"); },
       onTool: (name) => run.set(toolLabel(name)),
       onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
-      body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: !marks ? [front, system].filter(Boolean).join("\n\n")
+      body: { ...params(cfg.choice, cfg.think, cfg.effort, S.schnell), messages: [{ role: "system", content: !marks ? [front, system].filter(Boolean).join("\n\n")
           : (material.length > 6000 ? [front, system] : [[front, system].filter(Boolean).join("\n\n")]).filter(Boolean).map(mark) }, ...past.messages, { role: "user", content: marks ? [mark(asking)] : asking }],
         max_tokens: cfg.think ? LIMIT_THINK : LIMIT, tools: [...(cfg.web ? [WEB_TOOL] : []), ...((cfg.web || LINK.test(q)) && !fcKey() ? [FETCH_TOOL] : [])], session_id: here.id },
       onChunk: (j) => {

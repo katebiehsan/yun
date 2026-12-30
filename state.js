@@ -64,6 +64,7 @@ export const S = {
   choice: keyOf(store.get("aql.model")),
   think: store.get("aql.think") !== "0",
   effort: ["low", "medium", "high"].includes(store.get("aql.effort")) ? store.get("aql.effort") : "medium",
+  schnell: store.get("yun.schnell") === "1",   /* Blitz im Stärke-Regler */
   temp: false,
   web: store.get("aql.web") === "1",
   busy: false,
