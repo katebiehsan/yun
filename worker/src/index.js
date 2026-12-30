@@ -3,7 +3,8 @@
    2. Sync (/sync): Chats als JSON in SQLite (ein Durable Object, ein Nutzer). Gelöschte Chats bleiben als
       Löschmarke stehen, damit andere Geräte sie auch löschen.
    2b. Daten (/data): Projekte, Artefakte, Skills, Kartei, Kalender und Fristen als einzelne Einträge (Bereich k, id).
-      Gelöschtes bleibt als Löschmarke stehen. Dateien gehen nie hierher, sie bleiben auf dem Gerät.
+      Gelöschtes bleibt als Löschmarke stehen.
+   2c. Dateien (/datei): Anhänge in Stücken im selben Speicher. Der kostenlose Plan hat 5 GB; ist er voll, schlägt das Speichern fehl, es kostet nie etwas.
    3. Hintergrund-Antwort (/job/:id, beim Start auch /job mit der Kopfzeile x-yun-job: bei fester Adresse merkt sich der Browser
       die Vorabfrage (CORS) und spart je Frage einen Weg hin und zurück): der Auftrag holt die Antwort von OpenRouter und speichert sie Stück für Stück.
       POST startet und streamt sofort mit. Reißt die Verbindung ab (App im Hintergrund), läuft der Auftrag weiter;
@@ -27,8 +28,8 @@ const cors = (req, env) => {
 const OR_PATHS = new Set(["chat/completions", "audio/speech", "audio/transcriptions", "embeddings", "key", "credits"]);
 const upstream = (env, path, init) => fetch(env.UPSTREAM + path, { ...init,
   headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "x-title": "Yun", ...(init.type ? { "content-type": init.type } : {}) } });
-/* Fassung der Schnittstelle: 2 = Aufträge auch über die feste Adresse POST /job (Kopfzeile x-yun-job). Die App fragt sie über /health ab. */
-const FASSUNG = 2;
+/* Fassung der Schnittstelle: 2 = Aufträge auch über die feste Adresse POST /job (Kopfzeile x-yun-job). 3 = Dateien (/datei), Agenten mit Schritten, Entwürfen und Regeln. Die App fragt sie über /health ab. */
+const FASSUNG = 3;
 const okId = (id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
 
 export default {
@@ -41,7 +42,7 @@ export default {
     let r;
     if (p[0] === "health") r = json({ ok: true, v: FASSUNG });
     else if (p[0] === "or") r = await proxy(req, env, p.slice(1).join("/"));   // ohne Durable Object: reines Durchreichen
-    else if (p[0] === "sync" || p[0] === "job" || p[0] === "data" || p[0] === "agent") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
+    else if (p[0] === "sync" || p[0] === "job" || p[0] === "data" || p[0] === "agent" || p[0] === "datei") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
     else r = json({ error: "Unbekannt." }, 404);
     const out = new Response(r.body, r); for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
     return out;
@@ -56,6 +57,7 @@ async function proxy(req, env, path) {
 
 const MAX_ITEM = 2_000_000, okKey = (k) => typeof k === "string" && /^[a-z]{1,24}$/.test(k);
 const MAX_CHAT = 4_000_000, MAX_PULL = 3_000_000, FLUSH_MS = 400, KEEP_JOBS = 2 * 864e5;
+const TEIL = 1_600_000, DATEI = 30_000_000, PLATZ = 4_000_000_000, KORB = 30 * 864e5;
 const enc = new TextEncoder();
 
 export class Yun extends DurableObject {
@@ -63,6 +65,8 @@ export class Yun extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql; this.live = new Map();
     this.sql.exec(`CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, data TEXT);
       CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, state TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', err TEXT);
+      CREATE TABLE IF NOT EXISTS dateien (id TEXT PRIMARY KEY, stand TEXT NOT NULL, teile INTEGER NOT NULL, size INTEGER NOT NULL, weg INTEGER);
+      CREATE TABLE IF NOT EXISTS dateiteile (id TEXT NOT NULL, stand TEXT NOT NULL, nr INTEGER NOT NULL, ts INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (id, stand, nr));
       CREATE TABLE IF NOT EXISTS items (k TEXT NOT NULL, id TEXT NOT NULL, ts INTEGER NOT NULL, dev TEXT, data TEXT, PRIMARY KEY (k, id));
       CREATE TABLE IF NOT EXISTS parts (job TEXT NOT NULL, seq INTEGER NOT NULL, start INTEGER NOT NULL, cnt INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (job, seq));`);
     /* Spalten, die nach der ersten Version dazukamen */
@@ -91,6 +95,7 @@ export class Yun extends DurableObject {
       if (p[0] === "job") return await this.job(req, url, p[1] || req.headers.get("x-yun-job"));
       if (p[0] === "data") return await this.data(req, url);
       if (p[0] === "agent") return await this.agenten.route(req, p);
+      if (p[0] === "datei") return await this.datei(req, url, p[1], p[2]);
       return json({ error: "Unbekannt." }, 404);
     } catch (e) { return json({ error: String(e?.message || e) }, 500); }
   }
@@ -150,6 +155,38 @@ export class Yun extends DurableObject {
       if (okKey(d?.k) && okId(d.id)) this.sql.exec("INSERT INTO items (k, id, ts, dev, data) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(k, id) DO UPDATE SET ts = excluded.ts, dev = excluded.dev, data = NULL", d.k, d.id, this.tick(), dev);
     }
     return json({ ok: true, skipped });
+  }
+
+  /* 2c. Dateien. POST /datei/:id/:nr?stand=&teile= schreibt ein Stück; erst mit dem letzten gilt der neue Stand, vorher bleibt der alte lesbar.
+        GET /datei/:id liefert { stand, teile, size }, GET /datei/:id/:nr das Stück. DELETE merkt vor, nach 30 Tagen ist die Datei weg. */
+  async datei(req, url, id, nr) {
+    if (!okId(id)) return json({ error: "ID fehlt." }, 400);
+    const d = [...this.sql.exec("SELECT * FROM dateien WHERE id = ?", id)][0];
+    if (req.method === "DELETE") { this.sql.exec("UPDATE dateien SET weg = ? WHERE id = ?", Date.now(), id); return json({ ok: true }); }
+    if (req.method === "GET") {
+      if (!d) return json({ error: "Keine solche Datei." }, 404);
+      if (nr === undefined) { if (d.weg) this.sql.exec("UPDATE dateien SET weg = NULL WHERE id = ?", id); return json({ stand: d.stand, teile: d.teile, size: d.size }); }
+      const t = [...this.sql.exec("SELECT data FROM dateiteile WHERE id = ? AND stand = ? AND nr = ?", id, d.stand, Number(nr))][0];
+      return t ? new Response(t.data, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } }) : json({ error: "Stück fehlt." }, 404);
+    }
+    if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);
+    const stand = url.searchParams.get("stand"), teile = Number(url.searchParams.get("teile")), n = Number(nr);
+    if (!okId(stand) || !(teile >= 1 && teile <= DATEI / 1_000_000) || !Number.isInteger(n) || n < 0 || n >= teile) return json({ error: "Angaben unvollständig." }, 400);
+    if (d?.stand === stand) { if (d.weg) this.sql.exec("UPDATE dateien SET weg = NULL WHERE id = ?", id); return json({ ok: true, da: true }); }
+    const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > TEIL) return json({ error: "Stück zu groß." }, 413);
+    if (n === 0) {   /* aufräumen: Papierkorb nach 30 Tagen, abgebrochene Uploads nach einem Tag */
+      const alt = Date.now() - KORB;
+      this.sql.exec("DELETE FROM dateiteile WHERE id IN (SELECT id FROM dateien WHERE weg < ?)", alt); this.sql.exec("DELETE FROM dateien WHERE weg < ?", alt);
+      this.sql.exec("DELETE FROM dateiteile WHERE ts < ? AND NOT EXISTS (SELECT 1 FROM dateien d WHERE d.id = dateiteile.id AND d.stand = dateiteile.stand)", Date.now() - 864e5);
+    }
+    if ([...this.sql.exec("SELECT COALESCE(SUM(size), 0) AS s FROM dateien")][0].s > PLATZ) return json({ error: "Der Speicher bei Cloudflare ist voll." }, 507);
+    this.sql.exec("INSERT INTO dateiteile (id, stand, nr, ts, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id, stand, nr) DO UPDATE SET data = excluded.data, ts = excluded.ts", id, stand, n, Date.now(), b);
+    const s = [...this.sql.exec("SELECT COUNT(*) AS n, SUM(LENGTH(data)) AS size FROM dateiteile WHERE id = ? AND stand = ?", id, stand)][0];
+    if (s.n === teile) this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO dateien (id, stand, teile, size, weg) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE SET stand = excluded.stand, teile = excluded.teile, size = excluded.size, weg = NULL", id, stand, teile, s.size);
+      this.sql.exec("DELETE FROM dateiteile WHERE id = ? AND stand != ?", id, stand);
+    });
+    return json({ ok: true, fertig: s.n === teile });
   }
 
   /* 3. Aufträge */

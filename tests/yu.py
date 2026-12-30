@@ -12,7 +12,7 @@ window.fetch = async (u, o) => { u = String(u); if (!u.includes("workers.dev/age
   if (m === "GET") return J({ ...a, runden: R[p[0]] || [] }); if (m === "DELETE") { S.agenten = S.agenten.filter((x) => x !== a); return J({ ok: true }); }
   if (p[1] === "gelesen") { a.neu = 0; return J({ ok: true }); } if (p[1] === "stopp") { a.state = "ruht"; return J({ ok: true }); }
   if (p[1] === "los") { if (b.text) (R[a.id] ||= []).push({ nr: Date.now(), ts: Date.now(), rolle: "du", text: b.text, meta: {} }); a.state = "läuft"; return J({ ok: true }); }
-  if (p[0] === "_limit") { S.kosten.limit = b.limit; return J({ ok: true }); }
+  if (p[0] === "_limit") { S.kosten.limit = b.limit; return J({ ok: true }); } if (p[0] === "_regeln") { S.regeln = b.text; return J({ ok: true }); } if (p[1] === "entwurf") return J({ ok: true });
   if (p[0][0] !== "_") { if (a) Object.assign(a, b); else S.agenten.unshift({ ...b, id: p[0], state: b.sofort ? "läuft" : "ruht", next: b.sofort ? null : Date.now() + 9 * 36e5, neu: 0, last: null, geprueft: null }); if (b.runden) R[p[0]] = b.runden; } return J({ ok: true }); };
 window.__fertig = (id, text) => { const a = S.agenten.find((x) => x.id === id); a.state = "ruht"; a.neu = 1; a.last = { ts: Date.now(), text }; (R[id] ||= []).push({ nr: Date.now(), ts: Date.now(), rolle: "yu", text, meta: { usd: .004, suchen: 2, quellen: [{ url: "https://a.de/q", title: "Quelle A" }] } }); }; })();"""
 
@@ -33,15 +33,25 @@ async def main():
 
             print("Tableiste und Tag")
             tabs = "[...document.querySelectorAll('#tabs [data-tab]')].filter(b => b.offsetWidth).map(b => b.dataset.tab)"
-            t.ok(await ev(tabs) == ["chat", "projects", "yu", "artifacts"], "Yǔ steht in der Leiste, Tag ist weg")
+            t.ok(await ev(tabs) == ["chat", "yu", "bereiche"], "drei Tabs: Chat, Yǔ, Bereiche")
+            x = await ev("[...document.querySelectorAll('#tabs button')].map(b => { const r = b.getBoundingClientRect(); return Math.round(r.x + r.width / 2); })"); t.ok(x == [115, 201, 287], f"Abstände wie in der Aufnahme: 86 pt ({x})")
             await ev("import('./db.js').then(m => m.setKv('tag', { todos: [{ id: 'x1', t: 'Alte Notiz', done: false, ts: 1 }], fit: {} }))")
-            await pg.tap("#tabs [data-tab=projects]"); st = await ev("[document.querySelectorAll('.tpill').length, document.querySelector('.tpill')?.getAnimations().length, document.body.dataset.tab]")
-            t.ok(st[0] == 1 and st[1] >= 1 and st[2] == "projects", f"Pille gleitet, der Bereich ist sofort da ({st})")
+            await pg.tap("#tabs [data-tab=bereiche]"); st = await ev("[document.querySelectorAll('.tpill').length, document.querySelector('.tpill')?.getAnimations().length, document.body.dataset.tab]")
+            t.ok(st[0] == 1 and st[1] >= 1 and st[2] == "bereiche", f"Pille gleitet, der Bereich ist sofort da ({st})")
             await pg.wait_for_timeout(700); t.ok(await ev("document.querySelectorAll('.tpill,.tcopy').length") == 0, "danach ist die Leiste wieder in Ruhe")
-            await ev("(() => { const o = Element.prototype.animate; window.__an = {}; Element.prototype.animate = function (...a) { const b = this.closest?.('#tabs button'); if (b) (window.__an[b.dataset.tab] ||= []).push(this.getAttribute('class')); return o.apply(this, a); }; })()")
-            for x in ["artifacts", "yu", "chat", "projects"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(700)
-            st = await ev("['chat', 'projects', 'yu', 'artifacts'].map(k => window.__an[k]?.length || 0)"); t.ok(all(n >= 2 and n % 2 == 0 for n in st), f"jedes Symbol bewegt sich beim Antippen, samt Kopie ({st})")
-            for x in ["chat", "artifacts", "yu", "projects", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(60)
+            await ev("(() => { const o = Element.prototype.animate; window.__an = {}; Element.prototype.animate = function (...a) { const b = this.closest?.('#tabs :is(button, .tcopy)'); if (b) (window.__an[b.dataset.tab] ||= []).push(this.getAttribute('class')); return o.apply(this, a); }; })()")
+            for x in ["yu", "bereiche", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(700)
+            st = await ev("['chat', 'yu', 'bereiche'].map(k => window.__an[k]?.length || 0)"); t.ok(all(n >= 2 and n % 2 == 0 for n in st), f"jedes Symbol bewegt sich beim Antippen, samt Kopie ({st})")
+            print("Bereiche"); await pg.tap("#tabs [data-tab=bereiche]"); await pg.wait_for_timeout(600)
+            t.ok(await ev("[...document.querySelectorAll('.kachel')].map(k => k.dataset.go)") == ["projekte", "artefakte", "kartei", "kalender", "skills", "gedaechtnis"] and await ev("new Set([...document.querySelectorAll('.kachel .ti')].map(s => getComputedStyle(s).color)).size") == 1, "sechs Kacheln, Symbole einfarbig")
+            for go, tab in [("projekte", "projects"), ("artefakte", "artifacts")]:
+                await pg.tap(f"[data-go={go}]"); await pg.wait_for_timeout(500); st = await ev("[document.body.dataset.tab, document.querySelector('#tabs [aria-current]').dataset.tab]"); await pg.tap("#tabs [data-tab=bereiche]"); await pg.wait_for_timeout(500)
+                t.ok(st == [tab, "bereiche"] and await ev("document.body.dataset.tab") == "bereiche", f"{go}: öffnet, die vier Punkte bleiben aktiv und führen zurück")
+            for go, titel in [("kartei", "Kartei"), ("kalender", None), ("skills", "Skills"), ("gedaechtnis", "Gedächtnis")]:
+                await pg.tap(f"[data-go={go}]"); await pg.wait_for_timeout(700); st = await ev("[document.body.classList.contains('psheet-open'), document.querySelector('#pTitle').textContent]"); await ev("document.querySelector('#pX').click()"); await pg.wait_for_timeout(500)
+                t.ok(st[0] and (titel is None or st[1] == titel), f"{go}: öffnet ({st[1]})")
+            await pg.tap("#tabs [data-tab=chat]"); await pg.wait_for_timeout(500)
+            for x in ["chat", "bereiche", "yu", "bereiche", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(60)
             await pg.wait_for_timeout(700); t.ok(await ev("[document.body.dataset.tab, document.querySelectorAll('.tpill,.tcopy').length, document.querySelectorAll('#tabs [aria-current]').length]") == ["chat", 0, 1], "fünf schnelle Tipps enden sauber")
 
             print("Chat mit Yǔ")
@@ -98,12 +108,24 @@ async def main():
             await ev("window.__yu.alt = false; window.__yu.tot = true"); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(500)
             t.ok(await ev("document.querySelectorAll('.yc.du').length") == 3, "ohne Netz bleibt der Verlauf stehen")
             await pg.fill("#yuInput", "Geht nicht raus"); await pg.tap("#yuSend"); await pg.wait_for_timeout(500); t.ok(await ev("[document.querySelector('#yuInput').value, document.querySelectorAll('.yc.du').length]") == ["Geht nicht raus", 3], "ohne Netz kommt der Text zurück ins Feld"); await ev("window.__yu.tot = false"); await pg.fill("#yuInput", "")
-            await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); await pg.tap("#pX"); await pg.wait_for_timeout(500)
-            t.ok(await ev("[localStorage['yun.figur'], !!document.querySelector('#tabs [data-tab=yu] .horn'), document.querySelectorAll('.yu-fig').length]") == ["drache", True, 1], "andere Figur, auch in der Tableiste")
+            await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("[data-fig=klee]"); await pg.wait_for_timeout(900)
+            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 10], "andere Figur mit einem Tipp")
+            t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle zehn Bilder laden"); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); t.ok(await ev("localStorage['yun.figur']") == "drache", "frühere Figuren bleiben wählbar"); await pg.tap("#pX"); await pg.wait_for_timeout(500)
+
+            print("Schritte, Entwurf, Rückfrage, Regeln")
+            await ev("""() => { const S = window.__yu.S, R = window.__yu.R, t = Date.now(); S.regeln = ""; S.agenten = [{ id: "e1", name: "Angebot", auftrag: "Angebot holen", plan: { art: "jetzt" }, state: "läuft", neu: 0, next: null, last: null, schritte: [[t - 9e4, "Angefangen"], [t - 3e4, "Im Netz gesucht"]] }]; for (const k in R) delete R[k]; }"""); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(700)
+            t.ok(await ev("[...document.querySelectorAll('.tippt .yc-s span')].map(x => x.textContent)") == ["Angefangen", "Im Netz gesucht"] and await ev("!!document.querySelector('#tabs [data-tab=yu] .ti.arb')"), "laufende Schritte sind zu sehen, die Wolke in der Leiste schaut umher")
+            await ev("""() => { const S = window.__yu.S, t = Date.now(); Object.assign(S.agenten[0], { state: "ruht", neu: 1, last: { ts: t, text: "x" } }); window.__yu.R.e1 = [{ nr: 7, ts: t, rolle: "yu", text: "Fertig.", meta: { usd: .01, ms: 65000, quellen: [], schritte: [[t - 9e4, "Angefangen"], [t - 3e4, "Im Netz gesucht"], [t, "Entwurf geschrieben"]], entwuerfe: [{ art: "mail", an: "info@a.de", betreff: "Angebot & Preis", text: "Guten Tag,\\nbitte." }], frage: ["Zwei", "Drei"] } }]; }"""); await pg.wait_for_timeout(3200)
+            t.ok(await ev("[document.querySelector('.yc-weg summary').textContent, document.querySelector('.yc-e .haupt').getAttribute('href')]") == ["3 Schritte in 1 Min.", "mailto:info@a.de?subject=Angebot%20%26%20Preis&body=Guten%20Tag%2C%0Abitte."], "Schritte zugeklappt, Mail fertig ausgefüllt")
+            await ev("document.querySelector('.yc-e .haupt').addEventListener('click', e => e.preventDefault())"); await ev("document.querySelector('.yc-e .haupt').click()"); await pg.wait_for_timeout(300)
+            t.ok(await ev("document.querySelector('.yc-e').classList.contains('ok')") and ["POST", "e1/entwurf", {"nr": 7, "i": 0}] in await ev("window.__yu.calls"), "Freigabe wird gemerkt")
+            await ev("document.querySelector('.yc-wahl button').click()"); await pg.wait_for_timeout(900); t.ok(await ev("[[...document.querySelectorAll('.yc.du .yc-b')].pop().textContent, document.querySelectorAll('.yc-wahl').length]") == ["Zwei", 0], "Antwort mit einem Tipp")
+            await ev("document.querySelector('#vMore').click()"); await pg.wait_for_timeout(600); await pg.tap("#pBody .opt:has-text('Regeln')"); await pg.wait_for_timeout(600); await pg.fill(".yu-ta", "Preise brutto."); await pg.tap(".yu-los"); await pg.wait_for_timeout(700)
+            t.ok(["POST", "_regeln", {"text": "Preise brutto."}] in await ev("window.__yu.calls") and "Preise brutto." in await ev("document.querySelector('#pBody').innerText"), "Regeln gespeichert"); await ev("document.querySelector('#pX').click()"); await pg.wait_for_timeout(500)
 
             print("Tag zurückholen")
             await ev("import('./einstellungen.js').then(m => m.setSheet(true))"); await pg.wait_for_timeout(500); await ev("document.querySelector('#tagBtn').click()"); await ev("import('./einstellungen.js').then(m => m.setSheet(false))"); await pg.wait_for_timeout(500)
-            await pg.tap("#tabs [data-tab=tag]"); await pg.wait_for_timeout(700); t.ok(await ev("document.querySelector('.tg-todo')?.innerText.trim()") == "Alte Notiz", "Schalter bringt Tag samt Notizen zurück")
+            await pg.tap("#tabs [data-tab=bereiche]"); await pg.wait_for_timeout(600); await pg.tap("[data-go=tag]"); await pg.wait_for_timeout(700); t.ok(await ev("document.querySelector('.tg-todo')?.innerText.trim()") == "Alte Notiz", "Schalter bringt Tag samt Notizen zurück, als Kachel")
 
             print("Seitenleiste und Eingabe")
             await pg.tap("#tabs [data-tab=chat]"); await pg.wait_for_timeout(500); await ev("import('./seitenleiste.js').then(m => m.setDrawer(true))"); await pg.wait_for_timeout(600)

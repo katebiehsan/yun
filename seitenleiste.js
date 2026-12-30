@@ -2,6 +2,7 @@
 import { swipeRows } from "./wischen.js";
 import { bindHold } from "./chatmenu.js";
 import { delFile } from "./files.js";
+import { weg as dateiWeg } from "./dateien.js";
 import { wegwerfen, inhalt, chatDateien } from "./papierkorb.js";
 import { MODELS, OLD } from "./models.js";
 import { openPage, closePage, backPage, pageOpen, hasBack, row, group, heading, foot, confirmRow, toast } from "./ui.js";
@@ -302,7 +303,8 @@ export async function dropUnused(ids) {
   if (!S.vault?.safe || !projects.loaded()) return;
   const bin = await inhalt();
   const used = new Set([...chatDateien(bin), ...S.chats.flatMap((c) => c.files || []), ...projects.usedFiles(), ...S.draft.files, ...reading.flatMap((j) => j.files)]);
-  for (const id of ids) if (!used.has(id)) { ocr.get(id)?.ctrl.abort(); recs.delete(id); delFile(id).catch(() => {}); }
+  const frei = ids.filter((id) => !used.has(id)); dateiWeg(frei);
+  for (const id of frei) { ocr.get(id)?.ctrl.abort(); recs.delete(id); delFile(id).catch(() => {}); }
 }
 
 /* Seitenleiste */

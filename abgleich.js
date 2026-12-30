@@ -2,7 +2,7 @@
    Kartei, Termine, Fristen und Gedächtnis. Jeder Bereich ist eine Liste von Einträgen mit id. Verglichen wird mit dem
    Stand des letzten Abgleichs (je Eintrag ein kurzer Prüfwert): was sich hier geändert hat, geht hoch,
    was drüben neu ist, kommt herunter. Ändern beide Geräte denselben Eintrag, gilt der eigene, noch nicht
-   hochgeladene Stand. Dateien (PDFs, Fotos) gehen nie mit; sie bleiben auf dem Gerät. */
+   hochgeladene Stand. Dateien (PDFs, Fotos) gleicht dateien.js ab. */
 import { store } from "./state.js";
 import { getKv, setKv, setKvQuiet, onKvSaved } from "./db.js";
 import { syncOn, wFetch, devId } from "./worker.js";

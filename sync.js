@@ -1,12 +1,15 @@
 /* Chats zwischen Geräten abgleichen, über den eigenen Worker (worker/). Hängt sich an den Chat-Speicher (S.vault):
    jedes Speichern merkt den Chat zum Hochladen vor, jedes Löschen schickt eine Löschmarke.
    Regeln: Inkognito-Chats und Antworten, die gerade laufen, gehen nicht hoch. Bei zwei Ständen gewinnt der neuere
-   (c.mod); hat der ältere Nachrichten, die dem neueren fehlen, bleibt er als „(Kopie)“ erhalten. Dateien bleiben lokal. */
+   (c.mod); hat der ältere Nachrichten, die dem neueren fehlen, bleibt er als „(Kopie)“ erhalten. Anhänge gleicht dateien.js ab. */
 import { S, store } from "./state.js";
 import { syncOn, workerOn, wFetch, devId } from "./worker.js";
 import { renderList, openChat, newChat } from "./seitenleiste.js";
 import { jobs } from "./stream.js";
 import { kvSync, kvReset, setKick } from "./abgleich.js";
+import { dateiSync } from "./dateien.js";
+import { ocr } from "./anhaenge.js";
+import { projects } from "./dienste.js";
 
 const SINCE = "yun.since", DIRTY = "yun.dirty", GONE = "yun.gone", BATCH = 2_500_000;
 const readSet = (k) => { try { return new Set(JSON.parse(store.get(k, "[]"))); } catch { return new Set(); } };
@@ -52,7 +55,7 @@ export function syncNow() {
   if (!syncOn() || !raw) return Promise.resolve();
   if (running) { again = true; return running; }
   running = (async () => {
-    try { await pull(); await push(); await kvSync(); }
+    try { await pull(); await push(); await kvSync(); await dateiSync([...S.chats.flatMap((c) => (c.temp ? [] : c.files || [])), ...(projects?.usedFiles() || [])], (id) => ocr.has(id)); }
     catch (e) { console.warn("Abgleich:", e?.message || e); }
     finally { running = null; if (again) { again = false; syncNow(); } }
   })();

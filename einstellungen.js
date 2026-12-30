@@ -1,5 +1,6 @@
 /* Yún: Einstellungen (Menü, Cloudflare, Modell- und Aufwandsauswahl, Guthaben, Schalter, Backup) */
 import { getFile, putFile, listFiles, delFile } from "./files.js";
+import { weg as dateiWeg } from "./dateien.js";
 import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen, chatDateien } from "./papierkorb.js";
@@ -351,10 +352,10 @@ async function showFiles() {
     let touched = false;
     for (const p of projects.list()) if (p.files.includes(id)) { p.files = p.files.filter((x) => x !== id); touched = true; }
     if (touched) await projects.save();
-    recs.delete(id); await delFile(id).catch(() => {}); renderFiles(); showFiles();
+    recs.delete(id); dateiWeg([id]); await delFile(id).catch(() => {}); renderFiles(); showFiles();
   };
   openPage("Dateien", [
-    foot(list.length ? `${list.length} ${list.length === 1 ? "Datei" : "Dateien"} · ${mb(total)}. Sie bleiben nur auf diesem Gerät und gehen nicht in den Abgleich.` : "Keine Dateien gespeichert."),
+    foot(list.length ? `${list.length} ${list.length === 1 ? "Datei" : "Dateien"} · ${mb(total)}. ${syncOn() ? "Sie werden mit deinen Geräten abgeglichen, bis 28 MB je Datei." : "Sie bleiben nur auf diesem Gerät."}` : "Keine Dateien gespeichert."),
     ...list.sort((a, b) => (b.ts || 0) - (a.ts || 0)).map((r) => {
       const w = where(r.id);
       return group(row({ lead: r.kind === "foto" ? "photo" : "text-document", title: r.name || "Datei", sub: `${mb(bytes(r))} · ${w.length ? w.slice(0, 2).join(", ") + (w.length > 2 ? ` +${w.length - 2}` : "") : "nirgends mehr verwendet"}` }),

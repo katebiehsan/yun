@@ -165,10 +165,155 @@ void main(){
   gl_FragColor=vec4(f*a,a);
 }`;
 
+/* ---------- Neue Palette: glatte, seidenmatte Körper aus einfachen Formen ----------
+   koerper = Form · farbe = Grundton an der Stelle · augen = Mitte zwischen den Augen (x,y), halber Abstand */
+export const NEUE = ["locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
+const WEICH = {
+  /* Hauptfigur Yún, drei Entwürfe. Locke: nach den Glückswolken der chinesischen Kunst, oben rollt sie sich ein */
+  locke: `
+float koerper(vec3 p){
+  p.y+=.10; float w=.02*sin(uT*1.4), d=length((p-vec3(0,-.12,.05))*vec3(.94,1.,1.))-.54;
+  d=smin(d,length(p-vec3(-.56,-.24+w,0))-.33,.12); d=smin(d,length(p-vec3(.58,-.22-w,0))-.35,.12); d=smin(d,length(p-vec3(-.22,.22,-.02))-.40,.14);
+  float z=.06*sin(uT*1.7)+uW*.14*sin(uT*6.), k=rolle(p-vec3(.10,.47,.02),3.3+z,4.9,vec2(.29,.12),vec2(.185,.105));
+  d=smin(d,k,.10); return -smin(-d,p.y+.54,.24)*.92;
+}
+vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
+const vec3 AUGE=vec3(.0,-.12,.155);`,
+  /* Kumulus: satte Haufenwolke, breit und unten flach */
+  kumulus: `
+float koerper(vec3 p){
+  p.y+=.06; float w=.02*sin(uT*1.4), d=length((p-vec3(0,-.10,.08))*vec3(.92,1.,1.))-.54;
+  d=smin(d,length(p-vec3(-.60,-.26+w,0))-.32,.13); d=smin(d,length(p-vec3(.62,-.24-w,0))-.34,.13);
+  d=smin(d,length(p-vec3(-.36,.14,-.03))-.36,.13); d=smin(d,length(p-vec3(.06,.36+w,-.03))-.40,.13); d=smin(d,length(p-vec3(.44,.12,-.03))-.34,.13);
+  return -smin(-d,p.y+.54,.24);
+}
+vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
+const vec3 AUGE=vec3(.0,-.04,.155);`,
+  /* Schweif: zieht nach rechts aus und rollt sich am Ende hoch */
+  schweif: `
+float koerper(vec3 p){
+  p.x+=.10; p.y-=.02; float z=.04*sin(uT*1.6)+uW*.10*sin(uT*5.), d=length(p-vec3(-.20,-.02,.05))-.54;
+  d=smin(d,length(p-vec3(-.64,-.22,0))-.31,.12); d=smin(d,length(p-vec3(.24,.10,0))-.37,.12); d=smin(d,length(p-vec3(-.30,.30,-.03))-.33,.12);
+  float k=min(kap(p,vec3(.10,-.30,0),vec3(.62,-.33,0),.205),rolle(vec3(p.x-.62,-(p.y+.08),p.z),1.57-z,4.6,vec2(.25,.09),vec2(.205,.125)));
+  d=smin(d,k,.12); return -smin(-d,p.y+.54,.20)*.92;
+}
+vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
+const vec3 AUGE=vec3(-.16,.02,.155);`,
+  /* 云 (Wolke) als weicher Körper, nur für das App-Icon, ohne Augen */
+  zeichenyun: `
+float koerper(vec3 p){
+  p.y-=.03; float r=.125, d=kap(p,vec3(-.40,.58,0),vec3(.40,.58,0),r); d=min(d,kap(p,vec3(-.76,.16,0),vec3(.76,.16,0),r));
+  float k=kap(p,vec3(-.10,.16,0),vec3(-.46,-.52,0),r); k=smin(k,kap(p,vec3(-.46,-.52,0),vec3(.46,-.52,0),r),.10); d=smin(d,k,.10);
+  return smin(d,kap(p,vec3(.26,-.14,.02),vec3(.60,-.70,.02),r),.06);
+}
+vec3 farbe(vec3 p){ return vec3(.74,.89,.98); }
+const vec3 AUGE=vec3(.0,.0,9.);`,
+  /* Tropfen mit gebogener Spitze */
+  traene: `
+float koerper(vec3 p){
+  p.y+=.08; float h=smoothstep(-.1,1.,p.y); p.x-=(.26+.05*sin(uT*1.3)+uW*.05*sin(uT*7.))*h*h;
+  float d=length(p-vec3(0,-.18,0))-.62; d=smin(d,length(p-vec3(0,.26,0))-.38,.34); return smin(d,length(p-vec3(0,.66,0))-.15,.36);
+}
+vec3 farbe(vec3 p){ return vec3(.20,.66,.86); }
+const vec3 AUGE=vec3(.0,-.14,.15);`,
+  /* Vierblättriges Kleeblatt mit Stiel */
+  klee: `
+float koerper(vec3 p){
+  p.y-=.08; p.xy=rot(.16+.03*sin(uT*1.2)+uW*.10*sin(uT*5.))*p.xy; vec3 k=vec3(1,1,1.12); float d=length(p)-.40;
+  d=smin(d,length((p-vec3(.33,.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(-.33,.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(.33,-.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(-.33,-.33,0))*k)-.385,.12);
+  float s=kap(p,vec3(0,-.45,-.05),vec3(.10,-.74,-.05),.075); s=smin(s,kap(p,vec3(.10,-.74,-.05),vec3(.24,-.86,-.05),.075),.06); teil=s; return smin(d,s,.05);
+}
+vec3 farbe(vec3 p){ return teil<.02?vec3(.26,.50,.16):vec3(.50,.80,.27); }
+const vec3 AUGE=vec3(.0,.12,.15);`,
+  mond: `
+float koerper(vec3 p){
+  p.xy=rot(-.10+.03*sin(uT*1.1)+uW*.10*sin(uT*4.))*p.xy; float a=length(p*vec3(1.,1.,1.35))-.82, b=length(p.xy-vec2(.50,.22))-.54;
+  return -smin(-a,b,.24);
+}
+vec3 farbe(vec3 p){ return vec3(.62,.44,.90); }
+const vec3 AUGE=vec3(-.31,-.10,.140);`,
+  /* Ginkgoblatt: Fächer mit Kerbe und Stiel */
+  ginkgo: `
+float koerper(vec3 p){
+  float w=uW*.06*sin(uT*6.); p.x-=(p.y+.6)*(.03*sin(uT*1.3)+w); vec3 q=p-vec3(0,-.60,0); float r=length(q.xy), a=sqrt(pow(atan(q.x,q.y),2.)+.0012);
+  float R=1.27-.30*exp(-a*a*70.)-.10*a*a, e=smax(r-R,(a-1.02)*min(r,.9),.30);
+  vec2 v=vec2(e+.30,abs(p.z)*1.12); float d=(length(max(v,0.))+min(max(v.x,v.y),0.)-.30)*.72;
+  float s=kap(p,vec3(0,-.50,0),vec3(.07,-.90,0),.080); teil=s; return smin(d,s,.14);
+}
+vec3 farbe(vec3 p){ return mix(vec3(.93,.74,.20),vec3(.80,.56,.12),smoothstep(-.45,-.75,p.y)); }
+const vec3 AUGE=vec3(.0,.12,.15);`,
+  pfirsich: `
+float koerper(vec3 p){
+  vec3 q=p+vec3(0,.12,0); float d=smin(length(q-vec3(-.17,0,0)),length(q-vec3(.17,0,0)),.30)-.57;
+  d+=.055*exp(-pow((q.x-.05*sin(q.y*3.))/.07,2.))*smoothstep(.10,.50,q.y);
+  float w=.05*sin(uT*1.6)+uW*.16*sin(uT*6.); vec3 f=p-vec3(.0,.52,.02); f.xy=rot(.62+w)*f.xy; f.x-=.27; f.y-=.05*cos(f.x*6.); teil=elli(f,vec3(.30,.115,.17));
+  return min(d,teil);
+}
+vec3 farbe(vec3 p){ return teil<.012?vec3(.44,.72,.26):mix(vec3(.96,.46,.66),vec3(.90,.30,.62),smoothstep(-.55,.40,p.y+.25*p.x)); }
+const vec3 AUGE=vec3(.0,-.08,.15);`,
+  /* Qualle: Glocke mit weichem Saum, die Arme schwingen nach */
+  qualle: `
+float koerper(vec3 p){
+  p.y-=.10; float z=.03*sin(uT*2.2)+uW*.05*sin(uT*6.), a=atan(p.x,p.z);
+  float d=length(p*vec3(1.-z,1.06+z,1.05))-.70; d=-smin(-d,p.y+.20+.045*cos(a*7.),.16)*.9;
+  float x=p.x+(p.y+.15)*(.16*sin(uT*1.7+p.y*4.)+uW*.12*sin(uT*5.+p.y*5.));
+  float k=kap(vec3(abs(x)-.13,p.y,p.z-.12),vec3(0,-.10,0),vec3(0,-.72,0),.095); k=min(k,kap(vec3(abs(x)-.39,p.y,p.z),vec3(0,-.10,0),vec3(.03,-.56,0),.090)); teil=k-d;
+  return smin(d,k*.85,.07);
+}
+vec3 farbe(vec3 p){ return mix(vec3(.96,.56,.24),vec3(.98,.68,.38),smoothstep(-.28,-.42,p.y)); }
+const vec3 AUGE=vec3(.0,.20,.150);`,
+  /* Kleiner roter Drache: Kugel, goldene Hörner, Ohrflossen */
+  lung: `
+float koerper(vec3 p){
+  p.y+=.10; float w=.06*sin(uT*1.8)+uW*.20*sin(uT*7.); vec3 h=vec3(abs(p.x),p.yz);
+  float d=length(p*vec3(.98,1.04,1.))-.63; d=smin(d,elli(p-vec3(0,-.17,.48),vec3(.27,.15,.20)),.14);
+  vec3 f=h-vec3(.70,.20,-.06); f.xy=rot(.55+w)*f.xy; d=smin(d,elli(f,vec3(.21,.11,.09)),.08); d=smin(d,elli(p-vec3(0,.60,-.02),vec3(.09,.17,.13)),.07);
+  float k=kap(h,vec3(.26,.48,0),vec3(.37,.90,-.02),.066); k=smin(k,kap(h,vec3(.32,.68,-.01),vec3(.49,.78,0),.052),.05); teil=k-d; return min(d,k);
+}
+vec3 farbe(vec3 p){ if(teil<0.) return vec3(.95,.76,.26); vec2 n=vec2(abs(p.x)-.085,p.y+.17); return mix(vec3(.93,.37,.29),vec3(.58,.16,.13),smoothstep(.030,.020,length(n))*step(.3,p.z)); }
+const vec3 AUGE=vec3(.0,.12,.150);`,
+};
+/* Licht nach der Aufnahme vom 30.12.2026 gemessen: sehr hell, vom Licht zum Schatten nur rund 17 %, ein weicher Glanz oben links, matte schwarze Augen */
+const fragWeich = (art) => `precision highp float;varying vec2 v;
+uniform float uT,uW,uB,uF,uJ,uP;uniform vec2 uL;uniform mat3 uM;uniform vec3 uS;uniform vec2 uO;
+float teil=9.;
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
+float kap(vec3 p,vec3 a,vec3 b,float r){vec3 g=p-a,h=b-a;return length(g-h*clamp(dot(g,h)/dot(h,h),0.,1.))-r;}
+float elli(vec3 p,vec3 r){float k=length(p/r);return k*(k-1.)/length(p/(r*r));}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+/* eingerollter Schweif: ab Winkel w0 im Uhrzeigersinn über l, Bahn r.x→r.y, Dicke d.x→d.y */
+float rolle(vec3 p,float w0,float l,vec2 r,vec2 d){float a=mod(w0-atan(p.y,p.x),6.28318),f=a>(l+6.28318)*.5?0.:min(a/l,1.),w=w0-f*l;return length(p-vec3(mix(r.x,r.y,f)*vec2(cos(w),sin(w)),0.))-mix(d.x,d.y,f);}
+${WEICH[art]}
+float map(vec3 p){ p=uM*(p-vec3(uO,0.))/uS; float d=koerper(p); return (uF<.999?mix(length(p)-.46,d,uF):d)*min(uS.x,uS.y); }
+void main(){
+  if(dot(v,v)>1.2){gl_FragColor=vec4(0);return;}
+  vec3 o=vec3(v*1.22,1.6),p=o; float t=0.,d=1.,m=9.,b=0.;
+  for(int i=0;i<72;i++){ p.z=o.z-t; d=map(p); if(d<m){m=d;b=t;} if(d<.0012||t>3.2) break; t+=d*.82; }
+  float a=1.-smoothstep(.0013,.0013+uP*1.5,m); if(a<=0.){gl_FragColor=vec4(0);return;}
+  for(int i=0;i<3;i++) b+=map(vec3(o.xy,o.z-b))*step(m,.0013);   /* genau auf die Fläche, sonst sieht man Ringe */
+  p.z=o.z-b; vec2 e=vec2(.007,-.007); vec3 n=normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
+  float ao=clamp(map(p+n*.16)/.16,0.,1.); map(p);
+  vec3 q=uM*(p-vec3(uO,0.))/uS, c=farbe(q), l=normalize(vec3(-.50,.62,.60));
+  float D=smoothstep(-.55,.95,dot(n,l)), g=max(dot(reflect(-l,n),vec3(0,0,1)),0.);
+  vec3 f=mix(c*mix(vec3(1.),c,.30)*vec3(.80,.80,.86),c*1.02,D);
+  f*=mix(.84,1.,smoothstep(.1,.9,ao)); f=mix(f,vec3(1.),.20*pow(D,3.)); f=mix(f,vec3(1.,1.,.985),(pow(g,12.)*.24+smoothstep(.92,1.,g)*.20)*smoothstep(.75,1.,ao));
+  /* Augen: Ovale, beim Blinzeln flach und nach unten gebogen, vor Freude nach oben */
+  vec2 w=q.xy-AUGE.xy-uL*vec2(.105,.060); w.x=abs(w.x)-AUGE.z;
+  if(q.z>0.&&n.z>.05){
+    float z=uJ>.5?1.:1.-smoothstep(.0,.75,uB); vec2 r=mix(vec2(.063,.101),vec2(.084,.027),z);
+    w.y+=(uJ>.5?1.:-1.)*z*(w.x*w.x*6.5-.016);
+    float s=(length(w/r)-1.)*min(r.x,r.y), x=(1.-smoothstep(-.004,.005,s))*smoothstep(.7,1.,uF);
+    vec3 s0=vec3(.062)+vec3(.30)*smoothstep(.36,.0,length((w/r-vec2(-.42,.58))*vec2(1.3,1.)))*(1.-z); f=mix(f,s0,x);
+  }
+  f+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.;   /* gegen Stufen im weichen Verlauf */
+  gl_FragColor=vec4(clamp(f,0.,1.)*a,a);
+}`;
+
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* ruhig: kleinere Bewegungen und öfter blinzeln, für die kleine Figur über dem Chat */
 export function createWesen(cv, { art = "tropfen", still = false, ruhig = false } = {}) {
-  const MASS = ruhig ? .62 : 1, TAKT = ruhig ? .5 : 1;
+  const MASS = ruhig ? .62 : 1, TAKT = ruhig ? .5 : 1, LID = WEICH[art] ? .12 : .08;
   let gl = null, pr = null, u = {}, raf = 0, on = false, seen = true, last = 0, t = Math.random() * 20, dead = false;
   /* Federn: Wert, Tempo, Ziel */
   const F = (x, k = 90, c = 12) => ({ x, v: 0, to: x, k, c });
@@ -180,7 +325,7 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     if (!gl) return false;
     const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
     pr = gl.createProgram();
-    const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, frag(art));
+    const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, WEICH[art] ? fragWeich(art) : frag(art));
     gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn("Wesen:", gl.getShaderInfoLog(fs)); gl = null; return false; }
     gl.useProgram(pr);
@@ -212,8 +357,8 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
       lookAt = t + (1.6 + Math.random() * 2.6) * (ruhig ? .8 : 1);
       const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; look(x * .8, y * .7);
     }
-    if (t > blinkAt) { blinkAt = t + (2.2 + Math.random() * 3.4) * TAKT; blinkT = .16; }
-    if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / .08 - 1); if (blinkT <= 0) blink = 1; }
+    if (t > blinkAt) { blinkAt = t + (2.2 + Math.random() * 3.4) * TAKT; blinkT = LID * 2; }
+    if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / LID - 1); if (blinkT <= 0) blink = 1; }
     s.y.to = .035 * MASS * Math.sin(t * 1.5) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
     s.w.to = mood === "arbeit" ? 1 : 0;
     for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of Object.values(s)) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
@@ -252,23 +397,3 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     destroy() { dead = true; cancelAnimationFrame(raf); io?.disconnect(); document.removeEventListener("visibilitychange", vis); gl?.getExtension("WEBGL_lose_context")?.loseContext(); },
   };
 }
-
-/* Die Figur als Symbol für Tableiste und Seitenleiste (24er-Raster, gleicher Strich wie die anderen).
-   o = Umriss in Ruhe, f = gefüllt, a = Augen oder Tropfen (gefüllt ausgespart). Bewegung beim Antippen: views.js */
-export const SYMBOL = {
-  tropfen: '<g class="fig"><path class="bodyo" d="M12.7 3.1C15.9 6.5 19 10.6 19 14.2A7 7 0 0 1 5 14.2C5 10.6 8.9 7.6 11.3 3.3A.85.85 0 0 1 12.7 3.1Z"/><path class="a" d="M9.5 14.2V15.1M14.5 14.2V15.1"/></g>',
-  zeichen: '<g class="fig"><path class="l dach" d="M5.2 4.2H18.8M12 4.2V8.5"/><path class="bodyo" d="M4.5 20.3V10.9A2.4 2.4 0 0 1 6.9 8.5H17.1A2.4 2.4 0 0 1 19.5 10.9V20.3Z"/><path class="a mitte" d="M12 9.6V20"/><g class="reg"><path class="a" d="M8 11.7L8.5 13M15.5 11.7L16 13"/><path class="a" d="M8 15.9L8.5 17.2M15.5 15.9L16 17.2"/></g></g>',
-  drache: '<g class="fig"><path class="l horn" d="M9 7.7L7.2 3M8.1 5.3L5.2 5.1M15 7.7L16.8 3M15.9 5.3L18.8 5.1"/><path class="bodyo" d="M12 7.2C16 7.2 18.3 9.5 18.3 12.6C18.3 16.2 15.7 20.6 12 20.6S5.7 16.2 5.7 12.6C5.7 9.5 8 7.2 12 7.2Z"/><path class="a" d="M9.4 12V13M14.6 12V13M11 17.2H11.010M13 17.2H13.010"/></g>',
-  schirm: '<g class="fig"><path class="l" d="M12 3V4.5M12 13V18.7A2.1 2.1 0 0 0 16.2 18.7"/><path class="bodyo" d="M3.3 13.4C3.3 8.3 7.2 4.5 12 4.5S20.7 8.3 20.7 13.4C19.3 12.2 17.3 12.2 15.9 13.4C14.5 12.2 9.5 12.2 8.1 13.4C6.7 12.2 4.7 12.2 3.3 13.4Z"/><path class="a" d="M9.8 8.9V9.7M14.2 8.9V9.7"/></g>',
-  koi: '<g class="fig"><path class="bodyo" d="M12 2.8C15.4 2.8 17 5.3 17 8.1C17 11.7 14.9 14.3 13.4 16.7L17.2 19.9C17.9 20.6 17.3 21.4 16.4 21.2L12 19.9L7.6 21.2C6.7 21.4 6.1 20.6 6.8 19.9L10.6 16.7C9.1 14.3 7 11.7 7 8.1C7 5.3 8.6 2.8 12 2.8Z"/><path class="l" d="M17.2 9.6L20.3 12.4M6.8 9.6L3.7 12.4"/><path class="a" d="M9.9 7V7.8M14.1 7V7.8"/></g>',
-  laterne: '<g class="fig"><path class="l" d="M12 2.6V4.6M9.3 4.6H14.7M9.3 17.4H14.7M12 17.4V21.4"/><path class="bodyo" d="M9.3 4.6H14.7C17.6 5.9 19 8.3 19 11S17.6 16.1 14.7 17.4H9.3C6.4 16.1 5 13.7 5 11S6.4 5.9 9.3 4.6Z"/><path class="a" d="M9.7 10.6V11.5M14.3 10.6V11.5"/></g>',
-};
-/* Bewegung der Teile beim Antippen: Auswahl → [Bilder, Optionen] */
-export const SYMBOL_BEWEGUNG = {
-  tropfen: { ".fig": [[{ transform: "translateY(-5px) scale(.9,1.1)" }, { transform: "translateY(0) scale(1.16,.84)", offset: .35 }, { transform: "scale(.95,1.06)", offset: .6 }, { transform: "none" }], { duration: 560 }] },
-  zeichen: { ".reg": [[{ transform: "none", opacity: 1 }, { transform: "translateY(4px)", opacity: 0, offset: .3 }, { transform: "translateY(-4px)", opacity: 0, offset: .31 }, { transform: "none", opacity: 1, offset: .6 }, { transform: "translateY(1px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 620 }], ".dach": [[{ transform: "none" }, { transform: "translateY(-1.4px)", offset: .3 }, { transform: "translateY(.4px)", offset: .7 }, { transform: "none" }], { duration: 520 }] },
-  drache: { ".fig": [[{ transform: "rotate(0)" }, { transform: "rotate(-13deg)", offset: .25 }, { transform: "rotate(10deg)", offset: .55 }, { transform: "rotate(-4deg)", offset: .8 }, { transform: "none" }], { duration: 620 }] },
-  schirm: { ".fig": [[{ transform: "scale(.42,1.12)" }, { transform: "scale(1.12,.94)", offset: .5 }, { transform: "scale(.97,1.02)", offset: .75 }, { transform: "none" }], { duration: 480 }] },
-  koi: { ".fig": [[{ transform: "translateY(4px) rotate(-16deg)" }, { transform: "translateY(-2px) rotate(14deg)", offset: .35 }, { transform: "translateY(0) rotate(-7deg)", offset: .65 }, { transform: "none" }], { duration: 640 }] },
-  laterne: { ".fig": [[{ transform: "rotate(0)" }, { transform: "rotate(12deg)", offset: .22 }, { transform: "rotate(-9deg)", offset: .5 }, { transform: "rotate(4deg)", offset: .76 }, { transform: "none" }], { duration: 680 }] },
-};

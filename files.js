@@ -25,7 +25,11 @@ async function tx(mode, fn) {
   });
 }
 export const getFile = (id) => tx("readonly", (s) => s.get(id));
-export const putFile = (rec) => tx("readwrite", (s) => s.put(rec));
+/* putFile meldet die Datei zum Hochladen an (dateien.js), putFileStill speichert nur */
+const gespeichert = new Set();
+export const onFileSaved = (fn) => gespeichert.add(fn);
+export const putFileStill = (rec) => tx("readwrite", (s) => s.put(rec));
+export const putFile = async (rec) => { const r = await putFileStill(rec); for (const fn of gespeichert) fn(rec.id); return r; };
 export const delFile = (id) => tx("readwrite", (s) => s.delete(id));
 export const listFiles = () => tx("readonly", (s) => s.getAll());
 
