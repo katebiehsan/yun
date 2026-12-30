@@ -1,5 +1,5 @@
 """Bereich Yǔ, Tableiste und neue Formen prüfen (ohne echte KI, ohne Kosten): python3 tests/yu.py"""
-import asyncio, json, re, subprocess, sys, time
+import asyncio, json, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 import run as R
 
@@ -112,8 +112,10 @@ async def main():
             t.ok(await ev("document.querySelectorAll('.yc.du').length") == 3, "ohne Netz bleibt der Verlauf stehen")
             await pg.fill("#yuInput", "Geht nicht raus"); await pg.tap("#yuSend"); await pg.wait_for_timeout(500); t.ok(await ev("[document.querySelector('#yuInput').value, document.querySelectorAll('.yc.du').length]") == ["Geht nicht raus", 3], "ohne Netz kommt der Text zurück ins Feld"); await ev("window.__yu.tot = false"); await pg.fill("#yuInput", "")
             await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("[data-fig=klee]"); await pg.wait_for_timeout(900)
-            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 8], "andere Figur mit einem Tipp")
-            t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle elf Bilder laden"); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); t.ok(await ev("localStorage['yun.figur']") == "drache", "frühere Figuren bleiben wählbar"); await pg.tap("#pX"); await pg.wait_for_timeout(500)
+            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 4], "andere Figur mit einem Tipp")
+            t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle vier Bilder laden"); await pg.tap("[data-fig=koi]"); await pg.wait_for_timeout(900); t.ok(await ev("[localStorage['yun.figur'], document.querySelector('.yu-buehne.ohne, #yuFigur.ohne') === null]") == ["koi", True], "Koi ist wählbar und wird gezeichnet")
+            if os.environ.get("BILD"): await pg.screenshot(path=os.environ["BILD"])
+            await pg.tap("#pX"); await pg.wait_for_timeout(500)
 
             print("Schritte, Entwurf, Rückfrage, Regeln")
             await ev("""() => { const S = window.__yu.S, R = window.__yu.R, t = Date.now(); S.regeln = ""; S.agenten = [{ id: "e1", name: "Angebot", auftrag: "Angebot holen", plan: { art: "jetzt" }, state: "läuft", neu: 0, next: null, last: null, schritte: [[t - 9e4, "Angefangen"], [t - 3e4, "Im Netz gesucht"]] }]; for (const k in R) delete R[k]; }"""); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(700)

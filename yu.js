@@ -17,8 +17,7 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["fuenf", "Wolke"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
-const FRUEHER = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
+const FIGUREN = [["fuenf", "Wolke"], ["traene", "Tau"], ["klee", "Klee"], ["koi", "Koi"]];
 /* 7.1: einmal auf die Wolke mit fünf Lappen umstellen, danach gilt deine Wahl */
 if (!store.get("yun.figur71")) { store.set("yun.figur71", "1"); store.set(FIGUR, "fuenf"); }
 const BEISPIELE = ["Jeden Morgen um 7 die KI-Nachrichten", "Freitags neue Fördermittel für Gastronomie", "Vergleiche drei Kassensysteme"];
@@ -51,7 +50,7 @@ export function createYu(app) {
   const holModul = () => (modul ||= import("./wesen.js"));
   async function figur(auftritt) {
     const m = await holModul();
-    if (![...m.NEUE, ...m.ARTEN].includes(art)) art = "fuenf";
+    if (!m.ARTEN.includes(art)) store.set(FIGUR, art = "fuenf");   /* entfernte Figur gewählt: zurück zur Wolke */
     if (!wesen) { wesen = m.createWesen(cv, { art, ruhig: true }); buehne.classList.toggle("ohne", !wesen.ok); }
     wesen.start(); wesen.mood(stimmung());
     if (auftritt) wesen.enter();
@@ -390,9 +389,8 @@ export function createYu(app) {
     const regeln = "regeln" in stand ? row({ lead: "hand-raised", title: "Regeln", sub: stand.regeln ? stand.regeln.replace(/\s+/g, " ") : "Woran sich jede Aufgabe hält", chevron: true, onClick: regelSeite }) : null;
     const nimm = async (x) => { art = x; store.set(FIGUR, x); await tausche(); einstellungen(true); };
     const figs = el("div.yu-figs", { role: "group", "aria-label": "Figur" }, ...FIGUREN.map(([x, n]) => el("button", { type: "button", "data-fig": x, "aria-pressed": String(art === x), onclick: () => nimm(x) }, el("img", { src: `figuren/${x}.webp`, alt: "", width: "160", height: "160" }), n)));
-    const alt = FRUEHER.map(([x, n]) => row({ title: n, pressed: art === x, check: true, onClick: () => nimm(x) }));
     const rang = (a) => (a.state !== "ruht" ? 0 : a.next ? 1 : 2), l = [...stand.agenten].sort((a, b) => rang(a) - rang(b) || (rang(a) === 1 ? a.next - b.next : (b.last?.ts || 0) - (a.last?.ts || 0)));
-    openPage(NAME, [...(l.length ? [heading("Aufgaben", true), group(...l.map(zeile))] : []), group(sw, lim, regeln), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), figs, heading("Frühere Figuren"), group(...alt)], { still });
+    openPage(NAME, [...(l.length ? [heading("Aufgaben", true), group(...l.map(zeile))] : []), group(sw, lim, regeln), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), figs], { still });
   }
   /* Eigene Regeln: stehen in jedem Auftrag, gespeichert beim Worker */
   function regelSeite() {
