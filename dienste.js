@@ -16,8 +16,9 @@ import { projectSheet, askDelete } from "./auswahl.js";
 import { createKalender } from "./kalender.js";
 import { createKartei } from "./kartei.js";
 import { createTag, startTimer } from "./tag.js";
+import { createYu, NAME as YU } from "./yu.js";
 import { openPage, row, group, toast } from "./ui.js";
-import { $, input, send, memory, S } from "./state.js";
+import { $, input, send, memory, store, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
@@ -26,7 +27,14 @@ import { jobs } from "./stream.js";
 import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile, readInBackground } from "./anhaenge.js";
 
 /* Wird einmal von app.js aufgerufen, wenn alle Module geladen sind (vorher wäre vieles noch nicht da) */
-export let skills, projects, artifacts, dictation, cmenu, kal, kartei, tag;
+export let skills, projects, artifacts, dictation, cmenu, kal, kartei, tag, yu;
+/* Bereich „Tag“: gesichert, nur auf Wunsch sichtbar (Einstellungen) */
+export function zeigeTag() {
+  const an = store.get("yun.tag") === "1";
+  for (const b of document.querySelectorAll('[data-tab="tag"]:not(body),[data-nav="tag"]')) b.hidden = !an;
+  $("tabs").style.setProperty("--n", an ? 5 : 4);
+  if (!an && S.tabs?.current() === "tag") S.tabs.show("yu");
+}
 export function startDienste() {
   /* ---------- Skills ---------- */
   skills = createSkills({
@@ -87,6 +95,14 @@ export function startDienste() {
   tag = createTag({
     kal, kartei, mods: () => projects.list().map((p) => p.id),
     refresh: () => S.tabs?.refresh(),
+  });
+  yu = createYu({
+    show: () => S.tabs.show("yu"),
+    /* Ergebnis als neuen Chat weiterführen, mit Auftrag und Antwort als Verlauf */
+    toChat: (a, r) => {
+      const c = { id: Date.now().toString(36), title: a.name.slice(0, 48), ts: Date.now(), files: [], att: 1, messages: [{ role: "user", content: a.auftrag, ts: r.ts }, { role: "assistant", content: r.text, ts: r.ts, ...(r.meta?.quellen?.length ? { sources: r.meta.quellen } : {}) }] };
+      S.chats.unshift(c); persist(c); renderList(); S.tabs.show("chat"); openChat(c.id); input.focus();
+    },
   });
   /* Karteikarten im Chat: jeder fertige ```karten-Block wird zu Karten und landet in der Kartei des Projekts */
   const decks = $("chat").getElementsByClassName("kdeck");   /* lebende Liste: leer kostet nichts, auch wenn sich beim Schreiben ständig etwas ändert */
@@ -170,6 +186,8 @@ export function startDienste() {
       const list = newest(artifacts.recent(5), 5).map((a) => ({ icon: "square-on-square", title: a.title, run: go(tab, () => artifacts.show(a)) }));
       return list.length ? list : [{ add: true, title: "Artefakt erstellen", run: go("chat", () => { setInput("Erstelle ein Artefakt: "); input.focus(); }) }];
     }
+    if (tab === "yu") return [...newest([...yu.liste()].sort((a, b) => (b.neu > 0) - (a.neu > 0) || (b.last?.ts || 0) - (a.last?.ts || 0)), 4).map((a) => ({ icon: a.neu ? "text-bubble" : "arrow-clockwise", title: a.name, run: go(tab, () => yu.zeige(a.id)) })),
+      { add: true, title: "Aufgabe abgeben", run: go(tab, () => yu.neu()) }];
     if (tab === "tag") return [
       { icon: "timer", title: "Pause 60 s", run: go(tab, startTimer) },
       { icon: "checkmark-circle", title: "Notiz oder To-do", run: go(tab, () => setTimeout(() => document.querySelector("#vBody .field input")?.focus(), 350)) },
@@ -179,6 +197,7 @@ export function startDienste() {
   };
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
+    yu: { title: YU, more: true, onMore: () => yu.einstellungen(), nodes: () => yu.nodes(), add: () => yu.neu(), addLabel: "Aufgabe abgeben" },
     tag: { title: "Tag", nodes: () => tag.nodes() },
     artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide, shown: () => {
@@ -186,6 +205,11 @@ export function startDienste() {
     if (S.cur?.unread) { delete S.cur.unread; persist(S.cur); renderList(); }
     markSeen();
   } });
+  zeigeTag();
   createTableiste($("tabs"), tabMenu);
+  /* Aus einer Mitteilung: genau diese Aufgabe öffnen */
+  const ausMitteilung = (id) => { if (typeof id !== "string") return; setDrawer(false); setSheet(false); S.tabs.show("yu"); if (id) yu.zeige(id); };
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data && typeof e.data === "object" && "yu" in e.data) ausMitteilung(e.data.yu); });
+  const von = /^#yu-([A-Za-z0-9-]{0,40})$/.exec(location.hash); if (von) { history.replaceState(null, "", location.pathname + location.search); ausMitteilung(von[1]); }
   startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }

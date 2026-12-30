@@ -42,9 +42,18 @@ const HEAD_ATTR = attr(HEAD);
 /* Kennung je Widget (aus dem Code): darunter merkt sich Yún, was das Widget mit yun.save() speichert */
 const unesc = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 export function widgetId(code) { let h = 0x811c9dc5; for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 0x01000193); } return `w${(h >>> 0).toString(36)}`; }
+/* Höhe je Widget merken: beim nächsten Öffnen steht der Platz sofort fest, nichts springt. Geladen wird ein Widget erst, wenn es in die Nähe kommt. */
+const HK = "yun.wh"; let hoehen = null;
+const hoehe = () => { if (!hoehen) { try { hoehen = JSON.parse(localStorage.getItem(HK)) || {}; } catch { hoehen = {}; } } return hoehen; };
+function merkeHoehe(wid, h) {
+  const m = hoehe(); if (m[wid] === h) return;
+  delete m[wid]; m[wid] = h; for (const k of Object.keys(m).slice(0, -150)) delete m[k];
+  clearTimeout(merkeHoehe.t); merkeHoehe.t = setTimeout(() => { try { localStorage.setItem(HK, JSON.stringify(m)); } catch {} }, 600);
+}
 export function widgetFrame(escapedCode, live) {
   if (live) return `<div class="wdg-wait">Baut ein Widget …</div>`;
-  return `<iframe class="wdg" sandbox="allow-scripts" title="Widget" data-wid="${widgetId(unesc(escapedCode))}" srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
+  const wid = widgetId(unesc(escapedCode)), h = +hoehe()[wid];
+  return `<iframe class="wdg" loading="lazy" sandbox="allow-scripts" title="Widget" data-wid="${wid}"${h ? ` style="height:${h}px"` : ""} srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
 }
 /* ---------- Zeichnungen (```svg) ----------
    Gezeigt als <img>: darin laufen keine Skripte und nichts wird nachgeladen, egal was das Modell schreibt. */
@@ -90,8 +99,11 @@ addEventListener("message", (e) => {
   const f = [...document.querySelectorAll("iframe.wdg")].find((x) => x.contentWindow === e.source);
   if (!f) return;
   /* Rechnet ein Widget in vh, hängt seine Höhe am Rahmen: nachführen ließe ihn endlos wachsen, darum feste Höhe */
-  if (d.aqlw === "h") f.style.height = VH.test(f.srcdoc) ? "28rem" : `${Math.min(Math.max(Number(d.h) || 0, 48), 1600)}px`;
   const wid = f.dataset.wid;
+  if (d.aqlw === "h") {
+    const vh = VH.test(f.srcdoc), h = Math.min(Math.max(Number(d.h) || 0, 48), 1600); f.style.height = vh ? "28rem" : `${h}px`;
+    if (wid && !vh && !f.classList.contains("full")) merkeHoehe(wid, Math.round(h));
+  }
   if (d.aqlw === "ready" && wid) loadStore().then((st) => e.source.postMessage({ aqlw: "load", v: st[wid] || null }, "*"));
   if (d.aqlw === "save" && wid && typeof d.v === "string" && d.v.length < 100_000) loadStore().then((st) => { st[wid] = d.v; setKv("wstore", st).catch(() => {}); });
   if (d.aqlw === "err" && !f.nextElementSibling?.classList.contains("wdg-err")) {

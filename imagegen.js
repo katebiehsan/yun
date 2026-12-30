@@ -14,8 +14,9 @@ async function shrink(url) {
   return { url: cv.toDataURL("image/jpeg", QUALITY), w, h };
 }
 
-/* Werkzeug für das Modell. onMade bekommt das fertige Bild, onCost die Kosten in Dollar. */
-export function imageTool(onMade, onCost, signal) {
+/* Werkzeug für das Modell. onMade bekommt das fertige Bild, onCost die Kosten in Dollar. onStart(format) zeigt den Platzhalter (regen.js)
+   und gibt ihn zurück: das Bild erscheint darin sofort, nicht erst nach dem letzten Satz der Antwort. */
+export function imageTool(onMade, onCost, signal, onStart) {
   return {
     quiet: true,
     def: { type: "function", function: {
@@ -30,14 +31,18 @@ export function imageTool(onMade, onCost, signal) {
     run: async ({ beschreibung, format, titel }) => {
       const prompt = String(beschreibung || "").trim().slice(0, 3000);
       if (prompt.length < 5) throw new Error("Die Bildbeschreibung fehlt.");
-      const j = await askOnce2({ model: IMAGE_MODEL.slug, modalities: ["image", "text"], image_config: { aspect_ratio: RATIOS.includes(format) ? format : "1:1" },
+      const ratio = RATIOS.includes(format) ? format : "1:1", platz = onStart?.(ratio);
+      try {
+      const j = await askOnce2({ model: IMAGE_MODEL.slug, modalities: ["image", "text"], image_config: { aspect_ratio: ratio },
         messages: [{ role: "user", content: prompt }] }, signal);
       if (typeof j.usage?.cost === "number") onCost?.(j.usage.cost);
       const src = j.choices?.[0]?.message?.images?.[0]?.image_url?.url;
       if (!src) throw new Error("Das Bildmodell hat kein Bild geliefert, vielleicht wegen der Inhaltsregeln. Anders beschreiben.");
       const { url, w, h } = await shrink(src);
-      const n = onMade({ url, w, h, title: String(titel || "").trim().slice(0, 60) || "Bild", prompt });
+      const bild = { url, w, h, title: String(titel || "").trim().slice(0, 60) || "Bild", prompt }, n = onMade(bild);
+      platz?.zeige(bild);
       return `Bild ist erstellt und liegt unter der Antwort${n ? ` (Bild ${n}, für ein PDF mit ![Beschriftung](bild:${n}) einbaubar)` : ""}.`;
+      } catch (e) { platz?.weg(); throw e; }
     },
   };
 }

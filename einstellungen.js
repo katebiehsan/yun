@@ -16,7 +16,7 @@ import { fcKey, fcSet, fcValid } from "./firecrawl.js";
 import { $, input, sheet, store, calm, memory, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer, tempo, wholeChat } from "./seitenleiste.js";
 import { ctx, recs, load, renderFiles, setFileSheet, detach } from "./anhaenge.js";
-import { skills, projects, artifacts, cmenu, kal, kartei, tag } from "./dienste.js";
+import { skills, projects, artifacts, cmenu, kal, kartei, tag, yu, zeigeTag } from "./dienste.js";
 
 /* Menü */
 function chatText(c) { return c.messages.map((m) => `${m.role === "user" ? "Ich" : "Yún"}: ${typeof m.content === "string" ? m.content : ""}`).join("\n\n"); }
@@ -288,7 +288,10 @@ export function startEinstellungen() {
   });
   $("bkLoad").addEventListener("click", () => $("bkFile").click());
   $("filesBtn").addEventListener("click", () => { setSheet(false); showFiles(); });
-  $("korbBtn").addEventListener("click", () => { setSheet(false); showArchiv({ tag, kal, back: toSettings }); });
+  $("korbBtn").addEventListener("click", () => { setSheet(false); showArchiv({ tag, kal, yu, back: toSettings }); });
+  /* „Tag“ ist gesichert, aber ausgeblendet; der Schalter holt ihn samt Daten zurück */
+  const tagB = $("tagBtn"), tagStand = () => tagB.setAttribute("aria-checked", String(store.get("yun.tag") === "1"));
+  tagB.addEventListener("click", () => { store.set("yun.tag", store.get("yun.tag") === "1" ? "0" : "1"); tagStand(); zeigeTag(); }); tagStand();
   $("bkFile").addEventListener("change", async (e) => {
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     try {

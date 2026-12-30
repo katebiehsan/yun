@@ -3,13 +3,16 @@
    Halten öffnet über der Leiste ein Menü mit dem zuletzt Benutzten; hochziehen und loslassen wählt, das Menü wird zur Seite. */
 import { el, icon } from "./ui.js";
 
-const HOLD = 400, LIFT = 140, SLACK = 8, SETTLE = 380;
+const HOLD = 400, SLACK = 8, SETTLE = 380;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* items(name) → [{ icon, title, run(), add? }], von oben nach unten */
 export function createTableiste(bar, items) {
-  const host = bar.parentElement, tabs = [...bar.querySelectorAll("[data-tab]")];
+  const host = bar.parentElement;
+  let tabs = [];
+  const lies = () => { tabs = [...bar.querySelectorAll("[data-tab]")].filter((b) => !b.hidden); };   /* „Tag“ lässt sich ein- und ausblenden */
+  lies();
   let g = null, live = null, menu = null, eat = false;
 
   const currentIndex = () => tabs.findIndex((b) => b.hasAttribute("aria-current"));
@@ -69,6 +72,19 @@ export function createTableiste(bar, items) {
     });
     paint();
     L.raf = moving || g ? requestAnimationFrame(frame) : 0;
+  }
+
+  /* Gleiten wie eine Linse: die vordere Kante eilt voraus, die hintere zieht nach, am Ziel federt sie kurz.
+     Nur transform, damit es auch dann flüssig bleibt, wenn der neue Bereich gerade gezeichnet wird. */
+  function glide(to) {
+    const von = currentIndex(); if (calm() || von < 0) return false;
+    lift(von);
+    const L = live, a = L.cx[von], dx = L.cx[to] - a, w = L.w0;
+    settle(to);
+    if (live !== L) return true;
+    const bild = (vorn, hinten, hoch, offset) => { const breit = w + Math.abs(dx) * (vorn - hinten), mitte = a + dx * (vorn + hinten) / 2; return { transform: `translateX(${mitte - w / 2}px) scale(${breit / w},${hoch})`, offset, easing: "cubic-bezier(.3,.1,.4,1)" }; };
+    L.pill.animate([bild(0, 0, 1, 0), bild(.86, .42, .96, .26), bild(1.05, .95, 1.03, .56), bild(.99, 1.005, .99, .8), bild(1, 1, 1, 1)], { duration: SETTLE, fill: "backwards" });
+    return true;
   }
 
   /* Pille rastet auf dem Ziel ein, danach übernimmt wieder die ruhende Pille an derselben Stelle */
@@ -188,7 +204,7 @@ export function createTableiste(bar, items) {
   }
 
   function end() {
-    clearTimeout(g.hold); clearTimeout(g.peek);
+    clearTimeout(g.hold);
     tabs[g.at].classList.remove("press");
     removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", cancel);
     g = null;
@@ -205,7 +221,7 @@ export function createTableiste(bar, items) {
     if (!g.scrub) {
       if (Math.abs(dx) < SLACK || Math.abs(dx) < Math.abs(dy)) return;
       g.scrub = true; eat = true;
-      clearTimeout(g.hold); clearTimeout(g.peek);
+      clearTimeout(g.hold);
       startScrub(e);
     }
     moveScrub(e);
@@ -220,10 +236,8 @@ export function createTableiste(bar, items) {
       /* Losgelassen ohne Ziel: bleibt offen wie in iOS; nur wer hochgezogen und daneben losgelassen hat, schließt */
       else if (s.moved && e.clientY < bar.getBoundingClientRect().top) closeMenu();
     } else if (s.scrub) settle(tabAt(live.f));
-    else if (live) {
-      /* kurz angehoben und auf demselben Symbol losgelassen: ein normaler Tipp, der Klick wechselt gleich */
-      if (document.elementFromPoint(e.clientX, e.clientY)?.closest("button[data-tab]") === tabs[s.at]) drop(); else settle(live.cur);
-    }
+    /* Tipp auf einen anderen Bereich: die Pille gleitet hinüber, der Klick danach ist damit schon erledigt */
+    else if (s.at !== currentIndex() && document.elementFromPoint(e.clientX, e.clientY)?.closest("button[data-tab]") === tabs[s.at]) { if (glide(s.at)) eat = true; }
   }
   function cancel(e) {
     if (!g || e.pointerId !== g.id) return;
@@ -237,12 +251,10 @@ export function createTableiste(bar, items) {
     eat = false;
     if (menu) { closeMenu(); eat = true; return; }
     if (!b) return;
-    drop();
+    drop(); lies();
     const at = tabs.indexOf(b);
     g = { id: e.pointerId, x: e.clientX, y: e.clientY, at, scrub: false, moved: false };
     b.classList.add("press");
-    /* Auf einem anderen Bereich kommt die Pille erst nach kurzem Halten, sonst spränge sie bei jedem Tipp */
-    if (at !== currentIndex()) g.peek = setTimeout(() => lift(at), LIFT);
     g.hold = setTimeout(() => { if (openMenu(at)) eat = true; }, HOLD);
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", cancel);
   });

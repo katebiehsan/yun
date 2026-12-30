@@ -1,4 +1,4 @@
-/* Bereiche wie in Claude: unten eine Leiste mit Chat, Projekte, Tag, Artefakte (Skills über „/“ und die Einstellungen).
+/* Bereiche wie in Claude: unten eine Leiste mit Chat, Projekte, Yǔ, Artefakte (Skills über „/“ und die Einstellungen).
    Wechsel ohne Schieben, nur kurzes Einblenden; die Pille blendet am aktiven Bereich ein. */
 import { $ } from "./ui.js";
 import { warm } from "./worker.js";
@@ -34,7 +34,15 @@ export function createTabs(views, { redirect, refreshed, shown } = {}) {
     skills: { ".sq": [[0,0.926],[1,0.926],[2,0.926],[3,0.963],[4,0.963],[5,0.963],[6,0.963],[7,1.0],[8,1.0],[9,1.0],[10,1.0]] },
     tag: { ".star": STAR }
   };
+  /* Yǔ: Bewegung passend zur Figur; Regenzeichen lässt es einmal regnen (Maße wie in wesen.js) */
+  const YU_ANIM = { ".reg": [[{ transform: "none", opacity: 1 }, { transform: "translateY(4px)", opacity: 0, offset: .3 }, { transform: "translateY(-4px)", opacity: 0, offset: .31 }, { transform: "none", opacity: 1, offset: .6 }, { transform: "translateY(1px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 620 }], ".dach": [[{ transform: "none" }, { transform: "translateY(-1.4px)", offset: .3 }, { transform: "translateY(.4px)", offset: .7 }, { transform: "none" }], { duration: 520 }] };
+  async function yuPlay(btn) {
+    if (calm()) return;
+    const art = btn.querySelector(".ti").dataset.art, set = art && art !== "zeichen" ? (await import("./wesen.js")).SYMBOL_BEWEGUNG[art] : YU_ANIM;
+    for (const [sel, [k, o]] of Object.entries(set)) btn.querySelector(sel)?.animate(k, { ...o, delay: TAB_LEAD, easing: "ease-out" });
+  }
   function tabPlay(btn) {
+    if (btn.dataset.tab === "yu") { yuPlay(btn); return; }
     const set = TAB_ANIM[btn.dataset.tab];
     if (!set || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     for (const [sel, rows] of Object.entries(set)) {
@@ -81,6 +89,7 @@ export function createTabs(views, { redirect, refreshed, shown } = {}) {
   /* Großer Titel scrollt weg, dann erscheint er klein oben in der Mitte */
   view.addEventListener("scroll", () => document.body.classList.toggle("vscrolled", view.scrollTop > 36), { passive: true });
   add.addEventListener("click", () => views[tab]?.add?.());
+  $("vMore").addEventListener("click", () => views[tab]?.onMore?.());
 
   /* Beim Tippen weicht die Leiste der Tastatur */
   $("input").addEventListener("focus", () => { document.body.classList.add("typing"); warm(); });

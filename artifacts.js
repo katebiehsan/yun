@@ -226,7 +226,7 @@ export function createArtifacts(app) {
       { lead: "checkmark-circle", title: "Auswählen", onClick: () => { selecting = true; chosen.clear(); app.changed(); } },
     ], { below: true, drop: true });
   }
-  document.getElementById("vMore")?.addEventListener("click", (ev) => { ev.stopPropagation(); moreMenu(ev.currentTarget); });
+  document.getElementById("vMore")?.addEventListener("click", (ev) => { if (document.body.dataset.tab !== "artifacts") return; ev.stopPropagation(); moreMenu(ev.currentTarget); });
 
   /* Widgets und längerer Code aus den Chats, neueste zuerst, ohne schon Gesichertes */
   function fromChats() {

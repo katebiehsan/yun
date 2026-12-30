@@ -1,6 +1,6 @@
 /* Yún: Antwort-Stream (Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss) */
 import { tokens, contextText } from "./files.js";
-import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFORTS, levelFor } from "./models.js";
+import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, FETCH_TOOL, LINK, EFFORTS, levelFor } from "./models.js";
 import { el, icon } from "./ui.js";
 import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
@@ -17,7 +17,7 @@ import { canSpeak, toggleSpeak, stopSpeaking } from "./voice.js";
 import { pdfJob, pdfTool, prebuild } from "./pdf.js";
 import { formTool } from "./forms.js";
 import { imageTool, imageCard } from "./imagegen.js";
-import { firecrawlTools } from "./firecrawl.js";
+import { firecrawlTools, fcKey } from "./firecrawl.js";
 import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } from "./state.js";
 import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
 import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat, chatShown } from "./seitenleiste.js";
@@ -26,6 +26,8 @@ import { ctx, recs, load, cents, num, blocked, whenRead, syncSend, renderFiles, 
 import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
 import { KARTEN_PROMPT } from "./kartei.js";
 import { notiere, klingtNachRueckmeldung } from "./lernen.js";
+import { arbeitet } from "./logo.js";
+import { regen } from "./regen.js";
 
 function thinkBox(text, sec, open) {
   if (!text) return "";
@@ -222,7 +224,9 @@ function drawOpen(s, lang, code) {
   let f = s.f;
   if (!f || f.kind !== kind) {
     f = s.f = { kind, n: 0, at: 0 };
-    s.tail.innerHTML = kind === "code" ? codeShell(lang) : kind === "dia" ? '<img class="dia" alt="">' : kind === "widget" ? '<div class="wdg-wait">Baut ein Widget …</div>' : '<div class="kdeck wait">Erstellt Karteikarten …</div>';
+    s.tail.innerHTML = kind === "code" ? codeShell(lang) : kind === "dia" ? '<img class="dia" alt="">' : kind === "widget" ? "" : '<div class="kdeck wait">Erstellt Karteikarten …</div>';
+    /* Bis etwas zu sehen ist, regnet es: beim Widget bis zum Schluss, bei der Zeichnung bis zum ersten sichtbaren Stand */
+    if (kind === "widget" || kind === "dia") { f.w = regen({ cls: "spaet", text: kind === "widget" ? "Baut ein Widget" : "" }); s.tail.append(f.w.el); }
   }
   if (kind === "code") {
     const pre = s.tail.querySelector("pre"), last = Math.max(0, code.lastIndexOf("\n"));   /* fertige Zeilen stehen fest, die letzte wächst */
@@ -232,16 +236,16 @@ function drawOpen(s, lang, code) {
     const ln = s.tail.querySelector(".ln"); if (ln) ln.dataset.n = lineNums(code.replace(/\n?`*$/, ""));
   } else if (kind === "widget") {
     const n = code.split("\n").length;
-    if (n !== f.n) { f.n = n; s.tail.firstChild.textContent = `Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`; }
+    if (n !== f.n) { f.n = n; f.w.text(`Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`); f.w.stand(1 - Math.exp(-n / 40)); }
   } else if (kind === "dia") {
     const img = s.tail.firstChild, now = performance.now();
-    if (!img.style.aspectRatio) { const q = diaRatio(code); if (q) img.style.aspectRatio = q; }
+    if (!img.style.aspectRatio) { const q = diaRatio(code); if (q) { img.style.aspectRatio = q; f.w?.form(q); } }
     if (now - f.at < 160 || f.busy) return;          /* höchstens sechs neue Stände je Sekunde */
     const src = diaSrc(code); if (!src || src === f.src) return;
     /* erst fertig laden, dann tauschen: sonst blitzt es */
     f.at = now; f.src = src; f.busy = true;
     const next = new Image(); next.src = src;
-    next.decode().then(() => { if (img.isConnected) img.src = src; }, () => {}).finally(() => { f.busy = false; });
+    next.decode().then(() => { if (!img.isConnected) return; img.src = src; if (f.w && /<(path|rect|circle|ellipse|line|poly|text|use)/i.test(code)) { f.w.weg(); f.w = null; } }, () => {}).finally(() => { f.busy = false; });
   }
 }
 function paint(el, text, th) {
@@ -262,7 +266,7 @@ function paint(el, text, th) {
 /* Antworten gehören ihrem Chat: Du kannst wechseln, ein anderer Chat läuft parallel weiter. */
 export const jobs = new Map();              /* Chat → laufende Antwort */
 export function setBusy() {
-  S.busy = !!S.cur && jobs.has(S.cur);
+  S.busy = !!S.cur && jobs.has(S.cur); arbeitet("chat", jobs.size > 0);
   renderList();   /* Ladekreis in der Chatliste */
   markSend();
   syncSend(); keepAwake(); syncUpd();
@@ -420,7 +424,7 @@ export async function onSubmit(e, item = null) {
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
       project?.prompt, onDemand.prompt, widgetsOn() ? (here.viz ? WIDGET_PROMPT : VIZ_SHORT) : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
-    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal, (ratio) => { const w = regen({ ratio, cls: "bild" }); bot.append(w.el); if (S.cur === here) toBottom(); return w; }), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
     /* Merken lassen (nur Claude und Qwen brauchen Marken): Anleitung und Verlauf bis zu dieser Frage. Die nächste Frage und Folgerunden
        mit Werkzeugen lesen sie dann aus dem Speicher: schneller am ersten Wort und zu einem Bruchteil des Preises. */
@@ -436,7 +440,7 @@ export async function onSubmit(e, item = null) {
       onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
       body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: !marks ? [front, system].filter(Boolean).join("\n\n")
           : (material.length > 6000 ? [front, system] : [[front, system].filter(Boolean).join("\n\n")]).filter(Boolean).map(mark) }, ...past.messages, { role: "user", content: marks ? [mark(asking)] : asking }],
-        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}), session_id: here.id },
+        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, tools: [...(cfg.web ? [WEB_TOOL] : []), ...((cfg.web || LINK.test(q)) && !fcKey() ? [FETCH_TOOL] : [])], session_id: here.id },
       onChunk: (j) => {
       for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
         const c = a?.url_citation; if (c?.url && !sources.has(c.url)) sources.set(c.url, { url: c.url, title: c.title || "" });

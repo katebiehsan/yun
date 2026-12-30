@@ -51,7 +51,7 @@ export function createLeiste({ onSubmit, onEdit }) {
     label.textContent = asNote ? "Notiz" : `${r.art === "frist" ? "Frist" : "Termin"} · ${wann(r)}`;
     swap.textContent = asNote ? `Als ${r.art === "frist" ? "Frist" : "Termin"}` : "Als Notiz";
   }
-  function reset() { editing = null; asNote = false; input.value = store.get(DRAFT) || ""; input.placeholder = "Neuer Eintrag"; paint(); }
+  function reset() { editing = null; asNote = false; input.value = store.get(DRAFT) || ""; input.placeholder = "Notiz, Termin oder Frist"; paint(); }
   async function submit() {
     const v = input.value.trim();
     if (editing) { const id = editing; reset(); if (v) await onEdit(id, v); return; }

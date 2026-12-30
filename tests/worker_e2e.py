@@ -160,6 +160,16 @@ async def main():
             await pa.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pa.wait_for_timeout(500)
             t.ok((await pa.evaluate(look))[0] == ["Weiß nur B"], "auf B gelöschte Zeile verschwindet auch auf A")
 
+            print("Yǔ: Aufgabe über den echten Worker")
+            await pa.evaluate("document.querySelector('#tabs [data-tab=yu]').click()"); await pa.wait_for_timeout(1500); await pa.evaluate("document.querySelector('#vAdd').click()"); await pa.wait_for_timeout(500)
+            await pa.fill(".yu-ta", "Vergleiche drei Dinge"); await pa.evaluate("document.querySelector('.yu-los').click()"); await pa.wait_for_timeout(1500); await A.set_offline(True)
+            await pa.wait_for_timeout(6000); await A.set_offline(False); await pa.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pa.wait_for_timeout(1500)
+            z = await pa.evaluate("[document.querySelector('.yu-z')?.className, document.querySelector('.yu-zs')?.textContent.slice(0, 11)]")
+            t.ok(z == ["yu-z neu", "wort0 wort1"], f"lief ohne Netz am Gerät fertig und wartet ungelesen ({z})")
+            await pb.evaluate("document.querySelector('#tabs [data-tab=yu]').click()"); await pb.wait_for_timeout(1800); await pb.evaluate("document.querySelector('.yu-z').click()"); await pb.wait_for_timeout(900)
+            t.ok("wort39" in await pb.evaluate("document.querySelector('.yu-a')?.innerText || ''"), "zweites Gerät zeigt dasselbe Ergebnis")
+            await pb.evaluate("document.querySelector('#pX').click(); document.querySelector('#tabs [data-tab=chat]').click()"); await pa.evaluate("document.querySelector('#tabs [data-tab=chat]').click()"); await pa.wait_for_timeout(400)
+
             print("Einstellungen")
             await pa.evaluate("document.getElementById('avatar').click()"); await pa.wait_for_timeout(500)
             st = await pa.inner_text("#wkState")

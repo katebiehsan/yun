@@ -1,0 +1,111 @@
+"""Bereich Yǔ, Tableiste und neue Formen prüfen (ohne echte KI, ohne Kosten): python3 tests/yu.py"""
+import asyncio, json, re, subprocess, sys, time
+from playwright.async_api import async_playwright
+import run as R
+
+# Attrappe für /agent im Worker, mit denselben Feldern wie worker/src/agenten.js
+AGENT = r"""(() => { if (window.top !== window) return; const f = window.fetch, S = { agenten: [], kosten: { usd: .42, limit: 3 }, push: "BAAA" }, R = {}; window.__yu = { S, R, calls: [], alt: false, tot: false };
+window.fetch = async (u, o) => { u = String(u); if (!u.includes("workers.dev/agent")) return f(u, o);
+  const p = u.split("/agent")[1].split("/").filter(Boolean), m = o?.method || "GET", b = o?.body ? JSON.parse(o.body) : null, J = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json" } });
+  if (window.__yu.tot) throw new TypeError("netz"); if (window.__yu.alt) return J({ error: "Unbekannt." }, 404);
+  window.__yu.calls.push([m, p.join("/"), b]); if (!p.length) return J(S); const a = S.agenten.find((x) => x.id === p[0]);
+  if (m === "GET") return J({ ...a, runden: R[p[0]] || [] }); if (m === "DELETE") { S.agenten = S.agenten.filter((x) => x !== a); return J({ ok: true }); }
+  if (p[1] === "gelesen") { a.neu = 0; return J({ ok: true }); } if (p[1] === "stopp") { a.state = "ruht"; return J({ ok: true }); }
+  if (p[1] === "los") { if (b.text) (R[a.id] ||= []).push({ nr: Date.now(), ts: Date.now(), rolle: "du", text: b.text, meta: {} }); a.state = "läuft"; return J({ ok: true }); }
+  if (p[0] === "_limit") { S.kosten.limit = b.limit; return J({ ok: true }); }
+  if (p[0][0] !== "_") { if (a) Object.assign(a, b); else S.agenten.unshift({ ...b, id: p[0], state: b.sofort ? "läuft" : "ruht", next: b.sofort ? null : Date.now() + 9 * 36e5, neu: 0, last: null, geprueft: null }); if (b.runden) R[p[0]] = b.runden; } return J({ ok: true }); };
+window.__fertig = (id, text) => { const a = S.agenten.find((x) => x.id === id); a.state = "ruht"; a.neu = 1; a.last = { ts: Date.now(), text }; (R[id] ||= []).push({ nr: Date.now(), ts: Date.now(), rolle: "yu", text, meta: { usd: .004, suchen: 2, quellen: [{ url: "https://a.de/q", title: "Quelle A" }] } }); }; })();"""
+
+async def main():
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8125"], cwd=R.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.8); t = R.T()
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+            async def neu(w=402, h=874, **k):
+                ctx = await b.new_context(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True, **k)
+                await ctx.add_init_script(R.FAKE.replace("localStorage.setItem('yun.tag','1');", "")); await ctx.add_init_script(AGENT)
+                async def no_csp(route):
+                    r = await route.fetch(); await route.fulfill(response=r, body=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', "", await r.text()))
+                await ctx.route("**/index.html", no_csp)
+                pg = await ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
+                await pg.goto(R.URL); await pg.wait_for_timeout(2300); return pg
+            errs = []; pg = await neu(); ev = pg.evaluate
+
+            print("Tableiste und Tag")
+            tabs = "[...document.querySelectorAll('#tabs [data-tab]')].filter(b => b.offsetWidth).map(b => b.dataset.tab)"
+            t.ok(await ev(tabs) == ["chat", "projects", "yu", "artifacts"], "Yǔ steht in der Leiste, Tag ist weg")
+            await ev("import('./db.js').then(m => m.setKv('tag', { todos: [{ id: 'x1', t: 'Alte Notiz', done: false, ts: 1 }], fit: {} }))")
+            await pg.tap("#tabs [data-tab=projects]"); st = await ev("[document.querySelectorAll('.tpill').length, document.querySelector('.tpill')?.getAnimations().length, document.body.dataset.tab]")
+            t.ok(st[0] == 1 and st[1] >= 1 and st[2] == "projects", f"Pille gleitet, der Bereich ist sofort da ({st})")
+            await pg.wait_for_timeout(700); t.ok(await ev("document.querySelectorAll('.tpill,.tcopy').length") == 0, "danach ist die Leiste wieder in Ruhe")
+            for x in ["chat", "artifacts", "yu", "projects", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(60)
+            await pg.wait_for_timeout(700); t.ok(await ev("[document.body.dataset.tab, document.querySelectorAll('.tpill,.tcopy').length, document.querySelectorAll('#tabs [aria-current]').length]") == ["chat", 0, 1], "fünf schnelle Tipps enden sauber")
+
+            print("Aufgabe abgeben")
+            await pg.tap("#tabs [data-tab=yu]"); await pg.wait_for_timeout(2600)
+            t.ok(await ev("!!document.querySelector('.yu-fig') && document.querySelector('.yu-t').textContent === 'Gib eine Aufgabe ab'"), "leerer Bereich mit Figur und Einladung")
+            px = await ev("(() => { const c = document.querySelector('.yu-fig'), x = document.createElement('canvas'); x.width = x.height = 60; return new Promise((ok) => requestAnimationFrame(() => { x.getContext('2d').drawImage(c, 0, 0, 60, 60); ok([...x.getContext('2d').getImageData(0, 0, 60, 60).data].filter((v, i) => i % 4 === 3 && v > 200).length); })); })()")
+            t.ok(px > 300, f"Figur ist wirklich gezeichnet ({px} Punkte)")
+            await pg.tap(".yu-bsp button:first-child"); await pg.wait_for_timeout(400)
+            t.ok(await ev("[document.querySelector('.yu-ta').value, document.activeElement.className]") == ["Jeden Morgen um 7 die KI-Nachrichten", "yu-ta"], "Beispiel steht im Feld, Tastatur ist bereit")
+            t.ok(await ev("[document.querySelector('#pBody .val').textContent, document.querySelector('.yu-los').textContent]") == ["Täglich um 07:00", "Planen"], "Zeitplan aus dem Text erkannt")
+            await pg.fill(".yu-ta", "Vergleiche drei Kassensysteme"); t.ok(await ev("[document.querySelector('#pBody .val').textContent, document.querySelector('.yu-los').textContent]") == ["Einmal, sofort", "Starten"], "ohne Zeitangabe: sofort")
+            await pg.fill(".yu-ta", ""); t.ok(await ev("document.querySelector('.yu-los').disabled"), "leere Aufgabe lässt sich nicht starten")
+            await pg.fill(".yu-ta", "Vergleiche drei Kassensysteme"); await pg.tap(".yu-los"); await pg.wait_for_timeout(300)
+            t.ok(await ev("[document.body.classList.contains('psheet-open'), document.querySelector('.yu-z strong')?.textContent]") == [False, "Drei Kassensysteme"], "zwei Tipps bis zur laufenden Aufgabe, sie steht sofort da")
+            c = await ev("window.__yu.calls.find(c => c[0] === 'POST')[2]")
+            t.ok(c["sofort"] and c["anfrage"]["model"].startswith("deepseek/") and c["anfrage"]["reasoning"] == {"effort": "low"} and c["plan"] == {"art": "jetzt"}, "Anfrage an den Worker stimmt")
+
+            print("Ergebnis und Rückfrage")
+            await pg.tap("#tabs [data-tab=chat]"); await pg.wait_for_timeout(600); aid = await ev("window.__yu.S.agenten[0].id")
+            await ev("id => window.__fertig(id, '**A ist am günstigsten.** Siehe [Test](https://b.de/t).')", aid); await pg.wait_for_timeout(3200)
+            t.ok(await ev("document.querySelector('#tabs [data-tab=yu]').classList.contains('unread')"), "blauer Punkt, während du im Chat bist")
+            await pg.tap("#tabs [data-tab=yu]"); await pg.wait_for_timeout(2300); t.ok(await ev("document.querySelector('.yu-bl').textContent") == "Ich hab was für dich.", "die Figur sagt Bescheid")
+            await pg.tap(".yu-bl"); await pg.wait_for_timeout(700)
+            t.ok(await ev("document.querySelector('.yu-a :is(b,strong)')?.textContent") == "A ist am günstigsten.", "Tipp auf die Sprechblase öffnet genau dieses Ergebnis")
+            t.ok(await ev("[document.querySelectorAll('.yu-a .sources a').length, document.querySelector('.yu-m small').textContent.includes('0,4 ct')]") == [1, True], "Quelle und Kosten stehen darunter")
+            t.ok(await ev("window.__yu.S.agenten[0].neu") == 0 and not await ev("document.querySelector('#tabs [data-tab=yu]').classList.contains('unread')"), "gelesen, Punkt ist weg")
+            await pg.fill(".yu-ein textarea", "Und ohne Vertrag?"); await pg.tap(".yu-ein .send"); await pg.wait_for_timeout(900)
+            t.ok(await ev("[document.querySelectorAll('.yu-du').length, !!document.querySelector('.yu-an'), document.querySelector('.yu-ein').hidden]") == [2, True, True], "Rückfrage hängt sich an, Yǔ arbeitet")
+            await ev("id => window.__fertig(id, 'Dann B.')", aid); await pg.wait_for_timeout(3200); t.ok(await ev("[...document.querySelectorAll('.yu-a')].pop().innerText.includes('Dann B.')"), "Antwort erscheint von selbst im offenen Verlauf")
+            await pg.tap(".yu-a:last-of-type [aria-label='Im Chat weiterführen']"); await pg.wait_for_timeout(700)
+            t.ok(await ev("[document.body.dataset.tab, document.querySelectorAll('#chat .msg').length, document.body.classList.contains('psheet-open')]") == ["chat", 2, False], "Ergebnis geht mit einem Tipp in den Chat")
+
+            print("Löschen, Fehler, Einstellungen"); await ev("document.activeElement.blur()"); await pg.wait_for_timeout(400)
+            await pg.tap("#tabs [data-tab=yu]"); await pg.wait_for_timeout(500); await pg.tap(".yu-z"); await pg.wait_for_timeout(600); await pg.tap("#pActs .circle"); await pg.wait_for_timeout(300)
+            await pg.tap(".pop-menu .danger"); await pg.wait_for_timeout(300); await pg.tap(".ask .danger"); await pg.wait_for_timeout(700)
+            t.ok(await ev("window.__yu.S.agenten.length") == 0, "gelöscht, erst nach Rückfrage"); await pg.tap(".toast button"); await pg.wait_for_timeout(700)
+            t.ok(await ev("[window.__yu.S.agenten.length, window.__yu.R[window.__yu.S.agenten[0]?.id]?.length]") == [1, 3], "Rückgängig bringt Aufgabe und Verlauf zurück")
+            await ev("window.__yu.alt = true"); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(500)
+            t.ok("alten Stand" in await ev("document.querySelector('.yu-f')?.textContent || ''"), "alter Worker: sagt, was zu tun ist")
+            await ev("window.__yu.alt = false; window.__yu.tot = true"); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(500)
+            t.ok(await ev("document.querySelectorAll('.yu-z').length") == 1, "ohne Netz bleibt die letzte Liste stehen"); await ev("window.__yu.tot = false")
+            await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); await pg.tap("#pX"); await pg.wait_for_timeout(500)
+            t.ok(await ev("[localStorage['yun.figur'], !!document.querySelector('#tabs [data-tab=yu] .horn'), document.querySelectorAll('.yu-fig').length]") == ["drache", True, 1], "andere Figur, auch in der Tableiste")
+
+            print("Tag zurückholen")
+            await ev("import('./einstellungen.js').then(m => m.setSheet(true))"); await pg.wait_for_timeout(500); await ev("document.querySelector('#tagBtn').click()"); await ev("import('./einstellungen.js').then(m => m.setSheet(false))"); await pg.wait_for_timeout(500)
+            await pg.tap("#tabs [data-tab=tag]"); await pg.wait_for_timeout(700); t.ok(await ev("document.querySelector('.tg-todo')?.innerText.trim()") == "Alte Notiz", "Schalter bringt Tag samt Notizen zurück")
+
+            print("Seitenleiste und Eingabe")
+            await pg.tap("#tabs [data-tab=chat]"); await pg.wait_for_timeout(500); await ev("import('./seitenleiste.js').then(m => m.setDrawer(true))"); await pg.wait_for_timeout(600)
+            await pg.tap(".d-search"); await pg.wait_for_timeout(450); w = await ev("[document.activeElement.id, document.querySelector('.d-search').offsetWidth, document.querySelector('.drawer .avatar').offsetWidth]")
+            t.ok(w[0] == "dQuery" and w[1] > 200 and w[2] == 0, f"Lupe klappt das Suchfeld auf und schreibt sofort ({w})")
+            await pg.fill("#dQuery", "Kassen"); await pg.wait_for_timeout(300); t.ok(await ev("document.querySelectorAll('#dList .d-row').length") == 1, "Suche findet den übernommenen Chat")
+            await pg.fill("#dQuery", ""); await ev("document.activeElement.blur()"); await pg.wait_for_timeout(350); t.ok(await ev("document.querySelector('.d-search').offsetWidth") < 70, "leer und verlassen: klappt wieder zu")
+            await pg.tap("#dNew"); await pg.wait_for_timeout(700); h = await ev("[document.querySelector('#form .box').offsetHeight, document.querySelector('.composer').getBoundingClientRect().left, document.querySelector('#addBtn').offsetWidth]"); t.ok(h[0] == 48 and h[2] >= 36, f"leere Eingabe ist 48 pt hoch ({h})")
+
+            print("Links lesen")
+            await ev("p => window.__plan.push(...p)", [{"chunks": R.words("Gelesen.", 1)}, {"chunks": R.words("Ohne.", 1)}]); n = await ev("window.__calls.length")
+            await R.send(pg, "Fass https://example.com/artikel zusammen"); await R.idle(pg); await R.send(pg, "Danke dir"); await R.idle(pg)
+            ty = await ev("n => window.__calls.slice(n).filter(c => c.max_tokens > 1000).map(c => (c.tools || []).map(x => x.type).filter(x => x !== 'function'))", n); t.ok(ty == [["openrouter:web_fetch"], []], f"Link in der Frage: Seite wird gelesen, sonst nicht ({ty})")
+
+            print("iPad und kleines iPhone")
+            for w, h in [(834, 1210), (320, 568)]:
+                q = await neu(w, h); await q.evaluate("import('./dienste.js').then(m => 1)"); await q.evaluate("window.innerWidth > 700 ? document.querySelector('[data-nav=yu]').click() : document.querySelector('#tabs [data-tab=yu]').click()"); await q.wait_for_timeout(1500)
+                r = await q.evaluate("[document.body.dataset.tab, document.documentElement.scrollWidth <= innerWidth, document.querySelector('.yu-fig').offsetWidth > 90, document.querySelector('#vBody').scrollWidth <= document.querySelector('#vBody').clientWidth]"); t.ok(r == ["yu", True, True, True], f"{w} × {h}: passt ({r})"); await q.screenshot(path=f"/tmp/yu-{w}.png"); await q.context.close()
+            r = await neu(reduced_motion="reduce"); await r.tap("#tabs [data-tab=yu]"); await r.wait_for_timeout(900); t.ok(await r.evaluate("document.body.dataset.tab === 'yu' && !document.querySelector('.tpill') && !!document.querySelector('.yu-fig')"), "weniger Bewegung: ohne Gleiten, Figur steht")
+            t.ok(not errs, f"keine Fehler {errs[:4]}"); await b.close()
+    finally: srv.kill()
+    print("Ergebnis: alles in Ordnung" if not t.fail else f"Ergebnis: {t.fail} Fehler"); sys.exit(1 if t.fail else 0)
+if __name__ == "__main__": asyncio.run(main())

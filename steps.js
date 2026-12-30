@@ -1,6 +1,6 @@
 /* Etappen-Anzeige: zeigt, was Yún gerade tut, und danach als Zeile über der Antwort, was es getan hat.
    Es zählen nur echte Ereignisse (Nachdenken, Werkzeuge, Schreiben), nichts Geplantes oder Erfundenes. */
-import { spinner } from "./think3d.js";
+import { denkt } from "./denken.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const BASIC = new Set(["Denkt nach", "Schreibt Antwort"]);   /* nur diese beiden: keine Zeile nach der Antwort, das wäre jedes Mal dasselbe */
@@ -24,7 +24,7 @@ export function stepsHtml(m) {
 
 /* Laufende Anzeige im Antwortfeld. Der Rest des Feldes (.rb) gehört dem Text der Antwort. */
 export function runStatus(root, first) {
-  root.innerHTML = `<details class="steps live solo"><summary>${spinner()}<span class="lbl"></span><span class="tm"></span></summary><div class="rows"></div></details><div class="rb"></div>`;
+  root.innerHTML = `<details class="steps live solo"><summary>${denkt()}<span class="lbl"></span><span class="tm"></span></summary><div class="rows"></div></details><div class="rb"></div>`;
   root._rb = root.querySelector(".rb");
   const lbl = root.querySelector(".lbl"), tm = root.querySelector(".tm"), box = root.querySelector(".rows");
   const t0 = performance.now(), list = [];

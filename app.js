@@ -20,6 +20,7 @@ import { startDienste } from "./dienste.js";
 import { startHalten } from "./halten.js";
 import { startEinstellungen } from "./einstellungen.js";
 import { startEingabe } from "./eingabe.js";
+import { warm } from "./worker.js";
 
 startSeitenleiste();
 startEinstellungen();
@@ -30,6 +31,9 @@ startDienste();
 startHalten();
 /* Erst offene Hintergrund-Antworten abholen (sie sperren ihren Chat), dann abgleichen */
 mergeWith("gedaechtnis", mergeMemory);
+/* Verbindung zum Worker schon beim Öffnen und Zurückkehren aufbauen; ohne Hast, damit der Start selbst nichts davon merkt */
+const anwaermen = () => { if (document.visibilityState === "visible") setTimeout(() => warm(true), 300); };
+anwaermen(); document.addEventListener("visibilitychange", anwaermen);
 ready.then(() => Promise.resolve(memory.ready)).then(() => { resumeJobs(); startSync(); });
 /* In ruhigen Momenten: aus Rückmeldungen lernen, alte Chats für die Suche nach Bedeutung vorbereiten */
 { const busy = () => jobs.size > 0; startLernen(memory, busy); startSinn(() => S.chats, busy); }

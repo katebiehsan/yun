@@ -1,5 +1,5 @@
 /* Papierkorb: gelöschte Chats, Notizen, Termine und Fristen bleiben 30 Tage (kv „papierkorb“, nur auf diesem Gerät).
-   Eintrag: { id, art "chat"|"notiz"|"termin"|"frist", items [Original(e)], weg (Zeitpunkt) }. Eine Serie ist ein Eintrag. */
+   Eintrag: { id, art "chat"|"notiz"|"termin"|"frist"|"agent", items [Original(e)], weg (Zeitpunkt) }. Eine Serie ist ein Eintrag. */
 import { getKv, setKv } from "./db.js";
 
 export const TAGE = 30;
