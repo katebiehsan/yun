@@ -83,6 +83,14 @@ async def main():
             x, y = await mitte("#send"); await finger("Start", x, y); await warte(330); await finger("End"); await warte(900)
             t.ok(await js("document.querySelector('.box').classList.contains('rec')"), "zu kurz gehalten: läuft freihändig weiter"); await pg.tap("#addBtn"); await warte(400)
 
+            print("Figur bei 120 Bildern je Sekunde")
+            r = await js("""async () => { const { createWesen } = await import('./wesen.js'), alt = window.requestAnimationFrame, z = [];
+              const lauf = (hz) => { let n = 0, zeit = 1000, cb = null; window.requestAnimationFrame = (f) => { cb = f; return 1; };
+                const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;left:0;top:0;width:20px;height:20px'; document.body.append(c); const w = createWesen(c, { art: 'fuenf' });
+                const g = c.getContext('webgl'), d = g.drawArrays.bind(g); g.drawArrays = (...a) => { n++; d(...a); }; w.start();
+                for (let i = 0; i < hz; i++) { const f = cb; cb = null; zeit += 1000 / hz; f?.(zeit); } w.stop(); w.destroy(); c.remove(); return n; };
+              for (const hz of [60, 120]) z.push(lauf(hz)); window.requestAnimationFrame = alt; return z; }""")
+            t.ok(all(58 <= n <= 61 for n in r), f"zeichnet bei 60 und bei 120 Hz gleich oft: {r} in einer Sekunde")
             print("Kamera")
             await js("""() => { const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.__gum = []; navigator.mediaDevices.getUserMedia = async (c) => { const n = { t: performance.now(), s: null }; window.__gum.push(n); await new Promise((r) => setTimeout(r, 1000)); return n.s = await g(c); };
               navigator.permissions.query = async () => ({ state: window.__darf || 'prompt' }); }""")
