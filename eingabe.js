@@ -240,7 +240,7 @@ export function startEingabe() {
     chat.addEventListener("touchstart", () => cancelAnimationFrame(follow), { passive: true });
     const glide = (change) => {
       const end = S.stick && document.body.dataset.tab === "chat" && chat.querySelector(".msg");
-      const bar = document.querySelector(document.body.dataset.tab === "tag" ? "#tgDock" : ".composer");
+      const bar = document.querySelector({ tag: "#tgDock", yu: "#yuDock" }[document.body.dataset.tab] || ".composer");
       const from = bar?.getBoundingClientRect().bottom;
       change();
       if (end) keepEnd();
@@ -272,7 +272,7 @@ export function startEingabe() {
          des Fensters). Mit nur dem Versatz rutschte das Feld doppelt, sobald iOS die Seite selbst verschob: erst hinter die Tastatur, dann der Kopf in die Mitte. */
       if (open) { root.style.setProperty("--vvh", height + "px"); root.style.setProperty("--vvt", top + "px"); }
       else { root.style.removeProperty("--vvh"); root.style.removeProperty("--vvt"); }
-      zeigeNotizen(open);
+      zeigeNotizen(open); dispatchEvent(new Event("yun:kb"));
       });
     };
     vv.addEventListener("resize", sync); vv.addEventListener("scroll", sync); addEventListener("scroll", sync, { passive: true }); sync();
@@ -287,8 +287,8 @@ export function startEingabe() {
     };
     input.addEventListener("focus", watch); input.addEventListener("blur", watch); document.addEventListener("focusin", watch);
     /* Nur nach einem echten Tipp auf eine der beiden Schreibleisten am Handy: programmatischer Fokus öffnet in iOS keine Tastatur */
-    const BARS = "#input, #tgInput";
-    document.addEventListener("pointerup", (e) => { tapped = e.target.closest?.(".box, #tgDock") || null; tappedAt = performance.now(); }, true);
+    const BARS = "#input, #tgInput, #yuInput";
+    document.addEventListener("pointerup", (e) => { tapped = e.target.closest?.(".box, #tgDock, #yuDock") || null; tappedAt = performance.now(); }, true);
     document.addEventListener("focusin", (e) => {
       if (!navigator.standalone || !matchMedia("(pointer: coarse)").matches || !e.target.matches?.(BARS)) return;
       if (!tapped?.contains(e.target) || performance.now() - tappedAt > 700) return;
@@ -318,7 +318,7 @@ export function startEingabe() {
     }
     /* Tag: Beim Schließen sofort mit nach unten (der Chat macht das über body.typing) */
     document.addEventListener("focusout", (e) => {
-      if (!e.target.matches?.("#tgInput") || e.relatedTarget) return;
+      if (!e.target.matches?.("#tgInput, #yuInput") || e.relatedTarget) return;
       guess = 0; clearTimeout(expire); closing = true; sync();
       clearTimeout(back); back = setTimeout(() => { closing = false; sync(); }, 700);
     });

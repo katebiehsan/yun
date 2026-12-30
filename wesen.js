@@ -166,7 +166,9 @@ void main(){
 }`;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-export function createWesen(cv, { art = "tropfen", still = false } = {}) {
+/* ruhig: kleinere Bewegungen und öfter blinzeln, für die kleine Figur über dem Chat */
+export function createWesen(cv, { art = "tropfen", still = false, ruhig = false } = {}) {
+  const MASS = ruhig ? .62 : 1, TAKT = ruhig ? .5 : 1;
   let gl = null, pr = null, u = {}, raf = 0, on = false, seen = true, last = 0, t = Math.random() * 20, dead = false;
   /* Federn: Wert, Tempo, Ziel */
   const F = (x, k = 90, c = 12) => ({ x, v: 0, to: x, k, c });
@@ -207,17 +209,17 @@ export function createWesen(cv, { art = "tropfen", still = false } = {}) {
   function step(dt) {
     t += dt; joy = Math.max(0, joy - dt); held = Math.max(0, held - dt);
     if (t > lookAt && !held) {   /* schaut sich in unregelmäßigen Abständen um */
-      lookAt = t + 1.6 + Math.random() * 2.6;
+      lookAt = t + (1.6 + Math.random() * 2.6) * (ruhig ? .8 : 1);
       const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; look(x * .8, y * .7);
     }
-    if (t > blinkAt) { blinkAt = t + 2.2 + Math.random() * 3.4; blinkT = .16; }
+    if (t > blinkAt) { blinkAt = t + (2.2 + Math.random() * 3.4) * TAKT; blinkT = .16; }
     if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / .08 - 1); if (blinkT <= 0) blink = 1; }
-    s.y.to = .035 * Math.sin(t * 1.5) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
+    s.y.to = .035 * MASS * Math.sin(t * 1.5) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
     s.w.to = mood === "arbeit" ? 1 : 0;
     for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of Object.values(s)) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
   }
   let blinkT = 0;
-  const look = (x, y) => { s.yaw.to = -x * .42; s.pit.to = y * .26; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
+  const look = (x, y) => { s.yaw.to = -x * .42 * MASS; s.pit.to = y * .26 * MASS; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
   function frame(now) {
     raf = 0; if (!on || !seen || dead) return;
     const dt = Math.min(.05, (now - (last || now - 16)) / 1000); last = now; step(dt); draw();

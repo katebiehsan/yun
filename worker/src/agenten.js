@@ -1,7 +1,7 @@
 /* Agenten: Aufgaben, die ohne geöffnete App laufen. Der Alarm des Durable Objects weckt sie zur richtigen Zeit,
    OpenRouter sucht und liest dabei selbst im Netz (Server-Werkzeuge), das Ergebnis liegt hier, bis du es ansiehst.
    Ein Agent ist ein Gespräch: jede Runde und jede Rückfrage hängt sich an, frühere Ergebnisse kennt er.
-   Routen: GET /agent · GET /agent/:id · POST /agent/:id · POST /agent/:id/los|gelesen · DELETE /agent/:id
+   Routen: GET /agent (mit ?verlauf=1 samt aller Runden) · GET /agent/:id · POST /agent/:id · POST /agent/:id/los|gelesen · DELETE /agent/:id
            POST /agent/_limit · POST /agent/_abo · POST /agent/_abo-weg */
 import { naechster, okZone } from "./zeit.js";
 import { neueSchluessel, sendePush } from "./push.js";
@@ -43,9 +43,12 @@ export class Agenten {
     });
   }
 
+  /* Der gemeinsame Verlauf aller Aufgaben für den Chat, ältestes zuerst */
+  verlauf() { return this.rows("SELECT nr, agent, ts, rolle, text, meta, neu FROM (SELECT * FROM runden WHERE rolle != 'still' ORDER BY nr DESC LIMIT 160) ORDER BY nr").map((r) => ({ ...r, meta: JSON.parse(r.meta || "{}") })); }
+
   async route(req, p) {
     const [, id, was] = p;
-    if (!id) return req.method === "GET" ? json({ agenten: this.liste(), kosten: { usd: this.ausgegeben(), limit: this.limit() }, push: (await this.schluessel()).pub }) : json({ error: "Methode nicht erlaubt." }, 405);
+    if (!id) return req.method === "GET" ? json({ agenten: this.liste(), kosten: { usd: this.ausgegeben(), limit: this.limit() }, push: (await this.schluessel()).pub, ...(new URL(req.url).searchParams.has("verlauf") ? { runden: this.verlauf() } : {}) }) : json({ error: "Methode nicht erlaubt." }, 405);
     if (id === "_limit") { const n = Number((await req.json()).limit); if (!(n >= 0 && n <= 50)) return json({ error: "Ungültiges Limit." }, 400); this.setze("limit", n); return json({ ok: true }); }
     if (id === "_abo" || id === "_abo-weg") {
       const a = await req.json(); let ziel = null; try { ziel = new URL(a.endpoint); } catch {}

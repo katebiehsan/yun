@@ -27,6 +27,7 @@ import { skills, projects, artifacts, dictation, kal } from "./dienste.js";
 import { KARTEN_PROMPT } from "./kartei.js";
 import { notiere, klingtNachRueckmeldung } from "./lernen.js";
 import { arbeitet } from "./logo.js";
+import { ausklang } from "./denken.js";
 import { regen } from "./regen.js";
 
 function thinkBox(text, sec, open) {
@@ -236,7 +237,7 @@ function drawOpen(s, lang, code) {
     const ln = s.tail.querySelector(".ln"); if (ln) ln.dataset.n = lineNums(code.replace(/\n?`*$/, ""));
   } else if (kind === "widget") {
     const n = code.split("\n").length;
-    if (n !== f.n) { f.n = n; f.w.text(`Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`); f.w.stand(1 - Math.exp(-n / 40)); }
+    if (n !== f.n) { f.n = n; f.w.text(`Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`); }
   } else if (kind === "dia") {
     const img = s.tail.firstChild, now = performance.now();
     if (!img.style.aspectRatio) { const q = diaRatio(code); if (q) { img.style.aspectRatio = q; f.w?.form(q); } }
@@ -255,7 +256,7 @@ function paint(el, text, th) {
     for (const e of dirty) {
       const [t, r] = e._p, box = e._rb || e;
       if (t) paintInto(box, t, r);
-      else if (box._s || !box.firstChild) { box._s = null; box.innerHTML = e._rb ? "" : thinking("denkt nach …"); }
+      else if (box._s || !box.firstChild) { box._s = null; box.replaceChildren(...(e._rb ? [] : [thinking("denkt nach …")])); }
       if (e.isConnected) shown = true;
     }
     dirty.clear();
@@ -565,7 +566,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (!c.temp && !c.named && c.messages.length === 2 && c.title === q.slice(0, 48) && !stopped && !broken) { c.named = true; autoTitle(c, q, out); }
   const tail = () => {
     persist(c); renderList();
-    if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c); S.coach.render(); markTemp(); toBottom(); }
+    if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c); if (!stopped && !broken && job.run?.tropfen) ausklang(bot, job.run.tropfen); S.coach.render(); markTemp(); toBottom(); }
   };
   (filed.length ? Promise.allSettled(filed).then(tail) : Promise.resolve(tail())).then(() => { if (!stopped && !broken) squeezeAhead(c); });
 }

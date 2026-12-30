@@ -120,6 +120,7 @@ try {
   ok(a1.runden?.[0]?.text.includes("fertig") && a1.neu === 1 && a1.next === null, `Agent: lief ohne Client, Ergebnis ist ungelesen (${a1.runden?.[0]?.text})`);
   ok(a1.runden[0].meta.usd === .4 && a1.runden[0].meta.suchen === 2 && a1.runden[0].meta.quellen[0].url === "https://a.de/x", "Agent: Kosten, Suchen und Quellen liegen dabei");
   ok(yu[0].messages[0].content.includes("Studiert in Bremen") && yu[0].messages[0].content.includes("23:58 Zahnarzt") && yu[0].tools.map((x) => x.type).join() === "openrouter:web_search,openrouter:web_fetch", "Agent: kennt das Profil, darf suchen und lesen");
+  { const v = await ag("?verlauf=1"); ok(v.runden?.at(-1)?.agent === "a1" && v.runden.at(-1).neu === 1 && (await ag()).runden === undefined, "Agent: gemeinsamer Verlauf kommt nur auf Wunsch mit"); }
   await ag("/a1/gelesen", {}); ok((await ag()).agenten[0].neu === 0, "Agent: gelesen gilt für alle Geräte");
   await ag("/a1/los", { text: "Und günstiger?" }); const a1b = await bis("a1", (a) => a.runden?.length === 3 && a.state === "ruht");
   const l = yu.at(-1).messages; ok(a1b.runden.map((r) => r.rolle).join() === "yu,du,yu" && l.at(-1).content.includes("Und günstiger?") && l.at(-2).role === "assistant", "Agent: Rückfrage kennt das frühere Ergebnis");

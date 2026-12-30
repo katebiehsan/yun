@@ -97,7 +97,7 @@ export function startDienste() {
     refresh: () => S.tabs?.refresh(),
   });
   yu = createYu({
-    show: () => S.tabs.show("yu"),
+    show: () => S.tabs.show("yu"), key: getKey, cents, needKey: () => needWorker(),
     /* Ergebnis als neuen Chat weiterführen, mit Auftrag und Antwort als Verlauf */
     toChat: (a, r) => {
       const c = { id: Date.now().toString(36), title: a.name.slice(0, 48), ts: Date.now(), files: [], att: 1, messages: [{ role: "user", content: a.auftrag, ts: r.ts }, { role: "assistant", content: r.text, ts: r.ts, ...(r.meta?.quellen?.length ? { sources: r.meta.quellen } : {}) }] };
@@ -197,7 +197,7 @@ export function startDienste() {
   };
   S.tabs = createTabs({
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
-    yu: { title: YU, more: true, onMore: () => yu.einstellungen(), nodes: () => yu.nodes(), add: () => yu.neu(), addLabel: "Aufgabe abgeben" },
+    yu: { title: YU, more: true, onMore: () => yu.mehr(), nodes: () => yu.nodes() },
     tag: { title: "Tag", nodes: () => tag.nodes() },
     artifacts: { title: "Artefakte", more: true, nodes: async () => { await ready; return artifacts.nodes(); }, add: () => { S.tabs.show("chat"); setInput("Erstelle ein Artefakt: "); input.focus(); }, addLabel: "Artefakt erstellen" },
   }, { redirect, refreshed: refreshSide, shown: () => {

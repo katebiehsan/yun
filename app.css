@@ -165,16 +165,11 @@ body.temp .empty svg{opacity:0}
 .msg.error{color:var(--err);background:var(--err-bg);border:1px solid var(--err-line);border-radius:var(--r-button);padding:.75rem 1rem;font:400 .9375rem/1.4 var(--sans)}
 .thinking{display:inline-flex;align-items:center;gap:.5rem;font:400 1.0625rem/1.3 var(--sans);color:var(--text-2)}
 .thinking svg{width:1.25rem;height:1.25rem;fill:var(--mark);overflow:visible}
-/* Vier Tropfen: Raster 24 Punkte, zwei Spalten, jeder Tropfen fällt in 1,5 s durch und ist oben und unten unsichtbar */
-.denk{--e:1.125rem;position:relative;display:block;width:var(--e);height:var(--e);flex:none;overflow:hidden}
-.denk i{position:absolute;left:25%;top:0;width:12.5%;height:29%;border-radius:99px;background:#8DB4C4;opacity:0;animation:tropf 1.5s cubic-bezier(.45,.05,.75,.75) infinite;will-change:transform,opacity}
-.denk i:nth-child(2n){left:60%}
-.denk i:nth-child(2){animation-delay:-.975s}
-.denk i:nth-child(3){animation-delay:-.75s}
-.denk i:nth-child(4){animation-delay:-.225s}
-@keyframes tropf{0%{opacity:0;transform:translateY(0) rotate(-16deg)}24%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(240%) rotate(-16deg)}}
-.thinking .denk{--e:1.5rem;margin:-.125rem 0 -.125rem -.125rem}
-@media (prefers-reduced-motion:reduce){.denk i{animation:none;opacity:1;transform:translateY(40%) rotate(-16deg)}.denk i:nth-child(n+3){transform:translateY(190%) rotate(-16deg)}}
+/* Vier Tropfen (denken.js): Größe über font-size, die Bewegung liegt in den Animationen. u = Lichtseite, wird nach hinten schwächer */
+.denk{position:relative;display:block;flex:none;width:1em;height:1em;font-size:1.375rem;line-height:0}
+.denk i{position:absolute;left:43%;top:35%;width:14%;height:30%;border-radius:99px;overflow:hidden;background:#34454c;opacity:0;will-change:transform,opacity}
+.denk u{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#d3e8f0,#8DB4C4 48%,#6a93a4);will-change:opacity}
+.denk-ende{display:block;height:2.25rem;overflow:hidden}.denk-ende.inzeile{flex:none;width:1.375rem;height:1.375rem}
 .thinking path,.thinking circle{transform-box:fill-box;transform-origin:center}
 @keyframes shim{to{background-position:0 0}}
 .note{font-size:.8125rem;line-height:1.3;color:var(--text-2);padding:.25rem var(--pad) .5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -511,13 +506,16 @@ img,svg{-webkit-user-drag:none}
 .regen{margin:.75rem 0 0;max-width:30rem;animation:rg-an 420ms ease-out backwards}
 .regen.bild{max-width:26rem}
 .regen.spaet{animation-delay:350ms}
-.rg-feld{position:relative;overflow:hidden;min-height:9rem;border-radius:var(--r-button);background:#141414}
-.regen:not(.bild) .rg-feld:not([style*="aspect"]){height:16rem}
+.rg-feld{position:relative;overflow:hidden;min-height:9rem;border-radius:var(--r-button)}
+.regen:not(.bild) .rg-feld:not([style*="aspect"]){height:12rem}
+.regen:not(.bild) .rg-text{margin-top:-1.5rem}
 .rg-feld :is(canvas,img){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .rg-text{margin:.5rem 0 0;font:400 .9375rem/1.4 var(--sans);color:var(--text-2);font-variant-numeric:tabular-nums}
 .rg-text[hidden]{display:none}
 .msg .dia:has(+.regen){position:absolute;visibility:hidden}
 @keyframes rg-an{from{opacity:0}}
+.rg-feld .herein{-webkit-mask:linear-gradient(#000 50%,transparent 66%) 0 0/100% 300% no-repeat;mask:linear-gradient(#000 50%,transparent 66%) 0 0/100% 300% no-repeat;animation:rg-bild 900ms cubic-bezier(.45,.05,.3,1) both}
+@keyframes rg-bild{from{-webkit-mask-position:0 100%;mask-position:0 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
 .gen-img:active{transform:scale(.97)}
 .gen-img img{display:block;width:100%;height:auto}
 .iv-img{display:block;width:100%;height:auto;border-radius:var(--r-field)}
@@ -1519,7 +1517,8 @@ html.kb .view{padding-bottom:1rem}
 
 /* ---------- Schreibleiste im Tag-Bereich (leiste.js) ---------- */
 .tdock{position:absolute;z-index:6;left:1rem;right:1rem;bottom:calc(var(--nav) + var(--tb) + .5rem);display:flex;flex-direction:column;padding:.25rem;border-radius:1.625rem;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-hard),0 1.5rem 0 1rem var(--page);transition:opacity 160ms var(--ease-out)}
-body:not([data-tab="tag"]) .tdock{display:none}
+.tdock{display:none}
+body[data-tab="tag"] #tgDock,body[data-tab="yu"] #yuDock{display:flex}
 .tdock-row{display:flex;align-items:center;gap:.5rem}
 .tdock input{flex:1;min-width:0;height:2.75rem;padding:0 .75rem;background:none;border:0;outline:0;color:var(--typed);font:400 1.0625rem/1.3 var(--sans);user-select:text;-webkit-user-select:text}
 .tdock input::placeholder{color:#828282}
@@ -1536,13 +1535,13 @@ body:not([data-tab="tag"]) .tdock{display:none}
 .tdock-kind button{flex:none;height:2.75rem;padding:0 .75rem;font:500 .875rem/1 var(--sans);color:var(--text-2);transition:transform 160ms var(--ease-out)}
 .tdock-kind button:active{transform:scale(.97)}
 body[data-tab="tag"] .view{padding-bottom:calc(var(--nav) + var(--tb) + 8rem)}
-body[data-tab="tag"] .toast{bottom:calc(var(--nav) + var(--tb) + 4.5rem)}
+:is(body[data-tab="tag"],body[data-tab="yu"]) .toast{bottom:calc(var(--nav) + var(--tb) + 4.5rem)}
 body[data-tab="tag"]:has(.tdock-kind.on) .toast{bottom:calc(var(--nav) + var(--tb) + 7.25rem)}
 html.kb .tdock{bottom:.5rem}
 html.kb body[data-tab="tag"] .view{padding-bottom:8rem}
-html.kb body[data-tab="tag"] .toast{bottom:calc(100% - var(--vvh,100%) - var(--vvt,0px) + 7.25rem)}
+:is(html.kb body[data-tab="tag"],html.kb body[data-tab="yu"]) .toast{bottom:calc(100% - var(--vvh,100%) - var(--vvt,0px) + 7.25rem)}
 body.wide .tdock{left:calc(50% - 14rem);right:auto;width:28rem;bottom:calc(var(--nav) + .75rem)}
-body.wide[data-tab="tag"] .toast{bottom:calc(var(--nav) + 5rem)}
+:is(body.wide[data-tab="tag"],body.wide[data-tab="yu"]) .toast{bottom:calc(var(--nav) + 5rem)}
 body.psheet-open:has(#psheet:not(.compact)) .tdock,body.scrub .tdock{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.tdock-send{transform:none}}
 /* ---------- Geist: Ränder und Fokus ---------- */
@@ -1577,6 +1576,8 @@ body[data-tab="tag"] #view .seg .opt::after{left:0}
 .drawer .d-row .ic.d-proj{stroke:currentColor}
 .d-run{flex:none;width:.875rem;height:.875rem;margin:0 .25rem 0 auto;border-radius:50%;border:1.5px solid var(--text-2);border-right-color:transparent;animation:d-run .9s linear infinite}
 .d-row .d-proj+.d-run{margin-left:0}
+/* Bei geschlossener Leiste steht er: unsichtbar gedreht zwang er den Browser, auch die Tropfen im Hauptfaden zu rechnen (12 statt 1 bis 2 %) */
+body:not(.drawer-open,.wide) .d-run{animation:none}
 @keyframes d-run{to{transform:rotate(1turn)}}
 .d-top{position:relative}
 .d-vtitle,.d-selhead{display:none}
@@ -1625,7 +1626,7 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .drawer .d-top .d-more .ic{color:var(--ink);width:1.5rem;height:1.5rem}
 
 /* ---------- Yǔ: Aufgaben, die von selbst laufen (yu.js) ----------
-   Bühne mit Nachthimmel, der nach unten in den Graphit übergeht; darunter Karten im selben Maß wie die Einstellungen. */
+   Ein Chat: oben schweben Figur und Name, darunter läuft der Verlauf durch, unten eine eigene Schreibleiste. */
 .tabbar button[hidden],.s-row[hidden]{display:none}
 .ti .a{fill:none;stroke:currentColor;stroke-width:var(--sw);stroke-linecap:round;stroke-linejoin:round}
 .ti .fig,.ti .reg,.ti .dach{transform-box:view-box;transform-origin:12px 13px}
@@ -1635,42 +1636,74 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .tdot{position:absolute;left:calc(50% + .5rem);top:.5rem;width:.5rem;height:.5rem;border-radius:50%;background:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease;pointer-events:none}
 .tabbar button.unread .tdot{opacity:1;transform:none;transition-duration:320ms}
 body[data-tab="yu"] .vtitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
-body[data-tab="yu"] .view{padding-top:calc(var(--top) + 2.5rem)}
-/* Der Himmel liegt hinter allem und scrollt nicht mit. Oben läuft er in den Graphit aus: die Statusleiste darüber ist immer dunkel, eine harte Kante fiele auf */
-.himmel{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;visibility:hidden;background:linear-gradient(var(--page),rgba(25,25,25,0) 7rem),radial-gradient(115% 40% at 50% 44%,#423b72 0%,rgba(58,53,102,.82) 40%,rgba(43,43,89,0) 100%),linear-gradient(#17204a,#1c2553 38%,rgba(25,25,25,0) 74%);transition:opacity 300ms ease,visibility 0s 300ms}
-body[data-tab="yu"] .himmel{opacity:1;visibility:visible;transition-delay:0s}
-body[data-tab="yu"].yu-voll .himmel{background:linear-gradient(var(--page),rgba(25,25,25,0) 7rem),radial-gradient(115% 34% at 50% 28%,#423b72 0%,rgba(58,53,102,.82) 40%,rgba(43,43,89,0) 100%),linear-gradient(#17204a,#1c2553 28%,rgba(25,25,25,0) 58%)}
 .view{position:relative;z-index:1}
-body[data-tab="yu"] .fade{opacity:0}
-body[data-tab="yu"] :is(#menuBtn,.vmore){background:rgba(130,140,220,.24);box-shadow:inset 0 0 0 1px rgba(190,198,255,.16)}
-.yu-b{position:relative;display:flex;flex-direction:column;align-items:center;transition:margin 300ms var(--ease-out)}
-.yu-fig{display:block;width:min(74vw,18.5rem,38dvh);aspect-ratio:1;margin-top:-.25rem;touch-action:pan-y;cursor:pointer}
-.yu-b.klein .yu-fig{width:min(46vw,11rem,24dvh)}
-.yu-b.ohne .yu-fig{display:none}
-.yu-bl{position:relative;min-height:2.75rem;max-width:100%;margin-top:.5rem;padding:.5rem 1.125rem;border-radius:1.375rem;background:rgba(190,196,255,.16);box-shadow:inset 0 0 0 1px rgba(196,204,255,.34);font:400 1rem/1.3 var(--sans);color:#fff;transform-origin:50% 120%}
-.yu-bl:empty{visibility:hidden}
-.yu-bl::before,.yu-bl::after{content:"";position:absolute;border-radius:50%;background:rgba(190,196,255,.2);box-shadow:inset 0 0 0 1px rgba(196,204,255,.34)}
-.yu-bl::before{width:.625rem;height:.625rem;left:calc(50% - .75rem);bottom:-.8125rem}.yu-bl::after{width:.375rem;height:.375rem;left:calc(50% - .1875rem);bottom:-1.3125rem}
-.yu-l{padding-top:.5rem}
-.yu-t{font-size:1.5rem;line-height:1.2;font-weight:600;letter-spacing:-.015em;text-align:center;text-wrap:balance}
-.yu-s{max-width:21rem;margin:.5rem auto 1.25rem;text-align:center;color:#b4b6c8;line-height:1.4;text-wrap:pretty}
-.yu-bsp{display:grid;gap:.5rem}
-.yu-bsp button{min-height:3rem;padding:.75rem 1.125rem;border-radius:1.375rem;background:rgba(255,255,255,.06);color:#d6d7e0;font:400 .9375rem/1.35 var(--sans);text-align:left;transition:transform 160ms var(--ease-out),background-color 160ms ease}
-.yu-bsp button:active{transform:scale(.98);background:rgba(255,255,255,.1)}
-.yu-k{display:grid;gap:.625rem;padding-top:1rem}
-.yu-z{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem .75rem;width:100%;padding:.875rem 1.125rem;border-radius:var(--r-group);background:rgba(31,31,31,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);text-align:left;transition:transform 160ms var(--ease-out),background-color 160ms ease}
-.yu-z:active{transform:scale(.985);background:#2a2a2a}
-.yu-z>strong{min-width:0;font-weight:500;font-size:1.0625rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.yu-zs{grid-column:1/-1;margin-top:-.25rem;font-size:.9375rem;line-height:1.35;color:var(--label);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.yu-z.neu>strong{font-weight:600}.yu-z.neu .yu-zs{color:#d0d0d0}
-.yu-zr{display:flex;align-items:center;gap:.5rem;height:1.375rem;color:var(--hint)}.yu-zr small{font-size:.8125rem;font-variant-numeric:tabular-nums}
-.yu-p{order:2;width:.5rem;height:.5rem;border-radius:50%;background:#257de0}
-.yu-dreh{width:1.125rem;height:1.125rem;border-radius:50%;border:2px solid rgba(141,180,196,.25);border-top-color:#8db4c4;animation:yuDreh 900ms linear infinite}
-@keyframes yuDreh{to{transform:rotate(1turn)}}
-.yu-pl{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:.375rem;height:1.625rem;padding:0 .625rem;border-radius:var(--r-pill);background:rgba(255,255,255,.07);font-size:.8125rem;color:var(--label)}
-.yu-pl .ic{width:.8125rem;height:.8125rem}.yu-pl.aus{opacity:.7}
-.yu-f{margin:1.5rem auto 0;max-width:20rem;text-align:center;color:#c9cad6;line-height:1.45}
-/* Anlegen */
+/* Kopf: Figur mittig auf Höhe der Knöpfe, der Name als Kapsel direkt darunter; der Verlauf blendet dahinter aus */
+.yu-kopf{position:absolute;z-index:5;top:0;left:0;right:0;display:none;flex-direction:column;align-items:center;padding-top:calc(var(--top) - .875rem);pointer-events:none}
+body[data-tab="yu"] .yu-kopf{display:flex}
+.yu-kopf::before{content:"";position:absolute;z-index:-1;inset:0 0 -1.75rem;background:linear-gradient(var(--page) 72%,rgba(25,25,25,0))}
+.yu-kopf>*{pointer-events:auto}
+.yu-figur{width:6.25rem;height:6.25rem}
+.yu-figur.ohne{display:none}
+.yu-fig{display:block;width:100%;height:100%;cursor:pointer}
+.yu-name{position:relative;z-index:1;display:flex;align-items:center;gap:.375rem;max-width:14rem;min-height:2.125rem;margin-top:-1.125rem;padding:0 .9375rem;border-radius:var(--r-pill);background:#303030;box-shadow:0 6px 18px rgba(0,0,0,.28);font:600 1.0625rem/1 var(--sans);transition:transform 160ms var(--ease-out)}
+.yu-name:active{transform:scale(.96)}
+.yu-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.yu-name i{display:grid;color:var(--label)}.yu-name .ic{width:.75rem;height:.75rem;--ic-b:2.5}
+.yu-name.eins{padding-right:.75rem;font-size:1rem}
+body[data-tab="yu"] .vmini{display:none}
+body[data-tab="yu"] .view{padding-top:calc(var(--top) + 7.75rem);padding-bottom:calc(var(--nav) + var(--tb) + var(--yd,3.25rem) + 1.5rem)}
+html.kb body[data-tab="yu"] .view{padding-bottom:calc(var(--yd,3.25rem) + 1.5rem)}
+body.psheet-open:has(#psheet:not(.compact)) .yu-kopf{opacity:0}
+/* Verlauf: Blasen wie in Nachrichten, links Yǔ, rechts du */
+.yc-v{display:flex;flex-direction:column;align-items:flex-start;-webkit-user-select:text;user-select:text}
+.yc{display:flex;flex-direction:column;align-items:flex-start;max-width:min(86%,36rem);margin-top:1rem}
+.yc:first-child{margin-top:0}
+.yc.zu{margin-top:.25rem}
+.yc.du{align-self:flex-end;align-items:flex-end;max-width:80%}
+.yc-b{position:relative;max-width:100%;padding:.625rem 1rem;border-radius:1.3125rem;background:#2b2b2b;font-size:1.0625rem;line-height:1.36;overflow-wrap:anywhere}
+.yc.du .yc-b{background:#257de0;color:#fff;white-space:pre-wrap}
+.yc-b .msg{max-width:100%;padding:0;margin:0;line-height:inherit}
+.yc-b .msg>:first-child{margin-top:0}.yc-b .msg>:last-child{margin-bottom:0}
+.yc.fehl .yc-b{background:var(--err-bg);color:var(--err)}
+.yc-b.lang{max-height:19rem;overflow:hidden}
+.yc-b.lang::after{content:"";position:absolute;inset:auto 0 0;height:6rem;border-radius:inherit;background:linear-gradient(rgba(43,43,43,0),#2b2b2b 62%);pointer-events:none}
+.yc-mehr{position:absolute;z-index:1;left:0;right:0;bottom:0;height:2.75rem;padding:0 1rem;text-align:left;font:500 1rem/1 var(--sans);color:var(--blue)}
+.yc-n{margin:.25rem .625rem 0;font:400 .8125rem/1.3 var(--sans);color:var(--hint)}
+button.yc-n{display:flex;align-items:center;gap:.3125rem;min-height:1.75rem;margin-top:.125rem;color:var(--label)}.yc-n .ic{width:.75rem;height:.75rem}
+.yc-w{margin:0 0 .25rem 1rem;font:500 .8125rem/1.4 var(--sans);color:var(--label);text-align:left}
+.yc-t{align-self:center;margin:1.25rem 0 .25rem;text-align:center;font:500 .8125rem/1.35 var(--sans);color:var(--hint);font-variant-numeric:tabular-nums}
+.yc-t:first-child{margin-top:0}.yc-t+.yc{margin-top:.5rem}
+.yc .sources{margin:.5rem 0 0 .5rem}
+.yc-m{display:none;align-items:center;margin:.125rem 0 0 .125rem;color:var(--hint)}
+.yc.auf .yc-m{display:flex}
+.yc-m button{display:grid;place-items:center;width:2.75rem;height:2.5rem;color:var(--label);transition:transform 160ms var(--ease-out)}.yc-m button:active{transform:scale(.9)}
+.yc-m .ic{width:1.0625rem;height:1.0625rem}.yc-m small{margin-left:.375rem;font-size:.8125rem;font-variant-numeric:tabular-nums}.yc-m small:first-child{margin-left:.875rem;line-height:2}
+/* Yǔ arbeitet: dieselben vier Tropfen wie im Chat, in einer Blase */
+.yc-z{display:flex;align-items:center;gap:.25rem}
+.yc.tippt .yc-b{display:grid;place-items:center;width:3.75rem;height:2.5rem;padding:0}
+.yc.tippt .denk{font-size:1.5rem}
+.yc-stopp{min-height:2.75rem;padding:0 .75rem;font:500 .9375rem/1 var(--sans);color:var(--label)}
+.yc-frueher{align-self:center;min-height:2.75rem;padding:0 1rem;font:500 .9375rem/1 var(--sans);color:var(--blue)}
+.yc-bsp{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;margin-top:1rem;max-width:86%}
+.yc-bsp button{min-height:2.75rem;padding:.625rem 1rem;border-radius:1.3125rem;box-shadow:inset 0 0 0 1px rgba(37,125,224,.7);color:var(--blue);font:400 1rem/1.35 var(--sans);text-align:left;transition:transform 160ms var(--ease-out),background-color 160ms ease}
+.yc-bsp button:active{transform:scale(.98);background:rgba(37,125,224,.14)}
+/* Schreibleiste: Hinweis mittig, beim Antippen gleitet er nach links; Senden erscheint erst mit Text */
+.yu-dock .tdock-row{align-items:flex-end;gap:0}
+.yu-plus{display:grid;place-items:center;flex:none;width:2.75rem;height:2.75rem;transition:transform 220ms var(--ease-out)}
+.yu-plus .ic{width:1.1875rem;height:1.1875rem}.yu-dock.rec .yu-plus{transform:rotate(45deg)}
+.yu-feld{position:relative;flex:1;min-width:0;min-height:2.75rem}
+.yu-feld textarea{display:block;width:100%;height:2.75rem;max-height:9.25rem;padding:.65625rem .25rem;background:none;border:0;outline:0;resize:none;color:var(--typed);font:400 1.0625rem/1.4375rem var(--sans);-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text}
+.yu-ph{position:absolute;left:50%;top:0;max-width:100%;padding:0 .25rem;line-height:2.75rem;color:#828282;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateX(-50%);pointer-events:none;transition:left 220ms var(--ease-out),transform 220ms var(--ease-out)}
+.yu-feld:focus-within .yu-ph{left:0;transform:none}
+.yu-dock.voll .yu-ph,.yu-dock.rec .yu-ph{opacity:0;transition:none}
+.yu-dock .mic{width:2.75rem;height:2.75rem;background:none;color:var(--ink);position:relative}
+.yu-dock .mic .ic{grid-area:1/1}.yu-dock .mic .mic-stop{width:.875rem;height:.875rem;opacity:0}
+.yu-dock.rec .mic .mic-stop{opacity:1}.yu-dock.rec .mic .mic-ln{opacity:0}
+.yu-dock .tdock-send{width:0;height:2.25rem;margin:.25rem 0;background:#257de0;color:#fff;transition:width 200ms var(--ease-out),margin 200ms var(--ease-out),opacity 160ms var(--ease-out),transform 200ms var(--ease-out)}
+.yu-dock.has .tdock-send{width:2.25rem;margin:.25rem .25rem .25rem .125rem}
+#yuWave{display:none;position:absolute;inset:.25rem 0;width:100%;height:2.25rem;pointer-events:none}
+.yu-dock.rec #yuWave{display:block}.yu-dock.rec textarea{opacity:0}.yu-dock.sendet{opacity:.75}
+.yu-diktat:empty{display:none}.yu-diktat{padding:.25rem .5rem}
 .yu-neu{border-radius:var(--r-group);background:var(--card);box-shadow:var(--rim);padding:.875rem 1.125rem}
 .yu-ta{display:block;width:100%;min-height:6.5rem;padding:0;background:none;border:0;outline:none;resize:none;font:400 1.0625rem/1.45 var(--sans);color:var(--ink);caret-color:var(--ink);-webkit-appearance:none;appearance:none}
 .yu-ta::placeholder{color:var(--hint)}
@@ -1684,27 +1717,8 @@ body[data-tab="yu"] :is(#menuBtn,.vmore){background:rgba(130,140,220,.24);box-sh
 .yu-los{position:sticky;bottom:.25rem;z-index:1;display:block;width:100%;min-height:3rem;margin-top:1rem;box-shadow:0 0 0 .5rem var(--page);border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);text-align:center;transition:transform 160ms var(--ease-out),opacity 160ms ease}
 .yu-los:active{transform:scale(.98)}.yu-los:disabled{background:#3b3b3b;color:#8a8a8a}
 /* Verlauf */
-.yu-kopf{padding:0 .25rem .75rem;text-align:center;font-size:.875rem;color:var(--hint)}
-.yu-v{display:flex;flex-direction:column;gap:1.25rem;padding:0 0 1.5rem;-webkit-user-select:text;user-select:text}
-.yu-du{align-self:flex-end;max-width:86%;padding:.625rem 1rem;border-radius:1.375rem;background:#303030;white-space:pre-wrap;overflow-wrap:anywhere}
-.yu-a .msg{max-width:100%;padding:0;margin:0}
-.yu-a.fehl .msg{padding:.75rem 1rem;border-radius:1.375rem;background:var(--err-bg);color:var(--err)}
-.yu-m{display:flex;align-items:center;gap:.25rem;margin:.375rem 0 0 -.625rem;color:var(--hint)}
-.yu-m button{display:grid;place-items:center;width:2.75rem;height:2.5rem;color:var(--label);transition:transform 160ms var(--ease-out)}.yu-m button:active{transform:scale(.9)}
-.yu-m .ic{width:1.125rem;height:1.125rem}.yu-m small{margin-left:.375rem;font-size:.8125rem;font-variant-numeric:tabular-nums}.yu-m small:first-child{margin-left:.625rem}
-.yu-an{display:flex;align-items:center;justify-content:space-between}
-.yu-an button{min-height:2.5rem;padding:0 1rem;border-radius:var(--r-pill);background:var(--raised);font:500 .9375rem/1 var(--sans)}
-.yu-ein{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem;margin:0 0 -.25rem;padding:.375rem .375rem .375rem 1.125rem;border-radius:1.5rem;background:#262626;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 0 .75rem var(--page)}
-.yu-ein[hidden]{display:none}
-.yu-ein textarea{min-height:2.25rem;padding:.4375rem 0;background:none;border:0;outline:none;resize:none;font:400 1.0625rem/1.3 var(--sans);color:var(--ink);-webkit-appearance:none;appearance:none}
-.yu-ein textarea::placeholder{color:var(--hint)}
-.yu-ein .send{width:2.25rem;height:2.25rem;border-radius:50%;display:grid;place-items:center;background:var(--bar-white);color:var(--bar-ink);transition:opacity 160ms ease,transform 160ms var(--ease-out)}
-.yu-ein .send:disabled{opacity:.25}.yu-ein .send:active{transform:scale(.92)}.yu-ein .send .ic{width:1.25rem;height:1.25rem}
-@media (prefers-reduced-motion:reduce){.yu-dreh{animation-duration:2.4s}.himmel{transition:none}}
+@media (prefers-reduced-motion:reduce){.yu-ph,.yu-dock .tdock-send{transition:none}}
 #psheet :is(.opt,.k-row)[hidden]{display:none}
-/* Rückfrage steht immer unten, auch bei kurzem Verlauf */
-#pBody:has(>.yu-ein){display:flex;flex-direction:column;min-height:calc(100% - 4.75rem);padding-bottom:max(env(safe-area-inset-bottom,0px),1rem)!important}
-#pBody:has(>.yu-ein)>.yu-v{flex:1 0 auto}
 
 /* ---------- Version 6: Formen und Wege nach den ChatGPT-Aufnahmen vom 30.12.2026 (402 pt breit gemessen), Farben bleiben Graphit ---------- */
 /* Seitenleiste unten: links „Neu“ als Pille, rechts Suche und Zahnrad in einer gemeinsamen. Ein Tipp auf die Lupe klappt das Feld auf und tippt sofort los. */
@@ -1730,9 +1744,9 @@ body.temp #form .box:not(.rec) :is(#addBtn,.mic),body.temp #form .box:not(.has):
 /* Die weiße Taste der anderen Bereiche steht genau dort, wo im Chat das Feld steht: beim Wechsel springt nichts */
 .vadd{left:max(1rem,calc((100% - 48rem)/2));right:max(1rem,calc((100% - 48rem)/2));bottom:calc(var(--nav) + var(--tb))}
 /* Tastatur offen: das Blatt endet genau darüber, Senden und Starten bleiben erreichbar */
-html.kb #psheet:has(.yu-ein,.yu-los){top:calc(var(--vvt,0px) + max(env(safe-area-inset-top,0px),.75rem));bottom:auto;height:calc(var(--vvh,100%) - max(env(safe-area-inset-top,0px),.75rem))}
+html.kb #psheet:has(.yu-los){top:calc(var(--vvt,0px) + max(env(safe-area-inset-top,0px),.75rem));bottom:auto;height:calc(var(--vvh,100%) - max(env(safe-area-inset-top,0px),.75rem))}
 #sheet .shead+h2{padding-bottom:.625rem}
-@media (min-width:744px){body[data-tab="yu"] :is(.yu-l,.yu-kopf,.yu-v){max-width:40rem;margin-inline:auto;width:100%}}
+@media (min-width:744px){.yc-v{max-width:40rem;margin-inline:auto}}
 /* Pille der Tableiste eine Stufe heller, damit das Gleiten zu sehen ist */
 .tabbar{--bar-sel:#2a2a2a}
 .tabbar button::before,.tpill{background:var(--bar-sel)}
