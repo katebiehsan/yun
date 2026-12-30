@@ -5,6 +5,22 @@ import { $, input } from "./state.js";
 
 let slot = null, panel = null, flaeche = null, bild = null, decke = null, video = null, shutter = null, note = null, stream = null, use = null;
 let facing = "environment", run = 0, wired = false;
+/* iOS braucht rund eine Sekunde, bis die Kamera Bilder liefert (Aufnahme vom 30.12.2026: 1,5 s vom Tippen bis zum Bild). Darum läuft sie schon an, sobald das Plus-Menü
+   aufgeht, aber nur, wenn der Zugriff bereits erlaubt ist (sonst käme die Frage von iOS ungebeten). Wird etwas anderes gewählt, geht sie sofort wieder aus. */
+let warm = null, erlaubt = false, letztes = null;
+const hol = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 2560 }, height: { ideal: 1920 } } });
+const aus = (s) => s.getTracks().forEach((t) => t.stop());
+export async function vorwaermen() {
+  if (warm || panel || !navigator.mediaDevices?.getUserMedia) return;
+  const w = warm = { ok: true, p: null };
+  const darf = erlaubt || await navigator.permissions?.query({ name: "camera" }).then((x) => x.state === "granted", () => false);
+  if (!darf || !w.ok || warm !== w) { if (warm === w) warm = null; return; }
+  w.p = hol(); w.p.then((s) => { if (!w.ok) aus(s); }, () => { if (warm === w) warm = null; });
+}
+export function abkuehlen() {
+  const w = warm; warm = null; if (!w) return;
+  w.ok = false; w.p?.then(aus, () => {});
+}
 const two = (n) => String(n).padStart(2, "0");
 
 /* take: nimmt das Foto als Datei an; system und photos öffnen die iOS-Auswahl */
@@ -42,6 +58,7 @@ export function openCamera({ take, system, photos }) {
 export function closeCamera() {
   if (!panel) return;
   run++;
+  merken();
   stop();
   slot.remove(); slot = panel = flaeche = bild = decke = video = shutter = note = use = lage = null; ziehend = false;
   document.body.classList.remove("cam-on");
@@ -113,11 +130,23 @@ function vorhang(mine) {
     const w = video.videoWidth, h = video.videoHeight, um = t - t0;
     if (w && h) {
       if (w / h !== q) { q = w / h; format(); setzen(big ? lage.gross : lage.klein); decke.width = Math.round(Math.min(1080, lage.vb * 2)); decke.height = Math.round(decke.width / q); }
-      g.globalAlpha = 1; g.fillStyle = karte; g.fillRect(0, 0, decke.width, decke.height);
+      g.globalAlpha = 1; g.fillStyle = karte; g.fillRect(0, 0, decke.width, decke.height); if (letztes) grund(g);
       g.globalAlpha = Math.max(0, Math.min(1, um / 160)); g.drawImage(video, 0, 0, decke.width, decke.height);
     }
     if (um < 800) requestAnimationFrame(mal); else decke.classList.add("weg");
   })(t0);
+}
+
+/* Bis das erste Bild kommt, steht das letzte vom vorigen Mal unscharf da (winzig gemerkt, nur im Arbeitsspeicher) */
+function merken() {
+  if (!stream || !video?.videoWidth || facing === "user") return;
+  letztes ||= el("canvas"); letztes.width = 24; letztes.height = Math.round(24 * video.videoHeight / video.videoWidth);
+  try { letztes.getContext("2d").drawImage(video, 0, 0, letztes.width, letztes.height); } catch { letztes = null; }
+}
+function grund(g) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.globalAlpha = .55; g.drawImage(letztes, 0, 0, g.canvas.width, g.canvas.height); g.globalAlpha = 1; }
+function vorschau() {
+  const g = decke.getContext("2d"); g.clearRect(0, 0, decke.width, decke.height);
+  if (letztes && facing !== "user") grund(g);
 }
 
 function stop() {
@@ -128,11 +157,12 @@ function stop() {
 async function start() {
   const mine = ++run;
   stop();
-  shutter.disabled = true; note.hidden = true; const g = decke.getContext("2d"); g.clearRect(0, 0, decke.width, decke.height); decke.classList.remove("weg");
+  shutter.disabled = true; note.hidden = true; decke.classList.remove("weg"); vorschau();
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 2560 }, height: { ideal: 1920 } } });
+    const w = warm; warm = null;
+    const s = await (w?.p || hol()); erlaubt = true;
     /* inzwischen geschlossen oder gewechselt: Kamera sofort wieder freigeben */
-    if (mine !== run) { s.getTracks().forEach((t) => t.stop()); return; }
+    if (mine !== run) { aus(s); return; }
     stream = s; video.srcObject = s;
     bild.classList.toggle("mirror", facing === "user");
     await video.play().catch(() => {});

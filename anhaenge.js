@@ -6,7 +6,7 @@ import { openPage, closePage, anchorMenu, el, row, group, pickList, foot, toast 
 import { esc } from "./markdown.js";
 import { ask } from "./api.js";
 import { isImage, photoToJpeg } from "./photo.js";
-import { openCamera } from "./camera.js";
+import { openCamera, vorwaermen, abkuehlen } from "./camera.js";
 import { $, chat, input, send, store, S } from "./state.js";
 import { persist, isTemp, markTemp, setDrawer, renderList } from "./seitenleiste.js";
 import { getKey, setSheet, needWorker, draggable, markThink } from "./einstellungen.js";
@@ -221,7 +221,8 @@ function plusMenu() {
     { lead: "square-grid-2x2", title: "Konnektoren", onClick: () => { setSheet(true); setTimeout(() => $("fcIn").closest("label")?.scrollIntoView({ block: "center" }), 60); } },
     { lead: "text-document", title: "Skills", onClick: () => skills.showList() },
     { lead: "ellipsis", title: "Mehr", onClick: morePlus },
-  ]);
+  ], { zu: () => setTimeout(abkuehlen, 0) });   /* nach dem Klick: wurde „Kamera“ gewählt, gehört ihr der Strom schon */
+  vorwaermen();
 }
 /* Mehr: Schalter für diesen Chat, als halbhohes Sheet */
 function morePlus() {
