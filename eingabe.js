@@ -14,9 +14,10 @@ import { skills } from "./dienste.js";
 /* Sobald Text drin ist, wird die Pille zum Feld: Text oben, Knöpfe darunter mit dem Modell als Pille (wie Claude) */
 let lastLen = 0;
 export const fit = () => {
-  const b = input.closest(".box"), open = !!input.value || document.body.classList.contains("typing");   /* wie Claude: schon beim Antippen klappt die Pille zweizeilig auf */
+  const b = input.closest(".box"), halt = b.parentElement.classList.contains("halt");
+  const open = halt ? b.classList.contains("tall") : !!input.value || document.body.classList.contains("typing");   /* wie Claude: schon beim Antippen klappt die Pille zweizeilig auf */
   const toggled = open !== b.classList.contains("tall");
-  b.classList.toggle("tall", open);
+  if (toggled) aufklappen(b, open); else b.classList.toggle("tall", open);
   /* Weiterschreiben ohne neue Zeile: ein Blick genügt, kein Umbau in jedem Tastendruck */
   const len = input.value.length, typed = len === lastLen + 1;
   lastLen = len;
@@ -29,6 +30,19 @@ export const fit = () => {
   input.style.height = `${prev}px`; void input.offsetHeight;
   input.style.transition = ""; input.style.height = `${h}px`;
 };
+
+/* Aus der Zeile wird das Feld: der Platzhalter gleitet von der Mitte nach links, die obere Kante fährt hoch, das Modell blendet ein.
+   Alles in derselben Zeit und Kurve wie die Leiste, die mit der Tastatur steigt. */
+function aufklappen(b, open) {
+  const ph = $("ph"), still = calm() || !b.offsetHeight || b.classList.contains("rec"), vor = still ? null : [ph.getBoundingClientRect(), b.getBoundingClientRect()];
+  b.classList.toggle("tall", open);
+  if (still) return;
+  const nach = [ph.getBoundingClientRect(), b.getBoundingClientRect()], opt = { duration: 320, easing: "cubic-bezier(.32,.72,0,1)" };
+  const links = getComputedStyle(ph).transform;   /* die Ruhelage selbst (mittig: -50 %) bleibt Teil der Bewegung */
+  ph.animate([{ transform: `translate(${vor[0].left - nach[0].left - (vor[1].left - nach[1].left)}px,${vor[0].bottom - vor[1].bottom - nach[0].bottom + nach[1].bottom}px) ${links === "none" ? "" : links}` }, { transform: links }], opt);
+  const dh = nach[1].height - vor[1].height;
+  if (dh > 0 && !document.body.classList.contains("temp")) b.animate([{ clipPath: `inset(${dh}px 0 0 0 round 1.5rem)` }, { clipPath: "inset(0 0 0 0 round 1.75rem)" }], opt);
+}
 
 export const box = document.querySelector(".box");
 /* Entwürfe: Was du tippst, bleibt je Chat stehen, auch nach dem Schließen der App */
@@ -174,9 +188,11 @@ export function markSend() {
   const qs = S.busy && !!input.value.trim() && !box.classList.contains("rec");
   box.classList.toggle("qstop", qs);
   $("micBtn").setAttribute("aria-label", qs ? "Stopp" : "Diktieren");
-  const dictate = !S.busy && !input.value.trim() && !pending().length;   /* leerer Kreis startet das Diktieren (siehe onSubmit) */
+  const dictate = diktierbar(send);   /* leerer Kreis startet das Diktieren (siehe onSubmit und haltMikro) */
   send.setAttribute("aria-label", stop ? "Stopp" : S.busy ? "In die Warteschlange" : dictate ? "Diktieren" : "Senden");
 }
+/* Diktiert dieser Knopf gerade? Der rechte nur, solange das Feld leer ist, der mittlere, solange er nicht Stopp ist */
+export const diktierbar = (b) => (b === send ? !S.busy && !input.value.trim() && !pending().length : !box.classList.contains("qstop"));
 /* "/" im leeren Feld: Skill-Liste wie bei Claude. Tippen filtert, ein Tipp (oder Enter) setzt den Skill für diesen Chat. */
 const slug = (n) => n.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 let slashHits = [];

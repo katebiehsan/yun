@@ -1,9 +1,10 @@
 /* Yún: Halten im Eingabefeld wie in Claude.
    Plus gedrückt halten: Fotoauswahl (eine Web-App kann die letzten Fotos nicht selbst auflisten, auch unter iOS 27.3 nicht).
-   Diktieren per Halten im Eingabefeld gibt es nicht mehr (als Web-App zu unzuverlässig); Diktieren läuft nur über das Mikrofon. */
+   Mikrofon: antippen nimmt freihändig auf, gedrückt halten nimmt auf, solange du hältst, und sendet beim Loslassen (haltMikro). */
 import { $ } from "./state.js";
 import { dictation } from "./dienste.js";
 import { moveFile } from "./anhaenge.js";
+import { diktierbar } from "./eingabe.js";
 
 const HOLD = 380, SLACK = 10;
 
@@ -31,7 +32,48 @@ function holdable(btn, { ok = () => true, onHold, onEnd, onMove }) {
   btn.addEventListener("click", (e) => { if (eat) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 }
 
+/* Die Aufnahme beginnt schon beim Aufsetzen des Fingers, so fehlt nie das erste Wort. Danach entscheidet das Loslassen:
+   kurz angetippt → freihändig weiter (Stopp oder Pfeil beendet), gehalten → sofort senden, nach links gezogen → verwerfen.
+   Kommt beim ersten Mal die Mikrofon-Frage von iOS dazwischen, läuft es freihändig weiter.
+   d(): Diktat · ok(): darf dieser Knopf gerade diktieren? · zeig(an, weg): Anzeige „Zum Senden loslassen“ */
+const LANG = 300, WEG = 96;
+export function haltMikro(btn, { d, ok, zeig }) {
+  let g = null, schluck = false;
+  const ende = () => { clearTimeout(g.uhr); for (const [t, f] of [["pointermove", zieh], ["pointerup", auf], ["pointercancel", ab]]) removeEventListener(t, f, true); g = null; };
+  function zieh(e) {
+    if (e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x;
+    if (!g.lang) return;
+    const weg = dx < -WEG; if (weg !== g.weg) { g.weg = weg; zeig(true, weg); }
+  }
+  function auf(e) {
+    if (e.pointerId !== g.id) return;
+    const { lang, weg } = g; ende(); d().wecken();
+    if (!lang) return;
+    if (weg) { zeig(false); d().cancel(); return; }
+    if (d().recording() && d().dauer() > 450) d().finish(true);   /* die Anzeige endet mit der Aufnahme (onRec) */
+    else zeig(false);
+  }
+  function ab(e) { if (e.pointerId !== g.id) return; const { lang } = g; ende(); if (lang) zeig(false); }
+  btn.style.touchAction = "none";
+  btn.addEventListener("pointerdown", (e) => {
+    schluck = false;
+    if (g || e.button > 0 || !ok() || !d().ruht()) return;
+    schluck = true;
+    g = { id: e.pointerId, x: e.clientX, lang: false, weg: false, uhr: setTimeout(() => { if (g && !d().ruht()) { g.lang = true; zeig(true, false); } }, LANG) };
+    for (const [t, f] of [["pointermove", zieh], ["pointerup", auf], ["pointercancel", ab]]) addEventListener(t, f, true);
+    d().start();
+  });
+  /* Der Klick nach dem Aufsetzen ist mit der Aufnahme schon erledigt; Tastatur und Bedienungshilfen klicken ohne Aufsetzen und gehen normal weiter */
+  btn.addEventListener("click", (e) => { if (schluck) { schluck = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
 export function startHalten() {
+  { const feld = document.querySelector("#form .cwrap"), txt = $("haltTxt");
+    const zeig = (an, weg) => { feld.classList.toggle("halt", an); feld.classList.toggle("weg", !!weg); if (an) txt.textContent = weg ? "Zum Verwerfen loslassen" : "Zum Senden loslassen"; };
+    for (const b of [$("send"), $("micBtn")]) haltMikro(b, { d: () => dictation, ok: () => diktierbar(b), zeig });
+  }
   const add = $("addBtn");
   /* Plus halten: Fotoauswahl. Das Tippen aufs Plus öffnet weiter das Menü. */
   holdable(add, {

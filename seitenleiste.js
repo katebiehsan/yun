@@ -15,7 +15,7 @@ import { setMenu, toSettings, markThink } from "./einstellungen.js";
 import { botHtml, decorate, add, jobs, setBusy } from "./stream.js";
 import { keepTexts, saveText, loadText } from "./eingabe.js";
 import { recs, reading, ocr, renderFiles, adoptFiles, showSent } from "./anhaenge.js";
-import { projects } from "./dienste.js";
+import { projects, cmenu } from "./dienste.js";
 import { isWide, openSide } from "./breit.js";
 import { logoLauf } from "./logo.js";
 import { leiste, startAuswahl, startSelect, toggleSel, filterMenu, paintSel, resetLeiste, askDelete } from "./auswahl.js";
@@ -82,7 +82,8 @@ export function markSeen() {
    jedes Mal alle Zeilen neu, genau in dem Moment, in dem die Bewegung losgeht. */
 let listSig = "";
 export function renderList() {
-  $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", S.chats.some((c) => c.unread === true && !c.archived && !c.temp));
+  const neu = S.chats.some((c) => c.unread === true && !c.archived && !c.temp);
+  $("tabs").querySelector('[data-tab="chat"]').classList.toggle("unread", neu); $("menuBtn").classList.toggle("unread", neu);
   const q = $("dQuery").value.trim().toLowerCase(), list = $("dList"), view = leiste.view;
   const hit = (c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q));
   let rows = S.chats.filter((c) => !!c.archived === (view === "arch") && (c.messages.length || (S.cur && S.cur.id === c.id))).filter(hit);
@@ -311,7 +312,8 @@ export async function dropUnused(ids) {
 export const isDrawer = () => document.body.classList.contains("drawer-open");
 export function setDrawer(on) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
-  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); logoLauf(); } else resetLeiste();
+  if (on) document.activeElement?.blur?.();   /* die Tastatur geht mit */
+  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); setTimeout(logoLauf, 400); } else resetLeiste();   /* die Wortmarke zeichnet sich neu, sobald die Leiste steht: beides zugleich kostete Bilder */
 }
 /* Tempo beim Loslassen: gezählt werden die letzten 100 ms. Über die ganze Geste gemittelt ging ein langsamer Anfang mit
    schnellem Schluss nicht als Schnipsen durch. */
@@ -324,23 +326,46 @@ export function tempo() {
 }
 let md = null;
 const drawer = document.getElementById("drawer");
-/* Die Seite folgt dem Finger, ihr Verblassen auch; ohne Wert gilt wieder die CSS-Regel. */
+const schleier = document.getElementById("schleier");
+/* Die Seite bleibt stehen und verschwimmt, die Leiste gleitet mit dem Finger darüber (Aufnahme vom 30.12.2026). Bewegt werden nur
+   Deckkraft und transform: der Weichzeichner selbst ist immer gleich stark und wird nur ein- und ausgeblendet, so rechnet der Browser unterwegs kein Layout.
+   Ohne Wert gilt wieder die CSS-Regel. */
 function ziehen(x, w) {
-  const m = document.getElementById("main"), an = x !== undefined;
-  m.classList.toggle("zieht", an);
-  m.style.transition = an ? "none" : ""; m.style.transform = an ? `translateX(${x}px)` : "";
-  const t = an ? Math.max(0, Math.min(1, x / w)) : 0;
-  if (an) m.style.setProperty("--auf", t.toFixed(3));
-  drawer.style.transition = an ? "none" : "";
-  drawer.style.opacity = an ? t.toFixed(3) : "";
-  drawer.style.transform = an ? `scale(${(.95 + .05 * t).toFixed(4)})` : "";
+  const an = x !== undefined, t = an ? Math.max(0, Math.min(1, x / w)) : 0;
+  for (const n of [drawer, schleier]) { n.style.transition = an ? "none" : ""; n.style.visibility = an ? "visible" : ""; }
+  schleier.classList.toggle("zieht", an);
+  schleier.style.opacity = an ? Math.min(1, t * 4).toFixed(3) : ""; if (an) schleier.style.setProperty("--t", t.toFixed(3));
+  drawer.style.opacity = an ? Math.min(1, t * 1.5).toFixed(3) : "";
+  drawer.style.transform = an ? `translate3d(${((t - 1) * w * .6).toFixed(1)}px,0,0)` : "";
 }
-const endMd = () => {
-  if (!md) return;
-  const v = -md.v.get(), tap = Math.abs(md.dx) < 6;
-  ziehen(); const close = tap || (-md.dx > 60 && v > -.1) || v > 0.3; md = null;
-  if (close) setDrawer(false);
-};
+/* Schließen: nach links wischen, überall außer auf einem Chat (dort gehört das Wischen seinen Knöpfen), oder neben die Leiste tippen */
+function griffZu() {
+  const los = (e) => {
+    if (md || !isDrawer() || isWide() || e.button > 0 || leiste.sel || e.target.closest(".d-row, input, .swa")) return;
+    md = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, zieht: false, v: tempo(), w: drawer.offsetWidth, leer: !e.target.closest("button, label, [role=button]") };
+  };
+  const weiter = (e) => {
+    if (!md || e.pointerId !== md.id) return;
+    const dx = e.clientX - md.x, dy = e.clientY - md.y;
+    if (!md.zieht) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (dx > 0 || Math.abs(dy) > Math.abs(dx)) { md = null; return; }
+      md.zieht = true; md.x = e.clientX; return;
+    }
+    md.dx = Math.min(0, dx); md.v.add(md.dx); ziehen(md.w + md.dx * 1.15, md.w);
+  };
+  const ende = (e) => {
+    if (!md || e.pointerId !== md.id) return;
+    const s = md, v = -s.v.get(); md = null;
+    if (!s.zieht) { if (s.leer && e.type === "pointerup") setDrawer(false); return; }
+    void drawer.offsetWidth; ziehen();
+    if (e.type === "pointerup" && ((-s.dx > 60 && v > -.1) || v > .3)) setDrawer(false);
+    const schluck = (k) => { k.preventDefault(); k.stopPropagation(); };   /* der Klick nach dem Wischen löst nichts aus */
+    addEventListener("click", schluck, { capture: true, once: true }); setTimeout(() => removeEventListener("click", schluck, true), 350);
+  };
+  for (const n of [drawer, schleier]) n.addEventListener("pointerdown", los);
+  addEventListener("pointermove", weiter); addEventListener("pointerup", ende); addEventListener("pointercancel", ende);
+}
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
 export function startSeitenleiste() {
   $("ghostBtn").addEventListener("click", () => { if (S.cur) return; S.temp = !S.temp; markTemp(); });
@@ -364,8 +389,8 @@ export function startSeitenleiste() {
     else if (leiste.sel) toggleSel(b.dataset.id);
     else openChat(b.dataset.id);
   });
-  /* Halten (mit Maus: Rechtsklick) startet die Auswahl mit diesem Chat */
-  bindHold($("dList"), ".d-row[data-id]", (b) => { if (leiste.sel) return false; startSelect(b.dataset.id); return true; });
+  /* Halten (mit Maus: Rechtsklick) zeigt den Chat als Vorschau mit Menü; „Auswählen“ darin startet die Auswahl mit diesem Chat */
+  bindHold($("dList"), ".d-row[data-id]", (b) => { if (leiste.sel) return false; cmenu.open(b.dataset.id, { von: b, waehlen: () => startSelect(b.dataset.id) }); return true; });
   /* Die Suche geht durch alle Nachrichten: erst, wenn du kurz innehältst */
   let suche = 0;
   $("dQuery").addEventListener("input", () => { clearTimeout(suche); suche = setTimeout(renderList, S.chats.length > 60 ? 140 : 0); });
@@ -379,10 +404,7 @@ export function startSeitenleiste() {
       { icon: c.pinned ? "pin-slash" : "pin", title: c.pinned ? "Nicht mehr anpinnen" : "Anpinnen", run: () => { if (c.pinned) delete c.pinned; else c.pinned = true; persist(c); renderList(); } },
     ];
   } });
-  main.addEventListener("pointerdown", (e) => { if (!isDrawer()) return; md = { x: e.clientX, dx: 0, v: tempo(), w: drawer.offsetWidth }; main.setPointerCapture(e.pointerId); });
-  main.addEventListener("pointermove", (e) => { if (!md) return; md.dx = Math.min(0, e.clientX - md.x); md.v.add(md.dx); ziehen(Math.max(0, md.w + md.dx), md.w); });
-  main.addEventListener("pointerup", endMd); main.addEventListener("pointercancel", endMd);
-  main.addEventListener("click", (e) => { if (isDrawer()) { e.preventDefault(); e.stopPropagation(); } }, true);
+  griffZu();
 
   /* Wischen vom linken Rand wie in iOS: im Chat öffnet es die Seitenleiste, in Projekten, Skills
      und Artefakten geht es zurück zum Chat, auf einer Unterseite eine Ebene zurück.
@@ -413,7 +435,7 @@ export function startSeitenleiste() {
         const t = target(g.mode);
         t.getAnimations().forEach((x) => x.cancel());
         t.style.transition = "none";
-        if (g.mode === "drawer") { renderList(); drawer.style.visibility = "visible"; }
+        if (g.mode === "drawer") { renderList(); document.activeElement?.blur?.(); }
       }
       g.v.add(dx);
       /* Die Seite gibt die Leiste frei: Weg = deren Breite */
@@ -436,7 +458,7 @@ export function startSeitenleiste() {
       const go = e.type === "pointerup" && ((s.dx > s.w * 0.35 && v > -.1) || (v > 0.3 && s.dx > 24));   /* zurückgeschnipst heißt: doch nicht */
       if (s.mode === "drawer") {
         if (go) setDrawer(true);
-        ziehen(); drawer.style.visibility = "";
+        void drawer.offsetWidth; ziehen();
         return;
       }
       t.style.transition = ""; t.style.transform = "";

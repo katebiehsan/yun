@@ -1,7 +1,9 @@
 /* Yǔs Figur: ein kleines 3D-Wesen, live berechnet (WebGL, ohne Bilder und ohne Bibliothek).
    Sechs Entwürfe in einem Bauplan, je Figur wird nur ihr eigener Teil übersetzt.
-   createWesen(canvas, { art, still }) → { enter, mood, look, poke, stop, start, destroy, ok }
-   mood: "ruhe" schaut sich um, "arbeit" bewegt sich in der eigenen Art, "froh" hüpft einmal. */
+   createWesen(canvas, { art, still }) → { enter, mood, look, poke, pegel, stop, start, destroy, ok }
+   mood: "ruhe" schaut sich um und tut ab und zu etwas von selbst (zwinkern, Kopf neigen, sich strecken, eine Drehung),
+   "arbeit" bewegt sich in der eigenen Art, "hoert" neigt sich vor und geht mit der Stimme mit (pegel), "froh" hüpft einmal.
+   Passiert lange nichts, schläft es ein (und zeichnet dann nur noch jedes dritte Bild); jede Berührung weckt es. */
 export const ARTEN = ["tropfen", "zeichen", "drache", "schirm", "koi", "laterne"];
 
 const FORMEN = {
@@ -283,7 +285,7 @@ const vec3 AUGE=vec3(.0,.12,.150);`,
 };
 /* Licht nach der Aufnahme vom 30.12.2026 gemessen: sehr hell, vom Licht zum Schatten nur rund 17 %, ein weicher Glanz oben links, matte schwarze Augen */
 const fragWeich = (art) => `precision highp float;varying vec2 v;
-uniform float uT,uW,uB,uF,uJ,uP;uniform vec2 uL;uniform mat3 uM;uniform vec3 uS;uniform vec2 uO;
+uniform float uT,uW,uB,uF,uJ,uP;uniform vec2 uL;uniform mat3 uM;uniform vec3 uS,uZ;uniform vec2 uO;   /* uZ: Seite des Zwinkerns (-1/0/1), wie offen dieses Auge ist, Augengröße */
 float teil=9.;
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -307,10 +309,10 @@ void main(){
   vec3 f=mix(c*mix(vec3(1.),c,.30)*vec3(.80,.80,.86),c*1.02,D);
   f*=mix(.84,1.,smoothstep(.1,.9,ao)); f=mix(f,vec3(1.),.20*pow(D,3.)); f=mix(f,vec3(1.,1.,.985),(pow(g,12.)*.24+smoothstep(.92,1.,g)*.20)*smoothstep(.75,1.,ao));
   /* Augen: Ovale, beim Blinzeln flach und nach unten gebogen, vor Freude nach oben */
-  vec2 w=q.xy-AUGE.xy-uL*vec2(.105,.060); w.x=abs(w.x)-AUGE.z;
+  vec2 w=q.xy-AUGE.xy-uL*vec2(.105,.060); float zw=step(.5,uZ.x*sign(w.x)); w.x=abs(w.x)-AUGE.z;
   if(q.z>0.&&n.z>.05){
-    float z=uJ>.5?1.:1.-smoothstep(.0,.75,uB); vec2 r=mix(vec2(.063,.101),vec2(.084,.027),z);
-    w.y+=(uJ>.5?1.:-1.)*z*(w.x*w.x*6.5-.016);
+    float z=uJ>.5?1.:1.-smoothstep(.0,.75,mix(uB,min(uB,uZ.y),zw)); vec2 r=mix(vec2(.063,.101)*uZ.z,vec2(.084,.027),z);
+    w.y+=(uJ>.5||zw>.5?1.:-1.)*z*(w.x*w.x*6.5-.016);
     float s=(length(w/r)-1.)*min(r.x,r.y), x=(1.-smoothstep(-.004,.005,s))*smoothstep(.7,1.,uF);
     vec3 s0=vec3(.062)+vec3(.30)*smoothstep(.36,.0,length((w/r-vec2(-.42,.58))*vec2(1.3,1.)))*(1.-z); f=mix(f,s0,x);
   }
@@ -319,14 +321,27 @@ void main(){
 }`;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* ruhig: kleinere Bewegungen und öfter blinzeln, für die kleine Figur über dem Chat */
+/* ruhig: etwas kleinere Bewegungen und öfter blinzeln, für die kleine Figur über dem Chat */
 export function createWesen(cv, { art = "tropfen", still = false, ruhig = false } = {}) {
-  const MASS = ruhig ? .62 : 1, TAKT = ruhig ? .5 : 1, LID = WEICH[art] ? .12 : .08;
+  const MASS = ruhig ? .82 : 1, TAKT = ruhig ? .5 : 1, LID = WEICH[art] ? .12 : .08;
   let gl = null, pr = null, u = {}, raf = 0, on = false, seen = true, last = 0, t = Math.random() * 20, dead = false;
   /* Federn: Wert, Tempo, Ziel */
   const F = (x, k = 90, c = 12) => ({ x, v: 0, to: x, k, c });
   const s = { yaw: F(0, 60, 11), pit: F(0, 60, 11), rol: F(0, 60, 9), y: F(0, 80, 10), sq: F(0, 220, 13), size: F(1, 90, 11), form: F(1, 70, 12), lx: F(0, 140, 18), ly: F(0, 140, 18), w: F(0, 30, 11) };
   let blinkAt = 1.5, blink = 1, lookAt = 1, joy = 0, mood = "ruhe", held = 0;
+  /* Leben: Zwinkern (Seite, Zeit), ganze Drehung (Richtung, Fortschritt), Müdigkeit 0…1, nächste eigene Regung */
+  const NICKERCHEN = 90, WINK = .46, DREH = .95;
+  let winkS = 0, winkT = 0, drehR = 0, drehT = 0, muede = 0, wach = t, tunAt = t + 5, gedreht = t, letzt = -1, bilder = 0;
+  const auge = F(1, 120, 16);
+  const weich = (x) => x * x * x * (x * (6 * x - 15) + 10);
+  const zwinker = (seite = Math.random() < .5 ? -1 : 1) => { winkS = seite; winkT = WINK; s.rol.v += seite * -1.1; s.sq.v += .5; };
+  const drehe = (r = Math.random() < .5 ? -1 : 1) => { if (drehT > 0) return; drehR = r; drehT = DREH; gedreht = t; s.y.v += 1; s.sq.v -= 1.6; };
+  const nick = () => { s.rol.to = (Math.random() < .5 ? -1 : 1) * .2; held = 1.3; };
+  const streck = () => { s.sq.v -= 2.4; s.y.v += .5; };
+  const doppelt = () => { blinkT = LID * 2; blinkAt = t + LID * 2 + .1; };
+  /* Was es von selbst tut, nie zweimal hintereinander dasselbe, eine Drehung höchstens alle 40 s */
+  const REGUNG = [zwinker, nick, doppelt, zwinker, streck, () => (t - gedreht > 40 ? drehe() : nick())];
+  const wecken = () => { wach = t; if (muede > .3) { s.sq.v -= 2; s.y.v += .8; blinkT = LID * 2; } muede = 0; };
 
   function build() {
     gl = cv.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power", preserveDrawingBuffer: still });
@@ -340,7 +355,7 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     { const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); }
-    for (const n of ["uT", "uW", "uB", "uF", "uJ", "uP", "uL", "uM", "uS", "uO"]) u[n] = gl.getUniformLocation(pr, n);
+    for (const n of ["uT", "uW", "uB", "uF", "uJ", "uP", "uL", "uM", "uS", "uO", "uZ"]) u[n] = gl.getUniformLocation(pr, n);
     return true;
   }
   const size = () => {
@@ -349,32 +364,45 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     return px;
   };
   function draw() {
-    const px = size(), [cy, sy] = [Math.cos(s.yaw.x), Math.sin(s.yaw.x)], [cx, sx] = [Math.cos(s.pit.x), Math.sin(s.pit.x)], [cz, sz] = [Math.cos(s.rol.x), Math.sin(s.rol.x)];
+    const px = size(), gier = s.yaw.x + (drehT > 0 ? drehR * 2 * Math.PI * weich(1 - drehT / DREH) : 0), [cy, sy] = [Math.cos(gier), Math.sin(gier)], [cx, sx] = [Math.cos(s.pit.x), Math.sin(s.pit.x)], [cz, sz] = [Math.cos(s.rol.x), Math.sin(s.rol.x)];
     /* Drehung in Spalten für GLSL: Welt → Figur */
     const R = [cz * cy, sz * cx + cz * sy * sx, sz * sx - cz * sy * cx, -sz * cy, cz * cx - sz * sy * sx, cz * sx + sz * sy * cx, sy, -cy * sx, cy * cx];
     gl.uniformMatrix3fv(u.uM, false, R);
     const g = Math.max(.02, s.size.x), q = s.sq.x;
     gl.uniform3f(u.uS, g * (1 + q * .5), g * (1 - q), g * (1 + q * .5)); gl.uniform2f(u.uO, 0, s.y.x);
-    gl.uniform1f(u.uT, t); gl.uniform1f(u.uW, s.w.x); gl.uniform1f(u.uB, blink); gl.uniform1f(u.uF, Math.min(1, Math.max(0, s.form.x))); gl.uniform1f(u.uJ, joy > 0 ? 1 : 0); gl.uniform1f(u.uP, 2.44 / px);
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uW, s.w.x); gl.uniform1f(u.uB, Math.min(blink, 1 - muede));
+    if (u.uZ) { const p = winkT > 0 ? 1 - winkT / WINK : 1; gl.uniform3f(u.uZ, winkT > 0 ? winkS : 0, p < .22 ? 1 - p / .22 : p > .74 ? (p - .74) / .26 : 0, auge.x); } gl.uniform1f(u.uF, Math.min(1, Math.max(0, s.form.x))); gl.uniform1f(u.uJ, joy > 0 ? 1 : 0); gl.uniform1f(u.uP, 2.44 / px);
     gl.uniform2f(u.uL, s.lx.x, s.ly.x);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function step(dt) {
     t += dt; joy = Math.max(0, joy - dt); held = Math.max(0, held - dt);
+    winkT = Math.max(0, winkT - dt); drehT = Math.max(0, drehT - dt);
+    const ruht = mood === "ruhe" && !joy, schlaeft = ruht && ruhig && t - wach > NICKERCHEN;
+    muede += ((schlaeft ? 1 : 0) - muede) * (1 - Math.exp(-dt * (schlaeft ? .9 : 9))); if (muede < .001) muede = 0;
+    if (t > tunAt) {
+      tunAt = t + 6 + Math.random() * 8;
+      if (ruht && !schlaeft && !held) { let i; do i = Math.floor(Math.random() * REGUNG.length); while (i === letzt); letzt = i; REGUNG[i](); }
+    }
+    if (schlaeft) { s.pit.to = -.10; s.rol.to = .06; s.yaw.to = 0; s.lx.to = s.ly.to = 0; lookAt = t + 1; }
     if (t > lookAt && !held) {   /* schaut sich in unregelmäßigen Abständen um */
       lookAt = t + (1.6 + Math.random() * 2.6) * (ruhig ? .8 : 1);
-      const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; look(x * .8, y * .7);
+      const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; if (mood === "hoert") look(x * .16, -.18 + y * .1); else look(x * .8, y * .7);
     }
     if (t > blinkAt) { blinkAt = t + (2.2 + Math.random() * 3.4) * TAKT; blinkT = LID * 2; }
     if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / LID - 1); if (blinkT <= 0) blink = 1; }
-    s.y.to = .035 * MASS * Math.sin(t * 1.5) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
-    s.w.to = mood === "arbeit" ? 1 : 0;
-    for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of Object.values(s)) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
+    s.y.to = .035 * MASS * Math.sin(t * (muede > .5 ? .9 : 1.5)) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
+    s.w.to = mood === "arbeit" ? 1 : 0; auge.to = mood === "hoert" ? 1.12 : 1;
+    if (mood !== "hoert") { s.sq.to = muede > .5 ? .03 * Math.sin(t * .9) : 0; if (s.form.to === 1) s.size.to = 1; }
+    for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of FEDERN) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
   }
+  let stupser = 0;
+  const FEDERN = [...Object.values(s), auge];
   let blinkT = 0;
   const look = (x, y) => { s.yaw.to = -x * .42 * MASS; s.pit.to = y * .26 * MASS; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
   function frame(now) {
     raf = 0; if (!on || !seen || dead) return;
+    if (muede > .95 && ++bilder % 3) { raf = requestAnimationFrame(frame); return; }   /* schläft: ein Drittel der Bilder genügt */
     const dt = Math.min(.05, (now - (last || now - 16)) / 1000); last = now; step(dt); draw();
     raf = requestAnimationFrame(frame);
   }
@@ -398,10 +426,17 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
       setTimeout(() => { s.form.to = 1; s.size.to = 1; s.sq.v = 2.2; }, 380);
       held = 1.3; look(.35, .2);
     },
-    mood(m) { mood = m; if (m === "froh") { mood = "ruhe"; joy = 1.5; s.y.v = 2.6; s.sq.v = -3; } },
-    look(x, y) { held = 1.4; look(x, y); },
-    poke() { joy = .9; s.sq.v = 5; s.y.v = 1.1; },
-    pose(p) { for (const k in p) if (s[k]) { s[k].x = s[k].to = p[k]; s[k].v = 0; } if (p.t !== undefined) t = p.t; if (p.blink !== undefined) blink = p.blink; if (p.joy) joy = p.joy; if (ok) draw(); },
+    mood(m) {
+      if (m !== mood || m === "froh") wecken();
+      mood = m; if (m === "hoert") { held = 0; look(0, -.2); lookAt = t + 1.5; }
+      if (m === "froh") { mood = "ruhe"; joy = 1.5; s.y.v = 2.6; s.sq.v = -3; if (Math.random() < .5) drehe(); }
+    },
+    look(x, y) { wecken(); held = 1.4; look(x, y); },
+    /* Angetippt: beim ersten Mal ein Freudenhüpfer, dann im Wechsel Drehung und Zwinkern */
+    poke() { wecken(); const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; s.sq.v = 5; s.y.v = 1.1; },
+    /* Lautstärke 0…1 beim Diktieren: es wächst und streckt sich mit der Stimme */
+    pegel(v) { if (mood !== "hoert") return; s.size.to = 1 + v * .07; s.sq.to = -v * .09; },
+    pose(p) { for (const k in p) if (s[k]) { s[k].x = s[k].to = p[k]; s[k].v = 0; } if (p.t !== undefined) t = p.t; if (p.blink !== undefined) blink = p.blink; if (p.joy) joy = p.joy; if (p.wink) { winkS = p.wink; winkT = WINK * .5; } if (p.muede !== undefined) muede = p.muede; if (p.dreh !== undefined) { drehR = 1; drehT = DREH * (1 - p.dreh); } if (ok) draw(); },
     destroy() { dead = true; cancelAnimationFrame(raf); io?.disconnect(); document.removeEventListener("visibilitychange", vis); gl?.getExtension("WEBGL_lose_context")?.loseContext(); },
   };
 }

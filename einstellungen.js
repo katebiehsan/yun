@@ -5,16 +5,17 @@ import { getKv, setKv, setKvQuiet } from "./db.js";
 import { showArchiv } from "./archiv.js";
 import { inhalt, ergaenzen, chatDateien } from "./papierkorb.js";
 import { MODELS, SHOWN, EFFORTS, levelFor, effortsOf } from "./models.js";
-import { openPage, closePage, backPage, el, icon, row, group, foot, confirmRow, anchorMenu } from "./ui.js";
+import { openPage, closePage, backPage, el, icon, row, group, foot, confirmRow } from "./ui.js";
 import { loadCredit } from "./credit.js";
 import { widgetsOn, toggleWidgets } from "./widgets.js";
 import { workerOn, syncOn, bgOn, wUrl, cleanUrl, testWorker } from "./worker.js";
 import { syncNow, syncReset } from "./sync.js";
 import { createChatFind } from "./chatfind.js";
+import { zeigeStaerke } from "./staerke.js";
 import { copyText } from "./artifacts.js";
 import { stopSpeaking, configureSpeech } from "./voice.js";
 import { fcKey, fcSet, fcValid } from "./firecrawl.js";
-import { $, input, sheet, store, calm, memory, chat, S } from "./state.js";
+import { $, input, sheet, store, memory, chat, S } from "./state.js";
 import { ready, warn, persist, renderList, setDrawer, tempo, wholeChat } from "./seitenleiste.js";
 import { ctx, recs, load, renderFiles, setFileSheet, detach } from "./anhaenge.js";
 import { skills, projects, artifacts, cmenu, kal, kartei, tag, yu, zeigeTag } from "./dienste.js";
@@ -116,6 +117,14 @@ function modelPage() {
     group(aufwand),
   ], { compact: true });
 }
+/* Modellwahl aus der Eingabe: Blatt mit Haken, ein Tipp setzt den Haken um, „Erledigt“ schließt. War die Tastatur offen, kommt sie danach zurück. */
+function modellBlatt() {
+  const tippt = document.activeElement === input;
+  const zeilen = SHOWN.map((k) => row({ title: `${MODELS[k].short}${MODELS[k].ver ? ` ${MODELS[k].ver}` : ""}`, check: true, pressed: k === S.choice, onClick: () => {
+    setModel(k); zeilen.forEach((z, i) => z.setAttribute("aria-pressed", String(SHOWN[i] === k)));
+  } }));
+  openPage("Modell auswählen", [group(...zeilen), el("button.blatt-ok", { type: "button", text: "Erledigt", onclick: () => { closePage(); if (tippt) input.focus({ preventScroll: true }); } })], { compact: true, blatt: true });
+}
 function effortPage() {
   openPage("Aufwand", [
     group(...effortsOf(S.choice).map((e) => row({
@@ -132,7 +141,7 @@ function fcState() {
 }
 export function markThink() {
   $("webBtn").setAttribute("aria-checked", String(S.web));
-  input.placeholder = S.coach && !S.cur && ctx().skill ? "Material anhängen" : "Frage stellen";
+  input.placeholder = $("ph").textContent = S.coach && !S.cur && ctx().skill ? "Material anhängen" : "Nachricht senden";
 }
 let natural = store.get("aql.tts") === "1";    /* natürliche Stimme über OpenRouter */
 const markVoice = () => $("ttsBtn").setAttribute("aria-checked", String(natural));
@@ -176,46 +185,24 @@ export function startEinstellungen() {
   $("sheetX").addEventListener("click", () => setSheet(false));
   $("modelRow").addEventListener("click", () => { setSheet(false); modelPage(); });
   $("modelChip").addEventListener("pointerdown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
-  /* Knopf im Eingabefeld: Wischen wechselt das Modell, lange drücken zeigt nur den Aufwand, Tippen die Modellliste */
+  /* Knopf im Eingabefeld: Tippen oder Halten öffnet den Stärke-Regler (gehalten zieht derselbe Finger weiter), Wischen wechselt das Modell */
   {
     const chip = $("modelChip"), EASE = "cubic-bezier(0.23,1,0.32,1)";
     let g = null, skip = false;
     const parts = () => [...chip.children];
     const slide = (from, to, ms = 220) => parts().forEach((c) => c.animate([{ transform: `translateX(${from}px)`, opacity: from === to ? 1 : 0.2 }, { transform: `translateX(${to}px)`, opacity: 1 }], { duration: ms, easing: EASE }));
-    /* Stärke direkt im Eingabefeld: die Knopfzeile wird kurz zu einem Regler (Aus · Niedrig · Mittel · Hoch, je nach Modell) */
-    function effortMenu() {
-      const box = chip.closest(".box"), crow = box.querySelector(".crow");
-      if (crow.querySelector(".effseg")) return;
-      const now = effortKey();
-      const seg = el("div.effseg", { role: "radiogroup", "aria-label": "Denkstufe" });
-      const shut = () => { seg.classList.add("out"); document.removeEventListener("pointerdown", away, true); setTimeout(() => { seg.remove(); box.classList.remove("eff"); }, calm() ? 0 : 160); };
-      const away = (ev) => { if (!seg.contains(ev.target)) shut(); };
-      seg.append(...effortsOf(S.choice).map((e) => {
-        const b = el("button", { type: "button", role: "radio", "aria-checked": String(e.key === now) });
-        b.textContent = e.label;
-        b.addEventListener("click", () => { setEffort(e.key); shut(); });
-        return b;
-      }));
-      crow.append(seg); box.classList.add("eff");
-      setTimeout(() => document.addEventListener("pointerdown", away, true), 0);
-    }
-    /* Tippen: kleine Liste der Modelle direkt am Knopf */
-    function modelPop() {
-      chip.classList.add("held");
-      anchorMenu(chip, [
-        ...SHOWN.map((k) => ({ title: `${MODELS[k].short}${MODELS[k].ver ? " " + MODELS[k].ver : ""}`, check: k === S.choice, onClick: () => setModel(k) })),
-      ], { above: true });
-      const off = () => { chip.classList.remove("held"); document.removeEventListener("pointerdown", off, true); };
-      setTimeout(() => document.addEventListener("pointerdown", off, true), 0);
-    }
+    /* Stärke: der Regler wächst aus diesem Knopf (staerke.js), über ihm steht das Modell und führt zur Liste */
+    const regler = () => { const m = MODELS[S.choice]; return zeigeStaerke({ host: chip.closest(".cwrap"), knopf: chip, stufen: effortsOf(S.choice), jetzt: effortKey(), name: `${m.short}${m.ver ? ` ${m.ver}` : ""}`, wahl: setEffort, modell: modellBlatt }); };
     chip.addEventListener("pointerdown", (e) => {
       if (g) return;
       g = { x: e.clientX, id: e.pointerId, t: performance.now(), dx: 0, moved: false, held: false,
-        timer: setTimeout(() => { if (g && !g.moved) { g.held = true; skip = true; effortMenu(); } }, 400) };
+        timer: setTimeout(() => { if (g && !g.moved) { g.held = regler(); g.x = g.lx; skip = true; } }, 280), lx: e.clientX };
       chip.setPointerCapture(e.pointerId);
     });
     chip.addEventListener("pointermove", (e) => {
-      if (!g || e.pointerId !== g.id || g.held) return;
+      if (!g || e.pointerId !== g.id) return;
+      g.lx = e.clientX;
+      if (g.held) { if (g.zieht || Math.abs(g.lx - g.x) > 6) { g.held.finger(g.lx - g.x, !g.zieht); g.zieht = true; } return; }   /* gehalten: derselbe Finger zieht den Regler */
       g.dx = e.clientX - g.x;
       if (!g.moved && Math.abs(g.dx) > 8) { g.moved = true; clearTimeout(g.timer); }
       if (g.moved) parts().forEach((c) => { c.style.transform = `translateX(${Math.max(-24, Math.min(24, g.dx * 0.5))}px)`; });
@@ -224,7 +211,7 @@ export function startEinstellungen() {
       if (!g || e.pointerId !== g.id) return;
       const s = g; g = null; clearTimeout(s.timer);
       parts().forEach((c) => { c.style.transform = ""; });
-      if (s.held) { setTimeout(() => { skip = false; }, 60); return; }
+      if (s.held) { s.held.los(); setTimeout(() => { skip = false; }, 60); return; }
       if (s.moved && e.type === "pointerup") {
         skip = true; setTimeout(() => { skip = false; }, 60);
         const v = Math.abs(s.dx) / Math.max(1, performance.now() - s.t);
@@ -238,7 +225,7 @@ export function startEinstellungen() {
     };
     chip.addEventListener("pointerup", end); chip.addEventListener("pointercancel", end);
     chip.addEventListener("contextmenu", (e) => e.preventDefault());
-    chip.addEventListener("click", () => { if (skip) return; modelPop(); });
+    chip.addEventListener("click", () => { if (!skip) regler(); });
   }
   $("wkForm").addEventListener("submit", async (e) => {
     e.preventDefault();
