@@ -192,7 +192,7 @@ export function startEinstellungen() {
     const parts = () => [...chip.children];
     const slide = (from, to, ms = 220) => parts().forEach((c) => c.animate([{ transform: `translateX(${from}px)`, opacity: from === to ? 1 : 0.2 }, { transform: `translateX(${to}px)`, opacity: 1 }], { duration: ms, easing: EASE }));
     /* Stärke: der Regler wächst aus diesem Knopf (staerke.js), über ihm steht das Modell und führt zur Liste */
-    const regler = () => { const m = MODELS[S.choice]; return zeigeStaerke({ host: chip.closest(".cwrap"), knopf: chip, stufen: effortsOf(S.choice), jetzt: effortKey(), name: `${m.short}${m.ver ? ` ${m.ver}` : ""}`, wahl: setEffort, modell: modellBlatt }); };
+    const regler = () => { const m = MODELS[S.choice]; return zeigeStaerke({ host: chip.closest(".cwrap"), knopf: chip, stufen: effortsOf(S.choice), jetzt: effortKey(), name: `${m.short}${m.ver ? ` ${m.ver}` : ""}`, blitz: S.schnell, blitzen: () => { S.schnell = !S.schnell; store.set("yun.schnell", S.schnell ? "1" : "0"); return S.schnell; }, vorgabe: () => levelFor(S.choice, S.choice === "k32" ? "low" : "medium"), wahl: setEffort, modell: modellBlatt }); };
     chip.addEventListener("pointerdown", (e) => {
       if (g) return;
       g = { x: e.clientX, id: e.pointerId, t: performance.now(), dx: 0, moved: false, held: false,
