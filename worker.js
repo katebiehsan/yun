@@ -23,12 +23,27 @@ export function wFetch(path, init = {}, url = wUrl(), token = wToken()) {
   return fetch(url + path, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
 }
 
-/* Beim Antippen des Eingabefelds schon verbinden (Adresse, Verschlüsselung, Worker und Speicher wecken): die Frage geht dann ohne Anlauf raus */
+/* Einen Auftrag starten. Ab Fassung 2 des Workers immer an dieselbe Adresse: der Browser fragt sonst vor jeder Frage erst um Erlaubnis
+   (CORS-Vorabfrage), weil jede Auftragsnummer eine neue Adresse ist. Ein älterer Worker bekommt weiter /job/<Nummer>. */
+const fest = () => store.get("yun.wv") === `2 ${wUrl()}`;
+export async function startJob(id, init) {
+  if (!fest()) return wFetch(`/job/${id}`, init);
+  let r;
+  try { r = await wFetch("/job", { ...init, headers: { "Content-Type": "application/json", ...(init.headers || {}), "x-yun-job": id } }); }
+  catch (e) { if (e?.name !== "AbortError") store.del("yun.wv"); throw e; }   /* Netz weg oder Worker zurückgesetzt: der nächste Versuch nimmt den alten Weg */
+  if (r.status !== 400) return r;
+  store.del("yun.wv"); return id === "wach" ? r : wFetch(`/job/${id}`, init);   /* 400 kennt nur ein älterer Worker: er liest die Kopfzeile nicht */
+}
+/* Beim Öffnen der App und beim Antippen des Eingabefelds schon verbinden (Adresse, Verschlüsselung, Vorabfrage, Worker und Speicher wecken):
+   die Frage geht dann ohne Anlauf raus */
 let warmAt = 0;
-export function warm() {
-  if (!workerOn() || Date.now() - warmAt < 45000) return;
+export function warm(neu) {
+  if (!workerOn() || (!neu && Date.now() - warmAt < 45000)) return;
   warmAt = Date.now();
-  wFetch(bgOn() ? "/sync?since=9000000000000000&dev=x" : "/health", { cache: "no-store" }).catch(() => { warmAt = 0; });
+  if (!bgOn()) { wFetch("/health", { cache: "no-store" }).catch(() => { warmAt = 0; }); return; }
+  if (fest()) { startJob("wach", { method: "POST" }).catch(() => { warmAt = 0; }); return; }
+  const url = wUrl();
+  wFetch("/health", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j?.v >= 2) { store.set("yun.wv", `2 ${url}`); warm(true); } else return wFetch("/sync?since=9000000000000000&dev=x", { cache: "no-store" }); }).catch(() => { warmAt = 0; });
 }
 
 /* OpenRouter-Pfad (z. B. "chat/completions") über den Worker */

@@ -97,6 +97,13 @@ try {
   /* Fehler von OpenRouter */
   const e = await readJob(await fetch(base + "/job/j4", { method: "POST", headers: H, body: JSON.stringify({ model: "kaputt", messages: [] }) }));
   ok(e.end?.state === "error" && e.end.status === 402 && e.end.error === "kein Guthaben", "Auftrag: Fehler von OpenRouter mit Status und Text");
+  /* Feste Adresse (Fassung 2) */
+  const w0 = await fetch(base + "/job", { method: "POST", headers: { ...H, "x-yun-job": "wach" } });
+  ok(w0.ok && (await w0.json()).ok === true && (await fetch(base + "/job/wach", { headers: H })).status !== 404, "feste Adresse: Aufwecken ohne Auftrag");
+  const f6 = await readJob(await fetch(base + "/job", { method: "POST", headers: { ...H, "x-yun-job": "j6" }, body: JSON.stringify({ model: "x", messages: [] }) }));
+  ok(f6.end?.state === "done" && (await readJob(await fetch(base + "/job/j6", { headers: H }))).lines.length === f6.lines.length, "feste Adresse: Auftrag startet und liegt unter seiner Nummer");
+  ok((await fetch(base + "/job", { method: "POST", headers: H, body: "{}" })).status === 400, "feste Adresse ohne Nummer: 400");
+  ok((await (await fetch(base + "/health", { headers: H })).json()).v === 2, "Fassung 2 gemeldet");
   /* Abbrechen */
   const s5 = await fetch(base + "/job/j2", { method: "POST", headers: H, body: JSON.stringify({ model: "x", messages: [] }) });
   await readJob(s5, 2);

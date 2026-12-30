@@ -1,8 +1,8 @@
 /* Yǔs Figur: ein kleines 3D-Wesen, live berechnet (WebGL, ohne Bilder und ohne Bibliothek).
-   Fünf Entwürfe in einem Bauplan, je Figur wird nur ihr eigener Teil übersetzt.
+   Sechs Entwürfe in einem Bauplan, je Figur wird nur ihr eigener Teil übersetzt.
    createWesen(canvas, { art, still }) → { enter, mood, look, poke, stop, start, destroy, ok }
    mood: "ruhe" schaut sich um, "arbeit" bewegt sich in der eigenen Art, "froh" hüpft einmal. */
-export const ARTEN = ["tropfen", "zeichen", "drache", "schirm", "koi"];
+export const ARTEN = ["tropfen", "zeichen", "drache", "schirm", "koi", "laterne"];
 
 const FORMEN = {
   /* Tropfen: runder Bauch, die Spitze biegt sich im Wind */
@@ -109,6 +109,28 @@ vec3 farbe(vec3 p,vec3 n){
   return c;
 }
 vec4 augen(vec2 p){ return vec4(abs(p.x-zug(p.y))-.205,p.y-.52,.05,.06); }`,
+  /* Laterne: Papier über Bambusringen, das Licht darin wird beim Arbeiten heller, die Quaste schwingt nach */
+  laterne: `
+float form(vec3 p){
+  p.y-=.04; float y=p.y;
+  float b=length(vec3(p.x,p.y*.98,p.z))-.61+.013*cos(y*44.);
+  b=-smin(-b,-(abs(y)-.50),.10);
+  float r=length(p.xz), k=max(r-.25,abs(abs(y)-.545)-.045)-.012;
+  vec2 h=vec2(length(p.xy-vec2(0,.60))-.17,p.z); k=min(k,max(length(h)-.026,-(y-.58)));
+  float s=.07*sin(uT*1.7)+uW*.05*sin(uT*5.), q=clamp((-.60-y)/.36,0.,1.); vec3 f=p; f.x-=s*q*q*1.6;
+  k=min(k,kap(f,vec3(0,-.60,0),vec3(0,-.70,0),.030));
+  float a=atan(f.x,f.z), w=max(length(f.xz)-(.045+.05*q)-.007*sin(a*9.),abs(y+.83)-.11)*.8; k=min(k,w-.008);
+  gold=step(k,b); return min(b,k);
+}
+vec3 farbe(vec3 p,vec3 n){
+  float y=p.y-.04;
+  if(gold>.5) return y<-.64?vec3(.80,.30,.24):vec3(.25,.18,.19);
+  float l=1.-smoothstep(.0,.62,length(vec2(p.x*.9,y+.12)));
+  vec3 c=mix(vec3(.93,.66,.42),vec3(1.,.93,.76),l*.75+.25*smoothstep(-.5,.5,n.y));
+  c*=1.-.10*smoothstep(.55,1.,cos(y*44.));
+  glut=.42+.16*sin(uT*2.2)*uW+.30*uW; return c;
+}
+vec4 augen(vec2 p){ return vec4(abs(p.x)-.185,p.y-.06,.055,.074); }`,
 };
 
 const VERT = "attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}";
@@ -237,6 +259,7 @@ export const SYMBOL = {
   drache: '<g class="fig"><path class="l horn" d="M9 7.7L7.2 3M8.1 5.3L5.2 5.1M15 7.7L16.8 3M15.9 5.3L18.8 5.1"/><path class="bodyo" d="M12 7.2C16 7.2 18.3 9.5 18.3 12.6C18.3 16.2 15.7 20.6 12 20.6S5.7 16.2 5.7 12.6C5.7 9.5 8 7.2 12 7.2Z"/><path class="a" d="M9.4 12V13M14.6 12V13M11 17.2H11.010M13 17.2H13.010"/></g>',
   schirm: '<g class="fig"><path class="l" d="M12 3V4.5M12 13V18.7A2.1 2.1 0 0 0 16.2 18.7"/><path class="bodyo" d="M3.3 13.4C3.3 8.3 7.2 4.5 12 4.5S20.7 8.3 20.7 13.4C19.3 12.2 17.3 12.2 15.9 13.4C14.5 12.2 9.5 12.2 8.1 13.4C6.7 12.2 4.7 12.2 3.3 13.4Z"/><path class="a" d="M9.8 8.9V9.7M14.2 8.9V9.7"/></g>',
   koi: '<g class="fig"><path class="bodyo" d="M12 2.8C15.4 2.8 17 5.3 17 8.1C17 11.7 14.9 14.3 13.4 16.7L17.2 19.9C17.9 20.6 17.3 21.4 16.4 21.2L12 19.9L7.6 21.2C6.7 21.4 6.1 20.6 6.8 19.9L10.6 16.7C9.1 14.3 7 11.7 7 8.1C7 5.3 8.6 2.8 12 2.8Z"/><path class="l" d="M17.2 9.6L20.3 12.4M6.8 9.6L3.7 12.4"/><path class="a" d="M9.9 7V7.8M14.1 7V7.8"/></g>',
+  laterne: '<g class="fig"><path class="l" d="M12 2.6V4.6M9.3 4.6H14.7M9.3 17.4H14.7M12 17.4V21.4"/><path class="bodyo" d="M9.3 4.6H14.7C17.6 5.9 19 8.3 19 11S17.6 16.1 14.7 17.4H9.3C6.4 16.1 5 13.7 5 11S6.4 5.9 9.3 4.6Z"/><path class="a" d="M9.7 10.6V11.5M14.3 10.6V11.5"/></g>',
 };
 /* Bewegung der Teile beim Antippen: Auswahl → [Bilder, Optionen] */
 export const SYMBOL_BEWEGUNG = {
@@ -245,4 +268,5 @@ export const SYMBOL_BEWEGUNG = {
   drache: { ".fig": [[{ transform: "rotate(0)" }, { transform: "rotate(-13deg)", offset: .25 }, { transform: "rotate(10deg)", offset: .55 }, { transform: "rotate(-4deg)", offset: .8 }, { transform: "none" }], { duration: 620 }] },
   schirm: { ".fig": [[{ transform: "scale(.42,1.12)" }, { transform: "scale(1.12,.94)", offset: .5 }, { transform: "scale(.97,1.02)", offset: .75 }, { transform: "none" }], { duration: 480 }] },
   koi: { ".fig": [[{ transform: "translateY(4px) rotate(-16deg)" }, { transform: "translateY(-2px) rotate(14deg)", offset: .35 }, { transform: "translateY(0) rotate(-7deg)", offset: .65 }, { transform: "none" }], { duration: 640 }] },
+  laterne: { ".fig": [[{ transform: "rotate(0)" }, { transform: "rotate(12deg)", offset: .22 }, { transform: "rotate(-9deg)", offset: .5 }, { transform: "rotate(4deg)", offset: .76 }, { transform: "none" }], { duration: 680 }] },
 };

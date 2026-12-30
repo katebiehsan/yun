@@ -16,6 +16,7 @@ import { keepTexts, saveText, loadText } from "./eingabe.js";
 import { recs, reading, ocr, renderFiles, adoptFiles, showSent } from "./anhaenge.js";
 import { projects } from "./dienste.js";
 import { isWide, openSide } from "./breit.js";
+import { logoLauf } from "./logo.js";
 import { leiste, startAuswahl, startSelect, toggleSel, filterMenu, paintSel, resetLeiste, askDelete } from "./auswahl.js";
 
 /* Alles, was Chats liest oder schreibt, wartet auf "ready" */
@@ -308,7 +309,7 @@ export async function dropUnused(ids) {
 export const isDrawer = () => document.body.classList.contains("drawer-open");
 export function setDrawer(on) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
-  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); } else resetLeiste();
+  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); logoLauf(); } else resetLeiste();
 }
 /* Tempo beim Loslassen: gezählt werden die letzten 100 ms. Über die ganze Geste gemittelt ging ein langsamer Anfang mit
    schnellem Schluss nicht als Schnipsen durch. */

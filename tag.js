@@ -1,10 +1,10 @@
-/* Tag-Tab: der persönliche Bereich. Heute (laufender Termin, nächste Frist, Woche), Notizen und To-dos, Fitness mit 60-Sekunden-Timer.
+/* Tag-Tab: der persönliche Bereich. Woche als Tagesschalter mit den Einträgen des Tags, die nächsten Fristen, Notizen und To-dos, Fitness mit 60-Sekunden-Timer.
    Termine und Fristen kommen aus dem Kalender, fällige Karten aus der Kartei. Notizen und Fitness liegen nur auf diesem Gerät (kv „tag“),
    ohne Abgleich: Quicknote und Second Brain werden nicht mehr gebraucht, Yún ist der eine Ort. */
 import { getKv, setKv } from "./db.js";
-import { el, row, heading, icon, toast } from "./ui.js";
+import { el, row, heading, icon, toast, closePage } from "./ui.js";
 import { swipeRows, closeSwipe } from "./wischen.js";
-import { key, parse, todayKey, relShort, minutesText, dayLong, WD } from "./kalender.js";
+import { key, parse, todayKey, toMin, relShort, minutesText, dayLong, WD } from "./kalender.js";
 import { createLeiste, ankommen, wann, zeigeNotizen } from "./leiste.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
@@ -25,9 +25,7 @@ const SAETZE = 3; // höchste Satzzahl im PLAN; wie viele gelten, steht je Übun
 const OBEN = 7; // so viele Notizen stehen offen, der Rest klappt auf
 
 /* Timer: läuft über eine Endzeit, damit er nach dem Wegwischen und Zurückkommen richtig weiterzählt */
-let timer = null;
-/* Antippbare Abschnittsüberschrift, gleich groß wie Notizen und Fitness */
-const weekHead = (text, onclick) => el("button.u-label.u-weeklink", { type: "button", onclick }, el("span", { text }), el("span", { html: icon("chevron-right") }));
+let timer = null, uhr = 0;   /* die Uhr tickt nur, solange eine Pause läuft */
 function beep() {
   try {
     const C = window.AudioContext || window.webkitAudioContext, ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
@@ -36,18 +34,20 @@ function beep() {
   } catch {}
   try { navigator.vibrate?.([200, 100, 200]); } catch {}
 }
-export function startTimer() { timer = { end: Date.now() + TIMER_S * 1000 }; tick(); }
+export function startTimer() { timer = { end: Date.now() + TIMER_S * 1000 }; uhr ||= setInterval(tick, 250); tick(); }
 export function stopTimer() { timer = null; tick(); }
 function tick() {
   const left = timer ? Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)) : 0;
   if (timer && left === 0) { timer = null; beep(); }
+  if (!timer) { clearInterval(uhr); uhr = 0; }
   for (const b of document.querySelectorAll(".tg-timer")) paintTimer(b);
   for (const b of document.querySelectorAll(".tg-card")) paintFit(b);
 }
-/* Fitness-Karte: die Pause läuft als feine Linie ab, darunter steht sonst die nächste Übung */
+/* Fitness-Karte: in der Pause füllt sich der Knopf wieder auf; daneben steht die Restzeit, sonst die nächste Übung */
 function paintFit(b) {
-  const ms = timer ? Math.max(0, timer.end - Date.now()) : 0;
-  b.querySelector(".tg-line i").style.transform = `scaleX(${ms / 1000 / TIMER_S})`;
+  const ms = timer ? Math.max(0, timer.end - Date.now()) : 0, go = b.querySelector(".tg-go");
+  go.classList.toggle("pause", !!timer);
+  go.lastElementChild.style.transform = `scaleX(${timer ? 1 - ms / 1000 / TIMER_S : 0})`;
   const p = b.querySelector(".tg-rest");
   p.textContent = timer ? `Kurz atmen · ${Math.ceil(ms / 1000)} s` : p.dataset.next;
   p.disabled = !timer;
@@ -59,68 +59,79 @@ function paintTimer(b) {
   b.style.setProperty("--p", timer ? String(1 - left / TIMER_S) : "0");
   b.classList.toggle("on", !!timer);
 }
-setInterval(() => { if (timer || document.querySelector(".tg-timer.on")) tick(); }, 250);
 
 /* app: { kal, kartei, mods() → [id], refresh() } */
 export function createTag(app) {
   const { kal, kartei } = app;
-  let data = null, loading = null, busy = 0, peek = null, alle = false;
+  let data = null, loading = null, busy = 0, alle = false;
   const load = () => (loading ||= getKv("tag").catch(() => null).then((v) => (data = { todos: [], fit: {}, ...(v || {}) })));
   const save = () => setKv("tag", data);
   const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
-  let statusNode = null, drawn = "";
-  const stand = () => { const up = kal.upcoming(), f = up[0]; return [todayKey(), up.length, f?.id, f && relShort(f.datum, f.zeit), kartei.dueAll(app.mods()), !!kal.status()].join("|"); };
-  function statusSec() {
-    const st = kal.status();
-    if (!st) return null;
-    if (st.cur) {
-      const t = st.cur.title, after = st.next ? `danach ${st.next.title} um ${st.next.start}` : "danach frei";
-      const title = el("div.u-st", { role: "progressbar", "aria-valuenow": String(Math.round(st.part * 100)), "aria-label": t },
-        el("span", { text: t }), el("span.u-fill", { "aria-hidden": "true", text: t, style: `clip-path:inset(0 ${(100 - st.part * 100).toFixed(1)}% 0 0)` }));
-      return el("section.u-sec", {}, title, el("p.u-sub", { text: `noch ${minutesText(st.left)} · ${after}` }));
-    }
-    return el("section.u-sec", {}, el("div.u-st.dim", {}, el("span", { text: st.next.title })), el("p.u-sub", { text: `um ${st.next.start} · in ${minutesText(st.wait)}` }));
-  }
+  let drawn = "", jetztNeu = null;
+  const stand = () => { const up = kal.upcoming(), f = up[0]; return [todayKey(), up.length, f?.id, f && relShort(f.datum, f.zeit), kartei.dueAll(app.mods()), kal.status()?.cur?.id, kal.status()?.next?.id].join("|"); };
 
-  function fristSec() {
-    const up = kal.upcoming();
-    if (!up.length) return el("section.u-sec", {}, weekHead("Fristen", () => kal.openFristen()), el("p.u-sub", { text: "Keine offenen Fristen." }));
-    const f = up[0], same = up.filter((x) => x.datum === f.datum).length - 1, soon = parse(f.datum) - parse(todayKey()) <= 2 * 864e5;
-    return el("section.u-sec", {},
-      weekHead("Fristen", () => kal.openFristen()),
-      el("button.u-fr", { type: "button", onclick: () => kal.openFrist(f.id) },
-        el("b", { text: kal.fristTitle(f) }), el("small", {}, el(`span${soon ? ".soon" : ""}`, { text: relShort(f.datum, f.zeit) }), same > 0 ? ` · +${same}` : "")));
+  /* ---------- Woche und Tagesplan: die Woche ist der Schalter, darunter stehen immer die Einträge des gewählten Tags (erst einmal heute) ---------- */
+  let wahl = null;   /* null = heute */
+  const runder = (name, label, onclick) => el("button.tg-kn", { type: "button", "aria-label": label, html: icon(name), onclick });
+  function zeile({ cls = "", von, bis, titel, sub, part, onclick }) {
+    return el(`button.tg-ev${cls}`, { type: "button", onclick },
+      el("span.tg-zt", {}, el("b", { text: von }), bis ? el("small", { text: bis }) : ""), el("i.tg-st"),
+      el("span.tg-tx", {}, el("strong", { text: titel }), sub ? el("small", { text: sub }) : "", part === undefined ? "" : el("span.tg-lauf", { role: "progressbar", "aria-valuenow": String(Math.round(part * 100)), "aria-label": titel }, el("i", { style: `transform:scaleX(${part.toFixed(3)})` }))));
   }
-
-  function weekSec() {
+  const back = () => closePage();
+  function planZeilen(k) {
+    const heute = k === todayKey(), st = heute ? kal.status() : null, jetzt = new Date().toTimeString().slice(0, 5);
+    const ev = kal.day(k).map((e) => {
+      const cur = st?.cur?.id === e.id, next = st?.next?.id === e.id, vorbei = heute && !e.allDay && !cur && (e.end || e.start) <= jetzt;
+      const wann = cur ? `noch ${minutesText(st.left)}` : next ? `in ${minutesText(toMin(e.start) - toMin(jetzt))}` : "";
+      return zeile({ cls: `${e.cal === "privat" ? ".p" : ""}${cur ? ".jetzt" : ""}${vorbei ? ".vorbei" : ""}`, von: e.allDay ? "Tag" : e.start, bis: e.allDay ? "" : e.end, titel: e.title, sub: [wann, e.loc].filter(Boolean).join(" · "), part: cur ? st.part : undefined, onclick: () => kal.openEvent(e.id, e.date, back) });
+    });
+    const fr = kal.fristen().filter((f) => f.datum === k).map((f) => zeile({ cls: ".f", von: f.zeit || "Tag", titel: kal.fristTitle(f), sub: "Frist", onclick: () => kal.openFrist(f.id, back) }));
+    return ev.length + fr.length ? [...ev, ...fr] : [el("p.tg-empty", { text: "Nichts geplant." })];
+  }
+  function wocheSec() {
     const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    const t = todayKey();
-    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
-    /* Antippen zeigt darunter, was an dem Tag steht; nochmal antippen schließt */
-    const box = el("div.tg-peek"), buttons = [];
-    const paint = () => {
-      for (const n of buttons) n.setAttribute("aria-expanded", String(n.dataset.k === peek));
-      box.replaceChildren(...(peek ? [el("p.u-label", { text: dayLong(peek) }), ...kal.peek(peek)] : []));
+    const t = todayKey(), days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; }), keys = days.map(key);
+    if (wahl && !keys.includes(wahl)) wahl = null;
+    const titel = el("h2.tg-dat"), liste = el("div.tg-plan"), pille = el("i.tg-wahl", { "aria-hidden": "true" }), buttons = [];
+    const gewaehlt = () => wahl || t;
+    const malen = () => {
+      const k = gewaehlt(), i = keys.indexOf(k);
+      for (const n of buttons) n.setAttribute("aria-pressed", String(n.dataset.k === k));
+      pille.style.setProperty("--i", String(i));
+      titel.textContent = k === t ? `Heute, ${dayLong(k).split(", ")[1]}` : dayLong(k);
+      liste.replaceChildren(...planZeilen(k));
     };
     const pick = (k) => {
-      peek = peek === k ? null : k; paint(); tick8();
-      if (peek && !calm()) box.animate({ opacity: [0, 1], transform: ["translateY(-4px)", "none"] }, ENTER);
+      const vor = keys.indexOf(gewaehlt()); wahl = k === t || k === wahl ? null : k; malen(); tick8();
+      const dir = Math.sign(keys.indexOf(gewaehlt()) - vor);   /* die Einträge kommen aus der Richtung, in die du gehst */
+      if (dir && !calm()) for (const n of [titel, liste]) n.animate({ opacity: [0, 1], transform: [`translateX(${dir * 14}px)`, "none"] }, ENTER);
     };
-    const sec = el("section.u-sec", {},
-      weekHead("Diese Woche", () => kal.openMonth()),
-      el("div.u-week", {}, ...days.map((d) => {
-        const k = key(d), ev = kal.day(k), fr = kal.fristen().filter((f) => f.datum === k).length, n = ev.length + fr, st = k === t ? "now" : k < t ? "past" : "next";
-        /* Punkt wächst mit den Terminen (höchstens 3 Stufen), weißer Punkt = Frist; Privates hat daneben einen eigenen */
-        const pv = ev.filter((e) => e.cal === "privat").length, uni = ev.length - pv, max = pv && uni ? 2 : 3;
-        const mark = el("i", {}, uni ? el(`u.n${Math.min(uni, max)}`) : "", pv ? el(`u.n${Math.min(pv, max)}.p`) : "", fr ? el("u.f") : "");
-        const b = el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => pick(k) },
-          el("small", { text: k === t ? "Heute" : WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), mark);
-        buttons.push(b);
-        return b;
-      })), box);
-    paint();
-    return sec;
+    const woche = el("div.u-week", {}, pille, ...days.map((d) => {
+      const k = key(d), ev = kal.day(k), fr = kal.fristen().filter((f) => f.datum === k).length, n = ev.length + fr, st = k === t ? "now" : k < t ? "past" : "next";
+      /* Punkt wächst mit den Terminen (höchstens 3 Stufen), weißer Punkt = Frist; Privates hat daneben einen eigenen */
+      const pv = ev.filter((e) => e.cal === "privat").length, uni = ev.length - pv, max = pv && uni ? 2 : 3;
+      const mark = el("i", {}, uni ? el(`u.n${Math.min(uni, max)}`) : "", pv ? el(`u.n${Math.min(pv, max)}.p`) : "", fr ? el("u.f") : "");
+      const b = el(`button.u-day.${st}`, { type: "button", "data-k": k, "aria-label": `${WD[d.getDay()]} ${d.getDate()}., ${plural(n, "Eintrag", "Einträge")}`, onclick: () => pick(k) },
+        el("small", { text: WD[d.getDay()] }), el("b", { text: String(d.getDate()) }), mark);
+      buttons.push(b);
+      return b;
+    }));
+    malen();
+    jetztNeu = () => { if (gewaehlt() === t) liste.replaceChildren(...planZeilen(t)); };
+    return el("section.u-sec.tg-woche", {}, woche,
+      el("div.tg-kopf", {}, titel, runder("calendar", "Monat öffnen", () => kal.openMonth(parse(gewaehlt()))), runder("add", "Neuer Termin", () => kal.openEvent(null, gewaehlt(), back))), liste);
+  }
+
+  /* Die zwei nächsten Fristen, was heute fällig ist zuerst; alle hinter dem Kopf */
+  function fristSec() {
+    const up = kal.upcoming(), kopf = el("button.tg-kopf.tg-link", { type: "button", onclick: () => kal.openFristen() }, el("h2", { text: "Fristen" }), up.length > 2 ? el("small", { text: `${up.length} offen` }) : "", el("span", { html: icon("chevron-right") }));
+    if (!up.length) return el("section.u-sec", {}, kopf, el("p.tg-empty", { text: "Keine offenen Fristen." }));
+    return el("section.u-sec", {}, kopf, ...up.slice(0, 2).map((f) => {
+      const bald = parse(f.datum) - parse(todayKey()) <= 2 * 864e5;
+      return el(`button.tg-fr${bald ? ".bald" : ""}`, { type: "button", onclick: () => kal.openFrist(f.id) }, el("span", { html: icon("flag") }), el("strong", { text: kal.fristTitle(f) }), el("small", { text: relShort(f.datum, f.zeit) }));
+    }));
   }
 
   /* Haken setzen: nur die Zeile ändert sich, die Ansicht wird nicht neu gezeichnet */
@@ -180,6 +191,7 @@ export function createTag(app) {
   function cut(list) {
     const rows = [...list.querySelectorAll(".tg-todo")], more = list.parentElement.querySelector(".tg-mehr");
     rows.forEach((r, i) => { r.hidden = !alle && i >= OBEN; });
+    const zahl = list.parentElement.previousElementSibling?.querySelector("small"); if (zahl) zahl.textContent = rows.length || "";
     more.hidden = rows.length <= OBEN;
     more.querySelector("strong").textContent = alle ? "Weniger" : `${rows.length - OBEN} weitere`;
     more.setAttribute("aria-expanded", String(alle));
@@ -212,7 +224,9 @@ export function createTag(app) {
     } });
     const box = el("div.seg.tg-notes", {}, list, more);
     cut(list);
-    return [heading("Notizen"), box];
+    const kopf = heading("Notizen"), offen = data.todos.filter((x) => !x.done).length;
+    if (offen) kopf.append(el("small", { text: String(offen) }));
+    return [kopf, box];
   }
 
   /* ---------- Schreibleiste ---------- */
@@ -246,12 +260,13 @@ export function createTag(app) {
     let s = sessionToday();
     const head = el("button.tg-fit", { type: "button", onclick: () => { data.fitOpen = !data.fitOpen; save(); setOpen(); } });
     head.innerHTML = `<span><strong></strong><small></small></span><span class="tg-n"></span>${icon("chevron-right", "go")}`;
-    const dots = el("button.tg-dots", { type: "button", "aria-label": "Letzten Satz zurücknehmen", onclick: () => back() });
+    const dots = el("button.tg-dots", { type: "button", "aria-label": "Letzten Satz zurücknehmen", onclick: () => zurueck() });
     for (let n = 0; n < SAETZE; n++) dots.append(el("i"));
-    const go = el("button.tg-go", { type: "button", onclick: () => satz() });
-    const act = el("div.tg-act", {}, dots, go);
+    const goTxt = el("span"), go = el("button.tg-go", { type: "button", onclick: () => satz() }, goTxt, el("i"));
     const rest = el("button.tg-rest", { type: "button", onclick: () => stopTimer() });
-    const card = el("div.tg-card", {}, head, act, el("div.tg-line", {}, el("i")), rest);
+    const act = el("div.tg-act", {}, dots, rest);
+    const weit = el("div.tg-weit", { "aria-hidden": "true" }, el("i"));   /* wie weit die ganze Einheit ist */
+    const card = el("div.tg-card", {}, weit, head, act, go);
     let hold = 0;
     /* die erste offene Übung ist dran; ihre Sätze liegen in data.fit[heute].c */
     const dran = () => PLAN[s].ex.findIndex((_, i) => !data.fit[k].d.includes(i));
@@ -269,7 +284,7 @@ export function createTag(app) {
         if (!calm()) head.firstElementChild.animate({ opacity: [0, 1], transform: ["translateY(.5rem)", "none"] }, { duration: 220, easing: "cubic-bezier(.23,1,.32,1)" });
       }, 400);
     };
-    const back = () => {
+    const zurueck = () => {
       const i = dran(), n = saetze(i);
       if (hold || i < 0 || !n) return;
       data.fit[k].c = { i, n: n - 1 }; save(); stopTimer(); zeigen();
@@ -280,10 +295,12 @@ export function createTag(app) {
       head.querySelector("small").textContent = i < 0 ? `${plan.name} ist fertig` : plan.ex[i][1];
       head.querySelector(".tg-n").textContent = `${i < 0 ? done : done + 1} von ${plan.ex.length}`;
       [...dots.children].forEach((e, x) => { e.classList.toggle("on", x < n); e.hidden = i >= 0 && x >= plan.ex[i][2]; });
-      go.textContent = i >= 0 && plan.ex[i][2] === 1 ? "Erledigt" : `Satz ${n + 1} erledigt`;
+      dots.hidden = i >= 0 && plan.ex[i][2] === 1;   /* eine einzelne Runde braucht keine Punkte */
+      weit.firstElementChild.style.transform = `scaleX(${done / plan.ex.length})`;
+      goTxt.textContent = i >= 0 && plan.ex[i][2] === 1 ? "Erledigt" : `Satz ${n + 1} erledigt`;
       const next = plan.ex.find((_, x) => x > i && !data.fit[k].d.includes(x));
       rest.dataset.next = i >= 0 && next ? `Danach: ${next[0]}` : "";
-      act.hidden = i < 0;
+      act.hidden = go.hidden = i < 0;
       paintFit(card);
     };
     const inner = el("div.tg-fold-in"), fold = el("div.tg-fold", {}, inner);
@@ -320,12 +337,10 @@ export function createTag(app) {
     await Promise.all([kal.ready, kartei.ready, load()]);
     const ids = app.mods(), due = kartei.dueAll(ids);
     drawn = stand();
-    statusNode = statusSec();
     return [
-      statusNode,
+      wocheSec(),
       fristSec(),
-      due ? el("section.u-sec", {}, el("button.u-big", { type: "button", onclick: () => kartei.practice(ids, "due") }, `Fällige Karten üben · ${due}`)) : null,
-      weekSec(),
+      due ? el("section.u-sec.tg-ueben", {}, el("button.u-big", { type: "button", onclick: () => kartei.practice(ids, "due") }, `Fällige Karten üben · ${due}`)) : null,
       ...notesSec(),
       ...fitSec(),
     ].filter((n) => n && !(n.tagName === "P" && !n.textContent));
@@ -337,8 +352,7 @@ export function createTag(app) {
   function tickView() {
     if (document.querySelector("#vBody .swa")) return;
     if (stand() !== drawn) return app.refresh();
-    const next = statusNode && statusSec();
-    if (next) { statusNode.replaceWith(next); statusNode = next; }
+    jetztNeu?.();
   }
   /* Für Archiv, Papierkorb und Backup (Einstellungen) */
   return {

@@ -1,7 +1,7 @@
-/* Keine eigenen Kopfzeilen außer Content-Type: der Worker erlaubt im Browser nur authorization und content-type.
+/* Keine eigenen Kopfzeilen außer Content-Type: der Worker erlaubt im Browser nur authorization, content-type und x-yun-job (startJob in worker.js).
    OpenRouter: eine Anfrage mit Streaming (SSE), direkt oder über den eigenen Worker (worker.js).
    askBg: dieselbe Anfrage als Hintergrund-Auftrag beim Worker; läuft weiter, wenn die App schläft. */
-import { orFetch, wFetch } from "./worker.js";
+import { orFetch, wFetch, startJob } from "./worker.js";
 
 /* Gemeinsam für Streaming und Einzelantwort: Anfrage, Netzfehler und Fehlertexte stehen nur hier */
 const WHY = { 401: "Schlüssel ungültig oder gelöscht.", 402: "Guthaben reicht nicht. Bei OpenRouter aufladen.", 429: "Zu viele Anfragen. Kurz warten.", 400: "Anfrage abgelehnt." };
@@ -110,7 +110,7 @@ async function followJob(id, onChunk, signal, start, from = 0) {
       if (signal?.aborted) throw new DOMException("Abgebrochen", "AbortError");
       let r;
       try {
-        r = start ? await wFetch(`/job/${id}`, { ...start, signal }) : await wFetch(`/job/${id}?from=${n}`, { signal, cache: "no-store" });
+        r = start ? await startJob(id, { ...start, signal }) : await wFetch(`/job/${id}?from=${n}`, { signal, cache: "no-store" });
         start = null;
       } catch (e) {
         if (e?.name === "AbortError") throw e;

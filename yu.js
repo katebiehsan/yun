@@ -8,12 +8,13 @@ import { MODELS, SHOWN, params } from "./models.js";
 import { planLesen, planText, wannText, nameAus, ALLE, WERK } from "./plan.js";
 import { render } from "./markdown.js";
 import { copyText } from "./artifacts.js";
-import { spinner } from "./think3d.js";
+import { denkt } from "./denken.js";
+import { arbeitet } from "./logo.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"]];
+const FIGUREN = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
 const BEISPIELE = ["Jeden Morgen um 7 die KI-Nachrichten", "Freitags neue Fördermittel für Gastronomie", "Vergleiche drei Kassensysteme"];
 const TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], ct = (usd) => (usd >= 1 ? `${usd.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $` : `${(usd * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ct`);
 const neuId = () => `y${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -78,7 +79,7 @@ export function createYu(app) {
   }
 
   /* ---------- Daten ---------- */
-  function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); }
+  function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); arbeitet("yu", laeuft() > 0); }
   async function hole() {
     try {
       const vorher = new Map(stand.agenten.map((a) => [a.id, a.neu]));
@@ -222,7 +223,7 @@ export function createYu(app) {
       kopf.textContent = [planText(d.plan), d.an === false ? "pausiert" : d.next && !an ? `nächstes Mal ${wannText(d.next)}` : "", d.geprueft && d.geprueft !== d.last?.ts ? `zuletzt geprüft ${wannText(d.geprueft)}` : ""].filter(Boolean).join(" · ");
       const teile = daten ? daten.runden.map(runde) : [];
       if (!teile.length) teile.push(el("div.yu-du", { text: d.auftrag })); else if (daten.runden[0].rolle !== "du") teile.unshift(el("div.yu-du", { text: d.auftrag }));
-      if (an) teile.push(el("div.yu-an", {}, el("span.thinking", { html: `${spinner()}<span>${d.state === "wartet" ? "Startet" : "Arbeitet"}</span>` }), el("button", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
+      if (an) teile.push(el("div.yu-an", {}, el("span.thinking", { html: `${denkt()}<span>${d.state === "wartet" ? "Startet" : "Arbeitet"}</span>` }), el("button", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
       faden.replaceChildren(...teile);
       form.hidden = !!an;
       if (unten) requestAnimationFrame(() => { const s = $("psheet"); s.scrollTo({ top: s.scrollHeight, behavior: calm() ? "auto" : "smooth" }); });

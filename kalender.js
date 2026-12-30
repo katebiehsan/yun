@@ -187,16 +187,6 @@ export function createKalender(app) {
     ], { back: opts.back });
   }
 
-  /* Tag-Tab: was an einem Tag der Wochenleiste steht, direkt darunter */
-  function peek(k) {
-    const back = () => closePage();
-    const rows = [...fristen.filter((f) => f.datum === k).map((f) => fristRow(f, back)), ...day(k).map((e) => eventRow(e, back))];
-    return [
-      rows.length ? null : foot("Nichts eingetragen."),
-      group(...rows, row({ lead: "plus", title: "Neuer Termin", cls: "act", onClick: () => openEvent(null, k, back) })),
-    ].filter(Boolean);
-  }
-
   /* ---------- Tag ---------- */
   function openDay(k, back) {
     const d = parse(k), evs = day(k), fr = fristen.filter((f) => f.datum === k), isl = islamic(d);
@@ -366,7 +356,7 @@ export function createKalender(app) {
 
   return {
     ready, day, status, upcoming, fristTitle, termine: () => termine, fristen: () => fristen,
-    openMonth, openDay, peek, openEvent, openFristen, openFrist, tools, importSB, add, undoAdd, insert,
+    openMonth, openDay, openEvent, openFristen, openFrist, tools, importSB, add, undoAdd, insert,
     exportData: () => ({ termine, fristen }),
   };
 }

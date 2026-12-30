@@ -4,7 +4,8 @@
       Löschmarke stehen, damit andere Geräte sie auch löschen.
    2b. Daten (/data): Projekte, Artefakte, Skills, Kartei, Kalender und Fristen als einzelne Einträge (Bereich k, id).
       Gelöschtes bleibt als Löschmarke stehen. Dateien gehen nie hierher, sie bleiben auf dem Gerät.
-   3. Hintergrund-Antwort (/job/:id): der Auftrag holt die Antwort von OpenRouter und speichert sie Stück für Stück.
+   3. Hintergrund-Antwort (/job/:id, beim Start auch /job mit der Kopfzeile x-yun-job: bei fester Adresse merkt sich der Browser
+      die Vorabfrage (CORS) und spart je Frage einen Weg hin und zurück): der Auftrag holt die Antwort von OpenRouter und speichert sie Stück für Stück.
       POST startet und streamt sofort mit. Reißt die Verbindung ab (App im Hintergrund), läuft der Auftrag weiter;
       GET /job/:id?from=n streamt ab Zeile n weiter. Jede Zeile ist ein unverändertes OpenRouter-Stück (JSON),
       die letzte Zeile ist {"yun":"end",...}.
@@ -20,12 +21,14 @@ const same = (a, b) => { // Token-Vergleich in gleicher Zeit
 };
 const cors = (req, env) => {
   const o = req.headers.get("origin") || "", ok = (env.ALLOWED_ORIGINS || "").split(",").includes(o);
-  return ok ? { "access-control-allow-origin": o, "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-max-age": "86400", "vary": "origin" } : {};
+  return ok ? { "access-control-allow-origin": o, "access-control-allow-headers": "authorization,content-type,x-yun-job", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-max-age": "86400", "vary": "origin" } : {};
 };
 /* Nur diese OpenRouter-Pfade reicht der Worker durch */
 const OR_PATHS = new Set(["chat/completions", "audio/speech", "audio/transcriptions", "embeddings", "key", "credits"]);
 const upstream = (env, path, init) => fetch(env.UPSTREAM + path, { ...init,
   headers: { authorization: `Bearer ${env.OPENROUTER_KEY}`, "x-title": "Yun", ...(init.type ? { "content-type": init.type } : {}) } });
+/* Fassung der Schnittstelle: 2 = Aufträge auch über die feste Adresse POST /job (Kopfzeile x-yun-job). Die App fragt sie über /health ab. */
+const FASSUNG = 2;
 const okId = (id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
 
 export default {
@@ -36,7 +39,7 @@ export default {
     const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
     if (!same(tok, env.YUN_TOKEN)) return json({ error: "Nicht erlaubt." }, 401, h);
     let r;
-    if (p[0] === "health") r = json({ ok: true });
+    if (p[0] === "health") r = json({ ok: true, v: FASSUNG });
     else if (p[0] === "or") r = await proxy(req, env, p.slice(1).join("/"));   // ohne Durable Object: reines Durchreichen
     else if (p[0] === "sync" || p[0] === "job" || p[0] === "data" || p[0] === "agent") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
     else r = json({ error: "Unbekannt." }, 404);
@@ -85,7 +88,7 @@ export class Yun extends DurableObject {
     const url = new URL(req.url), p = url.pathname.split("/").filter(Boolean);
     try {
       if (p[0] === "sync") return await this.sync(req, url);
-      if (p[0] === "job") return await this.job(req, url, p[1]);
+      if (p[0] === "job") return await this.job(req, url, p[1] || req.headers.get("x-yun-job"));
       if (p[0] === "data") return await this.data(req, url);
       if (p[0] === "agent") return await this.agenten.route(req, p);
       return json({ error: "Unbekannt." }, 404);
@@ -152,6 +155,7 @@ export class Yun extends DurableObject {
   /* 3. Aufträge */
   async job(req, url, id) {
     if (!okId(id)) return json({ error: "ID fehlt." }, 400);
+    if (id === "wach") return json({ ok: true });   // nur aufwecken: die nächste Frage trifft auf ein waches Objekt
     if (req.method === "POST") {
       if (!this.live.has(id) && ![...this.sql.exec("SELECT 1 FROM jobs WHERE id = ?", id)].length) this.start(id, await req.json());
       return this.stream(id, 0);
