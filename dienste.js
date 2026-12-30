@@ -23,7 +23,7 @@ import { $, input, send, memory, store, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";
 import { getKey, setSheet, needWorker, toSettings, markThink } from "./einstellungen.js";
-import { box, setInput, markHas } from "./eingabe.js";
+import { box, fit, setInput, markHas } from "./eingabe.js";
 import { jobs } from "./stream.js";
 import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFile, readInBackground } from "./anhaenge.js";
 
@@ -155,10 +155,11 @@ export function startDienste() {
   bindHold($("pBody"), ".opt[data-chat]", (b) => { cmenu.open(b.dataset.chat); return true; });
   dictation = createDictation({
     button: $("micBtn"), host: $("dict"), canvas: $("wave"), key: getKey, cents,
-    submit: () => { if (!S.busy) $("form").requestSubmit(); },
+    submit: () => $("form").requestSubmit(),   /* läuft noch eine Antwort, reiht onSubmit ein */
     onRec: (on, sending) => {
       box.classList.toggle("rec", on);
-      box.classList.toggle("sending", !!sending);
+      box.classList.toggle("sending", !!sending); box.parentElement.classList.toggle("sendet", !!sending);
+      if (!on) { box.parentElement.classList.remove("halt", "weg"); setTimeout(fit, 80); }
       $("addBtn").classList.toggle("is-x", on);
       $("addBtn").setAttribute("aria-label", on ? "Aufnahme verwerfen" : "Hinzufügen");
       if (on) send.disabled = !!sending; else syncSend();
@@ -230,5 +231,5 @@ export function startDienste() {
   const ausMitteilung = (id) => { if (typeof id !== "string") return; setDrawer(false); setSheet(false); S.tabs.show("yu"); if (id) yu.zeige(id); };
   navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data && typeof e.data === "object" && "yu" in e.data) ausMitteilung(e.data.yu); });
   const von = /^#yu-([A-Za-z0-9-]{0,40})$/.exec(location.hash); if (von) { history.replaceState(null, "", location.pathname + location.search); ausMitteilung(von[1]); }
-  startBreit({ show: (name) => S.tabs.show(name), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
+  startBreit({ show: (name) => S.tabs.show(name), zu: () => setDrawer(false), projects: { nodes: projects.listNodes, add: projects.create }, list: renderList });
 }

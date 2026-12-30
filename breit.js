@@ -58,7 +58,7 @@ function apply() {
   if (!on) setSub(false);
 }
 
-/* h: { show(tab), projects: { nodes, add }, list() → Chat-Liste neu zeichnen } */
+/* h: { show(tab), zu() → Leiste am iPhone schließen, projects: { nodes, add }, list() → Chat-Liste neu zeichnen } */
 export function startBreit(h) {
   hooks = h;
   for (const id of ["sideBtn", "subSideBtn"]) $(id).addEventListener("click", () => setSide(false));
@@ -67,7 +67,7 @@ export function startBreit(h) {
     b.addEventListener("click", () => {
       const name = b.dataset.nav;
       if (redirect(name)) return;
-      closePage(); h.show(name);
+      closePage(); h.zu(); h.show(name);
     });
   }
   $("subBack").addEventListener("click", () => setSub(false));

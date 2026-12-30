@@ -3,6 +3,7 @@
    Ein Tipp auf einen Aufgabennamen zeigt nur diese Aufgabe; die Liste aller Aufgaben liegt hinter dem Knopf oben rechts. */
 import { $, el, icon, row, group, foot, heading, openPage, closePage, pageOpen, anchorMenu, toast, askConfirm } from "./ui.js";
 import { createDictation } from "./voice.js";
+import { haltMikro } from "./halten.js";
 import { store, calm } from "./state.js";
 import { getKv, setKv } from "./db.js";
 import { workerOn, wFetch } from "./worker.js";
@@ -44,15 +45,15 @@ export function createYu(app) {
   const laden = () => (geladen ||= Promise.all([getKv("yu"), getKv("yu-verlauf")]).catch(() => []).then(([v, r]) => { if (Array.isArray(v?.agenten)) stand = v; if (Array.isArray(r)) runden = r; for (const x of blasen()) da.add(x.key); }));
   const agent = (id) => stand.agenten.find((a) => a.id === id);
 
-  /* ---------- Figur: steht fast still, nur der Blick wandert, und sie blinzelt ---------- */
-  let cv = null, wesen = null, art = store.get(FIGUR, "rund"), modul = null;
+  /* ---------- Figur: schaut sich um, blinzelt, zwinkert, hört beim Diktieren zu, sieht dem Finger nach (wesen.js) ---------- */
+  let diktat = null, cv = null, wesen = null, art = store.get(FIGUR, "rund"), modul = null;
   const buehne = $("yuFigur"), name = $("yuName");
   const holModul = () => (modul ||= import("./wesen.js"));
   async function figur(auftritt) {
     const m = await holModul();
     if (![...m.NEUE, ...m.ARTEN].includes(art)) art = "rund";
     if (!wesen) { wesen = m.createWesen(cv, { art, ruhig: true }); buehne.classList.toggle("ohne", !wesen.ok); }
-    wesen.start(); wesen.mood(laeuft() ? "arbeit" : "ruhe");
+    wesen.start(); wesen.mood(stimmung());
     if (auftritt) wesen.enter();
   }
   /* Jede Figur bekommt eine frische Zeichenfläche: ein abgegebener WebGL-Kontext kommt auf derselben nicht zurück */
@@ -63,8 +64,24 @@ export function createYu(app) {
     cv = neu;
   }
 
+  const stimmung = () => (diktat?.recording() ? "hoert" : laeuft() ? "arbeit" : "ruhe");
+  /* Sie sieht dorthin, wo du gerade tippst */
+  addEventListener("pointerdown", (e) => {
+    if (!wesen || document.body.dataset.tab !== "yu" || cv.contains(e.target)) return;
+    const r = cv.getBoundingClientRect(), eng = (v) => Math.max(-1, Math.min(1, v));
+    wesen.look(eng((e.clientX - r.left - r.width / 2) / (innerWidth * .4)), eng((r.top + r.height / 2 - e.clientY) / (innerHeight * .45)));
+  }, { passive: true, capture: true });
   const laeuft = () => stand.agenten.filter((a) => a.state !== "ruht").length;
   const ungelesen = () => stand.agenten.filter((a) => a.neu);
+
+  /* Auch das kleine Symbol in der Tableiste lebt: es blinzelt ab und zu, jedes dritte Mal zwinkert es. Nur solange du hier bist */
+  let wimpern = 0, runde = 0;
+  function blinzle() {
+    clearTimeout(wimpern); wimpern = setTimeout(blinzle, 4500 + Math.random() * 4500);
+    if (!sichtbar() || calm()) return;
+    const zu = ++runde % 3 ? [".auge", 170] : [".auge.r", 380];
+    for (const n of document.querySelectorAll(`#tabs [data-tab="yu"] ${zu[0]}`)) n.animate([{ transform: "none" }, { transform: "scaleY(.1)", offset: .35 }, { transform: "scaleY(.1)", offset: .65 }, { transform: "none" }], { duration: zu[1], easing: "ease-in-out" });
+  }
 
   /* ---------- Daten ---------- */
   function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); document.querySelector('#tabs [data-tab="yu"] .ti')?.classList.toggle("arb", laeuft() > 0); arbeitet("yu", laeuft() > 0); }
@@ -79,7 +96,7 @@ export function createYu(app) {
       if (Array.isArray(r)) runden = r;
       else if (!runden.length || kennung() !== vorher) runden = (await Promise.all(stand.agenten.map((a) => ruf(`/${a.id}`).then((d) => d.runden.map((x) => ({ ...x, agent: a.id }))).catch(() => runden.filter((x) => x.agent === a.id))))).flat().sort((a, b) => a.ts - b.ts);
       setKv("yu", stand).catch(() => {}); setKv("yu-verlauf", runden.slice(-120)).catch(() => {});
-      if (sichtbar() && ungelesen().length > neuVorher) wesen?.mood("froh"); else wesen?.mood(laeuft() ? "arbeit" : "ruhe");
+      if (sichtbar() && ungelesen().length > neuVorher) wesen?.mood("froh"); else wesen?.mood(stimmung());
     } catch (e) { fehler = e.netz && stand.agenten.length ? "" : e.message; }
     punkt(); planeTakt();
   }
@@ -165,7 +182,7 @@ export function createYu(app) {
     if (nur && !agent(nur)) nur = null;
     const alle = blasen(), l = alle.slice(-mehrAls), an = stand.agenten.filter((a) => a.state !== "ruht" && (!nur || a.id === nur));
     const a0 = nur && agent(nur), sig = JSON.stringify([nur, fehler, mehrAls, l.map((b) => [b.key, b.text.length]), stand.agenten.map((a) => [a.id, a.state, a.an, a.name, a.next, planText(a.plan), a.schritte?.length])]);
-    name.replaceChildren(el("span", { text: a0 ? a0.name : NAME }), ...(a0 ? [el("i", { html: icon("xmark") })] : [])); name.classList.toggle("eins", !!a0); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : NAME);
+    name.replaceChildren(el("span", { text: a0 ? a0.name : NAME }), ...(a0 ? [el("i", { html: icon("xmark") })] : [])); name.classList.toggle("eins", !!a0); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : `${NAME}, Aufgaben und Einstellungen`);
     ein.disabled = !!(a0 && a0.state !== "ruht"); $("yuPh").textContent = ein.disabled ? `${NAME} arbeitet gerade` : a0 ? "Rückfrage stellen" : `Nachricht an ${NAME}`; passt();
     if (sig === bild && !zu) { gelesen(); return; }
     bild = sig;
@@ -193,7 +210,7 @@ export function createYu(app) {
   const begruessung = () => [el("div.yc.yu", {}, el("div.yc-b", { text: `Hallo, ich bin ${NAME}. Gib mir eine Aufgabe, ich arbeite weiter, während du weg bist, und melde mich, sobald etwas fertig ist.` })), el("div.yc.yu.zu", {}, el("div.yc-b", { text: "Zum Beispiel:" })),
     el("div.yc-bsp", {}, ...BEISPIELE.map((t) => el("button", { type: "button", text: t, onclick: () => { ein.value = t; ein.focus({ preventScroll: true }); passt(); } })))];
   async function nodes() {
-    await laden();
+    await laden(); if (!wimpern) blinzle();
     if (!cv) flaeche();
     bild = ""; const neues = ungelesen().length > 0;
     figur(erst).then(() => { erst = false; });
@@ -208,7 +225,7 @@ export function createYu(app) {
     malen("ende"); if (!calm()) faden.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     if (id && !agent(id)) hole().then(() => { nur = agent(id) ? id : null; malen("ende"); });
   }
-  name.addEventListener("click", () => { if (nur) zeige(null); else wesen?.poke(); });
+  name.addEventListener("click", () => { if (nur) zeige(null); else mehr(); });   /* der Name führt zu Aufgaben und Einstellungen, die Figur selbst reagiert nur */
 
   /* ---------- Schreibleiste ---------- */
   const leiste = $("yuDock"), ein = $("yuInput"), hinweis = $("yuKind"), hinTxt = $("yuKindTxt"), hinBtn = $("yuKindBtn"), senden = $("yuSend");
@@ -258,18 +275,20 @@ export function createYu(app) {
     fehler = ""; stand.agenten = [{ ...a, id, state: a.sofort ? "wartet" : "ruht", next: null, neu: 0, last: null }, ...vor];
     if (document.body.dataset.tab === "yu") malen("ende");
     try { await ruf(`/${id}`, a); } catch (e) { stand.agenten = stand.agenten.filter((x) => x.id !== id); throw e; }
-    wesen?.mood("froh"); setTimeout(() => { wesen?.mood(laeuft() ? "arbeit" : "ruhe"); auffrischen(); }, 1100);
+    wesen?.mood("froh"); setTimeout(() => { wesen?.mood(stimmung()); auffrischen(); }, 1100);
     frageMitteilungen();
   }
   /* Diktat wie im Chat, mit eigener Welle in dieser Leiste; entsteht erst beim ersten Antippen */
-  let diktat = null; const mic = $("yuMic"); mic.innerHTML = $("micBtn").innerHTML;
-  const erstes = (e) => {
-    e.stopImmediatePropagation(); mic.removeEventListener("click", erstes);
-    diktat = createDictation({ button: mic, host: $("yuDict"), canvas: $("yuWave"), key: app.key, cents: app.cents, needKey: app.needKey, submit: () => leiste.requestSubmit(),
-      onRec: (on, sending) => { leiste.classList.toggle("rec", on); leiste.classList.toggle("sendet", !!sending); $("yuPlus").setAttribute("aria-label", on ? "Aufnahme verwerfen" : "Aufgabe mit Zeitplan"); },
+  const mic = $("yuMic"); mic.innerHTML = $("micBtn").innerHTML;
+  const holDiktat = () => {
+    if (diktat) return diktat;
+    mic.removeEventListener("click", erstes);
+    return diktat = createDictation({ pegel: (v) => wesen?.pegel(v), button: mic, host: $("yuDict"), canvas: $("yuWave"), key: app.key, cents: app.cents, needKey: app.needKey, submit: () => leiste.requestSubmit(),
+      onRec: (on, sending) => { leiste.classList.toggle("rec", on); leiste.classList.toggle("sendet", !!sending); if (sending) $("yuPh").textContent = "Wird transkribiert …"; if (!on) { leiste.classList.remove("halt", "weg"); malen(); } wesen?.mood(on && !sending ? "hoert" : laeuft() ? "arbeit" : "ruhe"); $("yuPlus").setAttribute("aria-label", on ? "Aufnahme verwerfen" : "Aufgabe mit Zeitplan"); },
       insert: (t) => { ein.value = ein.value.trim() ? `${ein.value.replace(/\s+$/, "")} ${t}` : t; passt(); } });
-    diktat.start();
   };
+  const erstes = (e) => { e.stopImmediatePropagation(); holDiktat().start(); };
+  haltMikro(mic, { d: holDiktat, ok: () => !ein.disabled, zeig: (an, weg) => { leiste.classList.toggle("halt", an); leiste.classList.toggle("weg", !!weg); if (an) $("yuHalt").textContent = weg ? "Zum Verwerfen loslassen" : "Zum Senden loslassen"; } });
   mic.addEventListener("click", erstes);
   $("tabs").addEventListener("click", (e) => { const t = e.target.closest("[data-tab]")?.dataset.tab; if (t && t !== "yu") diktat?.finish(); });
 

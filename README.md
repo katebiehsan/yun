@@ -21,7 +21,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `stream.js` | Antworten: Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss |
 | `eingabe.js` | Eingabefeld: Größe, Tastatur, Entwürfe, Warteschlange, Slash-Liste, Kürzel |
 | `breit.js` | iPad-Ansicht: feste Seitenleiste, Projekte darin |
-| `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito |
+| `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito; am iPhone gleitet die Leiste über die verschwommene Seite |
 | `einstellungen.js` | Menü, Schlüssel, Modell und Aufwand, Guthaben, Schalter, Backup |
 | `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben |
 | `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera |
@@ -31,11 +31,12 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `sync.js` | Chats zwischen Geräten abgleichen (hängt sich an den Chat-Speicher) |
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen |
 | `dateien.js` | Anhänge abgleichen (`/datei`): lädt hoch, was Chats und Projekte benutzen (ohne Inkognito), holt fehlende Dateien erst bei Bedarf |
-| `halten.js` | Halten im Eingabefeld wie in Claude: Plus öffnet die Fotoauswahl, der Sprechkreis nimmt auf, solange du hältst |
+| `halten.js` | Halten in der Eingabe: Plus öffnet die Fotoauswahl; Mikrofon antippen nimmt freihändig auf, halten nimmt auf und sendet beim Loslassen, nach links ziehen verwirft (Chat und Yǔ) |
+| `staerke.js` | Stärke-Regler: wächst aus dem Modell-Knopf, folgt dem Finger, rastet mit Feder ein; der Name darüber öffnet die Modelle |
 | `tableiste.js` | Tableiste mit drei Tabs (Chat, Yǔ, Bereiche): Drücken, Wischen (Linse, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `bereiche.js` | Tab „Bereiche“: Kacheln für Projekte, Artefakte, Kartei, Kalender, Skills, Gedächtnis (und Tag, falls eingeschaltet) |
 | `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen, Schritte mit Uhrzeit, Entwürfe zum Freigeben, Rückfragen, eigene Regeln); Zeitplan aus dem Text lesen |
-| `wesen.js` | Yǔs Figur: 3D in WebGL, zehn Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
+| `wesen.js` | Yǔs Figur: 3D in WebGL, blinzelt, zwinkert, dreht sich, hört beim Diktieren zu und schläft ein; elf Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
 | `denken.js` | Denk-Anzeige „Vier Tropfen“: räumlich, je Schritt ein Zustand (denkt, sucht, baut, schreibt, fertig) |
 | `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
@@ -68,7 +69,7 @@ Die Tests starten einen lokalen Server, öffnen die App in einem Handy-Fenster, 
 
 Zusammenspiel mit dem Worker (braucht `cd worker && npm i`): `python3 tests/worker_e2e.py`. Startet App, `wrangler dev` und eine OpenRouter-Attrappe und prüft Proxy, Netzabbruch und Neustart mitten in einer Hintergrund-Antwort sowie den Abgleich zwischen zwei Geräten (Konflikt, Löschen, Dateien).
 
-Bereich Yǔ, Tableiste, Seitenleiste: `python3 tests/yu.py`. Wortmarke, Denk-Anzeige, Regenfeld, feste Auftragsadresse: `python3 tests/stil.py`. Zeitplan aus dem Text: `node tests/plan.mjs` (braucht kurz eine `package.json` mit `"type": "module"`).
+Bedienung mit echten Berührungen (Eingabe, Stärke-Regler, Sprechen, Seitenleiste, Figur): `python3 tests/bedienung.py`. Bereich Yǔ, Tableiste, Seitenleiste: `python3 tests/yu.py`. Wortmarke, Denk-Anzeige, Regenfeld, feste Auftragsadresse: `python3 tests/stil.py`. Zeitplan aus dem Text: `node tests/plan.mjs` (braucht kurz eine `package.json` mit `"type": "module"`).
 
 ## Version erhöhen
 

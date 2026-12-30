@@ -59,7 +59,7 @@ function ghostOf() {
   return g;
 }
 export const pageOpen = () => document.body.classList.contains("psheet-open");
-export function openPage(title, nodes, { close, back, compact, actions, fab, still, inline } = {}) {
+export function openPage(title, nodes, { close, back, compact, actions, fab, still, inline, blatt } = {}) {
   /* inline: im Breiten neben der Seitenleiste statt als Sheet; Unterseiten erben das */
   const beside = !compact && (inline ?? (!!back && (pageOpen() || !!backing) && $("psheet").classList.contains("inline")));
   const dir = backing ? -1 : pageOpen() && back && !still ? 1 : 0;   /* still: dieselbe Seite neu zeichnen */
@@ -69,6 +69,7 @@ export function openPage(title, nodes, { close, back, compact, actions, fab, sti
   onBack = back || null;
   $("psheet").classList.toggle("compact", !!compact);   /* Halbhohes Sheet wie in Claude: so hoch wie der Inhalt */
   $("psheet").classList.toggle("inline", !!beside);
+  $("psheet").classList.toggle("blatt", !!blatt);   /* schwebendes Blatt mit Griff statt Kreuz */
   $("pX").setAttribute("aria-label", back ? "Zurück" : "Schließen");
   $("pX").querySelector("use").setAttribute("href", back ? "#sf-chevron-left" : "#sf-xmark");
   $("pTitle").textContent = title;
@@ -166,6 +167,7 @@ export function anchorMenu(anchor, items, { below, above, drop } = {}) {
     menu.style.left = `${Math.max(8, Math.min(a.left, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${Math.max((vv2?.offsetTop || 0) + 12, a.top - menu.offsetHeight - 8)}px`;
   }
+  if (anchor.id === "addBtn") layer.classList.add("plus");
   pop = { layer, key };
   requestAnimationFrame(() => layer.classList.add("on"));
 }

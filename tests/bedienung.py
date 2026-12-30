@@ -1,0 +1,114 @@
+"""Bedienung von Yún 7 mit echten Berührungen prüfen: Eingabezeile, Stärke-Regler, Modellblatt, Sprechen (tippen, halten, verwerfen),
+Seitenleiste (öffnen, ziehen, tippen, Vorschau) und die Figur. Start: python3 tests/bedienung.py (eigener Server auf Port 8129)"""
+import asyncio, os, re, subprocess, sys, time
+from playwright.async_api import async_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from run import FAKE, ROOT, T
+
+URL = "http://localhost:8129/index.html"
+SPRACHE = r"""(() => { const f = window.fetch; window.fetch = async (u, o) => {
+  if (String(u).includes("audio/transcriptions")) { window.__stt = (window.__stt || 0) + 1; await new Promise((r) => setTimeout(r, 300)); return new Response(JSON.stringify({ text: "Gesprochener Satz" }), { headers: { "content-type": "application/json" } }); }
+  return f(u, o); }; })();"""
+
+async def main():
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8129"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(.8); t = T()
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=swiftshader", "--ignore-gpu-blocklist"])
+            c = await b.new_context(viewport={"width": 402, "height": 874}, device_scale_factor=2, is_mobile=True, has_touch=True)
+            await c.add_init_script(FAKE); await c.add_init_script(SPRACHE)
+            async def no_csp(route):
+                r = await route.fetch(); await route.fulfill(response=r, body=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', "", await r.text()))
+            await c.route("**/index.html", no_csp)
+            pg = await c.new_page(); errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
+            await pg.goto(URL); await pg.wait_for_timeout(2500)
+            cdp = await c.new_cdp_session(pg); js, warte = pg.evaluate, pg.wait_for_timeout
+            async def finger(art, x=None, y=None): await cdp.send("Input.dispatchTouchEvent", {"type": f"touch{art}", "touchPoints": [] if x is None else [{"x": x, "y": y}]})
+            async def mitte(sel):
+                r = await pg.locator(sel).first.bounding_box(); return r["x"] + r["width"] / 2, r["y"] + r["height"] / 2
+
+            print("Eingabezeile")
+            lage = "(() => { const a = document.getElementById('ph').getBoundingClientRect(), b = document.querySelector('.box').getBoundingClientRect(); return [Math.round(a.left + a.width / 2 - b.left - b.width / 2), Math.round(a.left - b.left), document.getElementById('ph').textContent] })()"
+            r = await js(lage); t.ok(abs(r[0]) <= 1 and r[2] == "Nachricht senden", f"Platzhalter steht mittig ({r[0]} px daneben)")
+            await pg.tap("#input"); await warte(600); r = await js(lage)
+            t.ok(r[1] == 20 and await js("document.querySelector('.box').classList.contains('tall')"), f"angetippt gleitet er nach links ({r[1]} px)")
+            await pg.fill("#input", "Hallo"); await warte(200)
+            t.ok(await js("getComputedStyle(document.getElementById('ph')).opacity") == "0", "mit Text ist er weg")
+            r = await js("[...document.querySelectorAll('#modelChip span')].map((s) => s.scrollWidth <= s.clientWidth + 1)")
+            t.ok(all(r), "Modell, Fassung und Stärke passen neben die Tasten"); await pg.fill("#input", ""); await warte(100)
+
+            print("Stärke-Regler und Modellblatt")
+            await pg.tap("#modelChip"); await warte(450)
+            stk = "(() => { const b = document.querySelector('.stk-b'), g = document.querySelector('.stk-griff').getBoundingClientRect(), f = document.querySelector('.stk-fuell').getBoundingClientRect(), r = b.getBoundingClientRect(); return [Math.round(g.left + g.width / 2 - r.left), Math.round(f.right - g.right), Math.round(r.width), Math.round(r.height), document.querySelector('.stk-n span').textContent] })()"
+            r = await js(stk); t.ok(r[1] == 4 and r[3] == 72, f"öffnet mit einem Tipp, Fläche endet 4 px hinter dem Knopf {r}")
+            x, y = await mitte(".stk-griff"); rr = await pg.locator(".stk-b").bounding_box(); ende = rr["x"] + rr["width"] - 36
+            await finger("Start", x, y)
+            for i in range(1, 9): await finger("Move", x + (ende - x) * i / 8, y); await warte(20)
+            mit = await js(stk); await finger("End"); await warte(500); r = await js(stk)
+            t.ok(mit[4] == "Hoch" and r[4] == "Hoch" and abs(r[0] - (r[2] - 36)) <= 1, f"ziehen bis Hoch, rastet am Ende ein {r}")
+            t.ok(await js("localStorage.getItem('aql.effort')") == "high" and await js("document.getElementById('chipEff').textContent") == "Hoch", "die Stärke gilt sofort und ist gemerkt")
+            await finger("Start", rr["x"] + rr["width"] / 2 + 14, y); await finger("End"); await warte(500); r = await js(stk)
+            t.ok(r[4] == "Niedrig" and abs(r[0] - r[2] / 2) <= 1, f"Tipp neben die Mitte springt auf die Raste {r}")
+            await finger("Start", 200, 300); await finger("End"); await warte(400)
+            t.ok(await js("!document.querySelector('.stk') && document.activeElement.id === 'input'"), "Tipp daneben schließt, die Tastatur bleibt")
+            x, y = await mitte("#modelChip"); await finger("Start", x, y); await warte(420)
+            for i in range(1, 9): await finger("Move", x - 200 * i / 8, y); await warte(20)
+            await finger("End"); await warte(450)
+            t.ok((await js(stk))[4] == "Aus", "gehalten zieht derselbe Finger gleich weiter")
+            await pg.tap(".stk-n"); await warte(600)
+            t.ok(await js("[document.getElementById('pTitle').textContent, document.querySelectorAll('#pBody .opt').length, !!document.querySelector('.stk')]") == ["Modell auswählen", 4, False], "Tipp auf den Namen öffnet die Modelle")
+            await pg.locator("#pBody .opt").nth(1).tap(); await warte(250)
+            t.ok(await js("[...document.querySelectorAll('#pBody .opt')].map((o) => o.getAttribute('aria-pressed'))") == ["false", "true", "false", "false"] and await js("document.getElementById('chipName').textContent") == "Kimi", "Haken wandert, Modell ist gesetzt")
+            await pg.locator("#pBody .opt").first.tap(); await pg.tap(".blatt-ok"); await warte(500)
+            t.ok(await js("!document.body.classList.contains('psheet-open') && document.activeElement.id === 'input'"), "„Erledigt“ schließt, die Tastatur kommt zurück")
+            await js("document.activeElement.blur()"); await warte(500)
+
+            print("Sprechen")
+            await pg.tap("#send"); await warte(1800)   # das Testmikrofon piept nur einmal je Sekunde
+            t.ok(await js("document.querySelector('.box').classList.contains('rec') && !document.querySelector('.cwrap').classList.contains('halt')"), "antippen: freihändig")
+            await pg.tap("#micBtn"); await warte(900)
+            r = [await pg.input_value("#input"), await js("document.querySelectorAll('.msg.user').length")]
+            t.ok(r == ["Gesprochener Satz", 0], f"Stopp: Text steht im Feld, nichts gesendet {r}")
+            await pg.fill("#input", ""); await js("document.activeElement.blur()"); await warte(500)
+            await js("p => window.__plan.push(p)", {"chunks": [{"content": "Verstanden."}]})
+            x, y = await mitte("#send"); await finger("Start", x, y); await warte(1800)
+            t.ok(await js("[document.getElementById('haltTxt').textContent, getComputedStyle(document.getElementById('haltTxt')).opacity]") == ["Zum Senden loslassen", "1"], "halten: Hinweis steht über der Zeile")
+            await finger("End"); await warte(1500)
+            t.ok(await js("[...document.querySelectorAll('.msg.user')].pop()?.textContent") == "Gesprochener Satz", "loslassen: gesendet")
+            n = await js("window.__stt"); x, y = await mitte("#send"); await finger("Start", x, y); await warte(900); await finger("Move", x - 150, y); await warte(200)
+            weg = await js("document.getElementById('haltTxt').textContent"); await finger("End"); await warte(700)
+            t.ok(weg == "Zum Verwerfen loslassen" and await js("window.__stt") == n and await js("!document.querySelector('.box').classList.contains('rec')") and await pg.input_value("#input") == "", "nach links gezogen: verworfen, nichts abgeschrieben")
+            x, y = await mitte("#send"); await finger("Start", x, y); await warte(330); await finger("End"); await warte(900)
+            t.ok(await js("document.querySelector('.box').classList.contains('rec')"), "zu kurz gehalten: läuft freihändig weiter"); await pg.tap("#addBtn"); await warte(400)
+
+            print("Seitenleiste")
+            offen = "document.body.classList.contains('drawer-open')"
+            await pg.tap("#menuBtn"); await warte(600)
+            r = await js("[getComputedStyle(document.getElementById('main')).transform, getComputedStyle(document.getElementById('schleier')).opacity, [...document.querySelectorAll('#dNav [data-nav]')].filter((b) => b.offsetParent).map((b) => b.dataset.nav).join()]")
+            t.ok(r == ["none", "1", "chat,yu,bereiche"], f"Seite bleibt stehen und verschwimmt {r}")
+            await finger("Start", 390, 500)
+            for i in range(1, 7): await finger("Move", 390 - 30 * i, 500); await warte(16)
+            await finger("End"); await warte(500); t.ok(not await js(offen), "nach links gewischt: zu")
+            await finger("Start", 4, 400)
+            for i in range(1, 9): await finger("Move", 4 + 32 * i, 400); await warte(16)
+            await finger("End"); await warte(500); t.ok(await js(offen), "vom Rand gezogen: auf")
+            x, y = await mitte(".d-row[data-id]"); await finger("Start", x, y); await warte(800); await finger("End"); await warte(300)
+            t.ok(await js("document.querySelectorAll('.cm:not(.zu)').length") == 1, "Chat halten: Vorschau bleibt nach dem Loslassen offen")
+            await finger("Start", 390, 40); await finger("End"); await warte(400)
+            t.ok(await js("!document.querySelector('.cm')") and await js(offen), "Tipp daneben schließt nur die Vorschau")
+            await finger("Start", 396, 600); await finger("End"); await warte(500); t.ok(not await js(offen), "Tipp neben die Leiste: zu")
+
+            print("Figur")
+            r = await js("""(async () => { const m = await import('./wesen.js'), out = {}; const bild = (p) => { const c = document.createElement('canvas'); c.style.cssText = 'width:80px;height:80px;position:fixed'; document.body.append(c);
+                const w = m.createWesen(c, { art: 'rund', still: true, ruhig: true }); w.pose({ t: 3, yaw: 0, pit: 0, rol: 0, y: 0, sq: 0, size: 1, lx: 0, ly: 0, w: 0, ...p }); const d = c.toDataURL(); w.destroy(); c.remove(); return d; };
+                const ruhe = bild({}); for (const [n, p] of Object.entries({ blinzeln: { blink: 0 }, links: { wink: -1 }, rechts: { wink: 1 }, schlaf: { muede: 1 }, hinten: { dreh: .5 } })) out[n] = bild(p) !== ruhe;
+                out.ganz = bild({ dreh: 1 }) === ruhe; return out; })()""")
+            t.ok(all(r.values()), f"Blinzeln, Zwinkern, Schlaf und Drehung sind zu sehen, danach steht sie wie vorher {r}")
+            t.ok(not errs, f"keine Konsolenfehler {errs}"); await b.close()
+    finally:
+        srv.terminate()
+    print("Ergebnis:", "alles in Ordnung" if not t.fail else f"{t.fail} Fehler"); sys.exit(1 if t.fail else 0)
+
+if __name__ == "__main__": asyncio.run(main())

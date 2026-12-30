@@ -149,7 +149,7 @@ const standalone = () => navigator.standalone === true || matchMedia("(display-m
 const appleBroken = () => { try { return localStorage.getItem(APPLE_FLAG) === "off"; } catch { return false; } };
 const markAppleBroken = () => { try { localStorage.setItem(APPLE_FLAG, "off"); } catch {} };
 
-/* app: { button, host, canvas, key(), needKey(), insert(text), submit(), onRec(an), cents(c) } */
+/* app: { button, host, canvas, key(), needKey(), insert(text), submit(), onRec(an), cents(c), pegel?(0…1) } */
 export function createDictation(app) {
   const { button, host, canvas } = app;
   let state = "idle", recorder = null, stream = null, started = 0, ticker = 0, hide = 0, abort = null, kept = null;
@@ -168,7 +168,7 @@ export function createDictation(app) {
      Leise = kleine graue Punkte, Sprache = weiße Striche zwischen 6 und 26 pt; 15 Messungen pro Sekunde, dazwischen gleitet alles nach links */
   function showWave() {
     if (!canvas) return;
-    levels = [];
+    levels = Array(Math.ceil((canvas.clientWidth || 260) / 6) + 2).fill(0);   /* von Anfang an eine volle Reihe Punkte, die Stimme wächst von rechts hinein */
     const g = canvas.getContext("2d"), EVERY = 1000 / 15, PITCH = 6, BW = 2.5, buf = analyser ? new Uint8Array(analyser.fftSize) : null;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let last = 0, smooth = 0;
@@ -188,7 +188,7 @@ export function createDictation(app) {
           v = Math.max(0, Math.min(1, (Math.sqrt(sum / buf.length) - 0.008) / 0.09)) ** 0.6;   /* Rauschen bleibt ein Punkt */
         }
         smooth = v > smooth ? smooth * 0.25 + v * 0.75 : smooth * 0.65 + v * 0.35;            /* Hüllkurve: Striche folgen einander weich */
-        levels.push(smooth);
+        levels.push(smooth); app.pegel?.(smooth);
       }
       if (levels.length > slots) levels.splice(0, levels.length - slots);
       const frac = calm ? 0 : Math.min(1, (now - last) / EVERY);
@@ -209,7 +209,7 @@ export function createDictation(app) {
     const rec = state === "recording";
     button.setAttribute("aria-pressed", String(rec));
     button.setAttribute("aria-label", rec ? "Aufnahme beenden" : "Diktieren");
-    button.disabled = state === "starting" || state === "sending";
+    button.disabled = state === "sending";   /* nicht schon beim Starten sperren: beim Halten liegt der Finger noch darauf */
     const key = rec ? "r" : state === "sending" ? "s" : "";
     if (shown !== key) { shown = key; app.onRec?.(!!key, key === "s"); }
   }
@@ -266,6 +266,8 @@ export function createDictation(app) {
     try { r.start(); } catch { sr = null; clearTimeout(srTimer); state = "idle"; appleFail(); }
   }
 
+  /* Schläft der Audio-Kontext (iOS weckt ihn erst beim Loslassen), misst er nur Stille: dann gilt der Abschnitt als gesprochen */
+  const misst = () => !!analyser && audio?.state === "running";
   function startSeg() {
     const type = TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
     const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), ps = [];
@@ -284,10 +286,10 @@ export function createDictation(app) {
       if (Math.sqrt(sum / wbuf.length) > 0.02) { segHeard = true; voiceAt = now; }
     }
     const len = now - segStart;
-    if ((analyser && segHeard && len >= 4000 && now - voiceAt >= 700) || len >= 20000) cutSeg();
+    if ((misst() && segHeard && len >= 4000 && now - voiceAt >= 700) || len >= 20000) cutSeg();
   }
   function cutSeg() {
-    const old = recorder, ps = recParts, heard = segHeard || !analyser, secs = Math.max(1, Math.round((Date.now() - segStart) / 1000));
+    const old = recorder, ps = recParts, heard = segHeard || !misst(), secs = Math.max(1, Math.round((Date.now() - segStart) / 1000));
     if (!old || old.state === "inactive") return;
     try { startSeg(); } catch { return; }
     old.onstop = () => { if (heard) enqueue(new Blob(ps, { type: old.mimeType || ps[0]?.type || "audio/mp4" }), secs); };
@@ -324,7 +326,10 @@ export function createDictation(app) {
     }
     return j.text.trim();
   }
+  let lauf = 0;
   async function start() {
+    if (state !== "idle") return;
+    const mein = ++lauf;
     if (!app.key() && SR() && !appleBroken() && !standalone()) { startApple(); return; }
     if (!app.key()) { app.needKey(); return; }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { fail("Diktieren geht in diesem Browser nicht. Nutze das Mikrofon der Tastatur."); return; }
@@ -333,11 +338,14 @@ export function createDictation(app) {
     /* Der Audio-Kontext muss im Tipp entstehen, sonst lässt iOS ihn nicht laufen */
     try { const AC = window.AudioContext || window.webkitAudioContext; audio = AC ? new AC() : null; audio?.resume?.(); } catch { audio = null; }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (state !== "starting" || mein !== lauf) { s.getTracks().forEach((t) => t.stop()); return; }   /* inzwischen abgebrochen */
+      stream = s; audio?.resume?.();   /* bei offenem Mikrofon darf iOS den Kontext auch ohne Tipp starten */
       if (audio) { try { const src = audio.createMediaStreamSource(stream); analyser = audio.createAnalyser(); analyser.fftSize = 512; src.connect(analyser); } catch { analyser = null; } }
       session = abort = new AbortController(); queue = Promise.resolve(); anyText = false; failed = null; wbuf = null;
       startSeg();
     } catch (e) {
+      if (mein !== lauf || state !== "starting") return;
       release();
       fail(e?.name === "NotAllowedError" ? "Mikrofon nicht erlaubt. In den iOS-Einstellungen freigeben." : "Mikrofon nicht erreichbar. Nutze das Mikrofon der Tastatur.");
       return;
@@ -349,6 +357,7 @@ export function createDictation(app) {
     ticker = setInterval(() => { if ((Date.now() - started) / 1000 >= MAX_SECONDS) finish(); }, 500);
   }
   function cancel() {
+    lauf++;
     try { abort?.abort(); } catch {} abort = null;
     if (sr) { const r = sr; sr = null; clearTimeout(srTimer); try { r.abort(); } catch {} release(); idle(); return; }
     if (recorder && recorder.state !== "inactive") { recorder.onstop = null; recorder.stop(); }
@@ -365,7 +374,7 @@ export function createDictation(app) {
     goAfter = go === true;
     state = "sending"; mark();
     clearInterval(ticker); clearInterval(segTimer);
-    const rec = recorder, ps = recParts, heard = segHeard || !analyser, sig = session, fin = goAfter, secs = Math.max(1, Math.round((Date.now() - segStart) / 1000));
+    const rec = recorder, ps = recParts, heard = segHeard || !misst(), sig = session, fin = goAfter, secs = Math.max(1, Math.round((Date.now() - segStart) / 1000));
     rec.onstop = () => {
       const blob = new Blob(ps, { type: rec.mimeType || ps[0]?.type || "audio/mp4" });
       release();
@@ -402,5 +411,6 @@ export function createDictation(app) {
   /* Wechselt die App in den Hintergrund, kappt iOS das Mikrofon: dann gleich abschreiben */
   document.addEventListener("visibilitychange", () => { if (document.hidden) finish(); });
   mark();
-  return { start, finish, cancel, recording: () => state === "recording", busy: () => state === "sending" };
+  return { start, finish, cancel, recording: () => state === "recording", busy: () => state === "sending", ruht: () => state === "idle",
+    dauer: () => (state === "recording" ? Date.now() - started : 0), wecken: () => { if (audio?.state === "suspended") audio.resume?.(); } };
 }
