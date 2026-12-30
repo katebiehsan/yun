@@ -17,7 +17,7 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["fuenf", "Wolke"], ["traene", "Tau"], ["klee", "Klee"], ["koi", "Koi"]];
+const FIGUREN = [["fuenf", "Wolke"], ["traene", "Tau"], ["jade", "Jade"], ["koi", "Koi"]];
 /* 7.1: einmal auf die Wolke mit fünf Lappen umstellen, danach gilt deine Wahl */
 if (!store.get("yun.figur71")) { store.set("yun.figur71", "1"); store.set(FIGUR, "fuenf"); }
 const BEISPIELE = ["Jeden Morgen um 7 die KI-Nachrichten", "Freitags neue Fördermittel für Gastronomie", "Vergleiche drei Kassensysteme"];
