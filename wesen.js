@@ -1,5 +1,5 @@
 /* Yǔs Figur: ein kleines 3D-Wesen, live berechnet (WebGL, ohne Bilder und ohne Bibliothek).
-   Vier Figuren in einem Bauplan, je Figur wird nur ihr eigener Teil übersetzt. Die früheren stehen im Git-Verlauf (bis 7.11).
+   Vier Figuren in einem Bauplan, je Figur wird nur ihr eigener Teil übersetzt. Die früheren stehen im Git-Verlauf (bis 7.11, Klee bis 7.12).
    createWesen(canvas, { art, still }) → { enter, mood, look, poke, pegel, stop, start, destroy, ok }
    mood: "ruhe" schaut sich um und tut ab und zu etwas von selbst (zwinkern, Kopf neigen, sich strecken, eine Drehung),
    "arbeit" bewegt sich in der eigenen Art, "hoert" neigt sich vor und geht mit der Stimme mit (pegel), "froh" hüpft einmal.
@@ -8,7 +8,7 @@ const VERT = "attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a
 
 /* ---------- Vier Figuren: glatte, seidenmatte Körper aus einfachen Formen ----------
    koerper = Form · farbe = Grundton an der Stelle · augen = Mitte zwischen den Augen (x,y), halber Abstand */
-export const ARTEN = ["fuenf", "traene", "klee", "koi"];
+export const ARTEN = ["fuenf", "traene", "jade", "koi"];
 const WEICH = {
   /* Hauptfigur seit 7.1, Umriss von Ehsan: eine Kuppe oben, zwei seitlich, zwei unten. Weiß und matt, dieselben Augen wie die anderen */
   fuenf: `
@@ -36,15 +36,23 @@ float koerper(vec3 p){
 }
 vec3 farbe(vec3 p){ return vec3(.20,.66,.86); }
 const vec3 AUGE=vec3(.0,-.14,.15);`,
-  /* Vierblättriges Kleeblatt mit Stiel */
-  klee: `
+  /* Jadedrache: Schlangenkörper im Bogen, goldene Hörner, Ohren, Zacken und Schwanzspitze in Mint */
+  jade: `
+float horn=9.,kamm=9.;
 float koerper(vec3 p){
-  p.y-=.08; p.xy=rot(.16+.03*sin(uT*1.2)+uW*.10*sin(uT*5.))*p.xy; vec3 k=vec3(1,1,1.12); float d=length(p)-.40;
-  d=smin(d,length((p-vec3(.33,.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(-.33,.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(.33,-.33,0))*k)-.385,.12); d=smin(d,length((p-vec3(-.33,-.33,0))*k)-.385,.12);
-  float s=kap(p,vec3(0,-.45,-.05),vec3(.10,-.74,-.05),.075); s=smin(s,kap(p,vec3(.10,-.74,-.05),vec3(.24,-.86,-.05),.075),.06); teil=s; return smin(d,s,.05);
+  float s=uT*1.6, w=.035*sin(s)+uW*.08*sin(uT*5.); vec3 q=p-vec3(-.14,.34+.02*sin(s),.14), h=vec3(abs(q.x),q.yz);
+  float d=length(q*vec3(.96,1.05,1.))-.44; d=smin(d,elli(q-vec3(0,-.15,.36),vec3(.25,.13,.18)),.13);
+  float b=kap(p,vec3(-.02,.10,0),vec3(.30+w,-.12,-.04),.27); b=smin(b,kap(p,vec3(.30+w,-.12,-.04),vec3(.28-w,-.38,0),.25),.22); b=smin(b,kap(p,vec3(.28-w,-.38,0),vec3(.04,-.58,.01),.235),.24); b=smin(b,kap(p,vec3(.04,-.58,.01),vec3(-.28,-.62,.02),.20),.24); b=smin(b,kap(p,vec3(-.28,-.62,.02),vec3(-.56,-.52+w,.02),.15),.22); b=smin(b,length(p-vec3(-.70,-.40+w,.02))-.09,.24);
+  d=smin(d,b,.10);
+  kamm=length(p-vec3(.60+w,.04,-.06))-.105; kamm=min(kamm,length(p-vec3(.63+w*.5,-.24,-.06))-.105); kamm=min(kamm,length(p-vec3(.56-w,-.52,-.04))-.10);
+  vec3 f=p-vec3(-.78,-.28+w,.02); f.xy=rot(.55+w*2.)*f.xy; kamm=min(kamm,elli(f,vec3(.115,.21,.09)));
+  vec3 e=h-vec3(.47,.10,-.08); e.xy=rot(.55+w)*e.xy; kamm=min(kamm,elli(e,vec3(.17,.085,.07)));
+  float k; k=kap(h,vec3(.20,.36,0),vec3(.29,.70,-.02),.060); k=smin(k,kap(h,vec3(.25,.53,-.01),vec3(.41,.61,0),.047),.05);
+  horn=k-min(d,kamm); kamm-=d; return min(smin(d,kamm+d,.06),k);
 }
-vec3 farbe(vec3 p){ return teil<.02?vec3(.26,.50,.16):vec3(.50,.80,.27); }
-const vec3 AUGE=vec3(.0,.12,.15);`,
+vec3 farbe(vec3 p){ if(horn<0.) return vec3(.95,.76,.26); vec3 c=mix(vec3(.20,.66,.46),vec3(.66,.90,.62),smoothstep(.02,-.05,kamm));
+  vec2 n=vec2(abs(p.x+.14)-.075,p.y-.19); return mix(c,vec3(.07,.32,.23),smoothstep(.028,.018,length(n))*step(.3,p.z)); }
+const vec3 AUGE=vec3(-.14,.42,.140);`,
   /* Koi: Körper wie ein Komma, Flossen und Flecken hell, der Schwanz führt */
   koi: `
 float zug(float y){ float k=smoothstep(.30,-1.,y); return .50*k*k+(.05*sin(uT*1.5+y*2.)+uW*.12*sin(uT*5.+y*2.6))*k; }
