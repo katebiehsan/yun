@@ -167,8 +167,16 @@ void main(){
 
 /* ---------- Neue Palette: glatte, seidenmatte Körper aus einfachen Formen ----------
    koerper = Form · farbe = Grundton an der Stelle · augen = Mitte zwischen den Augen (x,y), halber Abstand */
-export const NEUE = ["locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
+export const NEUE = ["rund", "locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
 const WEICH = {
+  /* Hauptfigur seit 6.5: fast kreisrund, glatter Bauch, oben eine große und eine kleine Kuppe, unten im Blau von Yún */
+  rund: `
+float koerper(vec3 p){
+  p.y+=.03; p*=.92; float w=.015*sin(uT*1.4)+uW*.03*sin(uT*5.);
+  float d=elli(p-vec3(0,-.16,.04),vec3(.82,.62,.64)); d=smin(d,length(p-vec3(-.15,.29+w,0))-.49,.07); return smin(d,length(p-vec3(.47,.12-w,0))-.34,.07);
+}
+vec3 farbe(vec3 p){ return mix(vec3(.58,.75,.82),vec3(.98,.99,1.),smoothstep(-.70,.28,p.y)); }
+const vec3 AUGE=vec3(.0,-.06,.155);`,
   /* Hauptfigur Yún, drei Entwürfe. Locke: nach den Glückswolken der chinesischen Kunst, oben rollt sie sich ein */
   locke: `
 float koerper(vec3 p){
