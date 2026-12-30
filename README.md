@@ -34,7 +34,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `tableiste.js` | Tableiste wie in Claude: Drücken, Wischen (Pille, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `yu.js`, `plan.js` | Bereich „Yǔ“: Aufgaben, die ohne geöffnete App laufen (Liste, Anlegen, Verlauf, Mitteilungen); Zeitplan aus dem Text lesen |
 | `wesen.js` | Yǔs Figur: 3D in WebGL, fünf Entwürfe, dazu die Symbole für die Tableiste; lädt erst bei Bedarf |
-| `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Git-Tag `tag-bereich-5.66` |
+| `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Commit `c3758d4` (5.66) |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
 | `lernen.js` | Lernschleife: Rückmeldungen notieren, täglich auswerten, neue Regeln prüfen und übernehmen; wöchentlich Gedächtnis aufräumen |
