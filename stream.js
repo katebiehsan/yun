@@ -1,6 +1,6 @@
 /* Yún: Antwort-Stream (Nachrichten zeichnen, Senden, Streaming, Fehler, Abschluss) */
 import { tokens, contextText } from "./files.js";
-import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, EFFORTS, levelFor } from "./models.js";
+import { MODELS, params, HELPER, LIMIT, LIMIT_THINK, MAX_CONTEXT, WEB_TOOL, FETCH_TOOL, LINK, EFFORTS, levelFor } from "./models.js";
 import { el, icon } from "./ui.js";
 import { converse } from "./agent.js";
 import { runStatus, stepsHtml, toolLabel } from "./steps.js";
@@ -17,7 +17,7 @@ import { canSpeak, toggleSpeak, stopSpeaking } from "./voice.js";
 import { pdfJob, pdfTool, prebuild } from "./pdf.js";
 import { formTool } from "./forms.js";
 import { imageTool, imageCard } from "./imagegen.js";
-import { firecrawlTools } from "./firecrawl.js";
+import { firecrawlTools, fcKey } from "./firecrawl.js";
 import { QUEUE_NOTE, SYSTEM, $, chat, input, memory, thinking, toBottom, S } from "./state.js";
 import { fit, keepTexts, keepQueue, qOf, renderQueue, enqueue, drain, lastPair, popMenu, redoMenu, stopEdit, setInput, markSend } from "./eingabe.js";
 import { ready, warn, persist, markTemp, renderList, modelOf, switchLine, squeezeLine, openChat, chatShown } from "./seitenleiste.js";
@@ -436,7 +436,7 @@ export async function onSubmit(e, item = null) {
       onWrite: (name, n) => { run.set(toolLabel(name)); if (n > 200) run.note(`${num(Math.round(n / 100) * 100)} Zeichen`); },
       body: { ...params(cfg.choice, cfg.think, cfg.effort), messages: [{ role: "system", content: !marks ? [front, system].filter(Boolean).join("\n\n")
           : (material.length > 6000 ? [front, system] : [[front, system].filter(Boolean).join("\n\n")]).filter(Boolean).map(mark) }, ...past.messages, { role: "user", content: marks ? [mark(asking)] : asking }],
-        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, ...(cfg.web ? { tools: [WEB_TOOL] } : {}), session_id: here.id },
+        max_tokens: cfg.think ? LIMIT_THINK : LIMIT, tools: [...(cfg.web ? [WEB_TOOL] : []), ...((cfg.web || LINK.test(q)) && !fcKey() ? [FETCH_TOOL] : [])], session_id: here.id },
       onChunk: (j) => {
       for (const a of j.choices?.[0]?.delta?.annotations || j.choices?.[0]?.message?.annotations || []) {
         const c = a?.url_citation; if (c?.url && !sources.has(c.url)) sources.set(c.url, { url: c.url, title: c.title || "" });

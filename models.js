@@ -46,3 +46,6 @@ export const HELPER = "ds";
 export const LIMIT = 16000, LIMIT_THINK = 32000, MAX_CONTEXT = 200000;
 /* Websuche von OpenRouter: Parallel "basic" kann Deutsch (turbo nur Englisch und Japanisch), 0,5 ct je Suche. */
 export const WEB_TOOL = { type: "openrouter:web_search", parameters: { engine: "parallel", mode: "basic", max_results: 5, max_uses: 2 } };
+/* Seiten lesen über OpenRouters eigenen Abruf: kostet nur die Tokens der Seite (geprüft 30.12.2026). Geht mit, wenn die Websuche an ist oder ein Link in der Frage steht. */
+export const FETCH_TOOL = { type: "openrouter:web_fetch", parameters: { engine: "openrouter", max_uses: 3, max_content_tokens: 12000 } };
+export const LINK = /https?:\/\/[^\s<>"]{4,}/i;

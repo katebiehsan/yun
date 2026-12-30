@@ -10,7 +10,7 @@ URL = "http://localhost:8125/index.html"
 FAKE = r"""
 (() => {
   if (window.top !== window) return;   // nur die App selbst, nicht Widgets
-  localStorage.setItem('yun.worker','https://test.workers.dev'); localStorage.setItem('yun.token','test-token-0123456789'); localStorage.setItem('yun.bg','0'); localStorage.setItem('yun.sync','0'); localStorage.setItem('aql.think','0'); if (!localStorage.getItem('yun.lernen')) localStorage.setItem('yun.lernen','0');
+  localStorage.setItem('yun.worker','https://test.workers.dev'); localStorage.setItem('yun.token','test-token-0123456789'); localStorage.setItem('yun.bg','0'); localStorage.setItem('yun.sync','0'); localStorage.setItem('aql.think','0'); localStorage.setItem('yun.tag','1'); if (!localStorage.getItem('yun.lernen')) localStorage.setItem('yun.lernen','0');
   const real = window.fetch;
   window.__calls = [];
   window.__plan = [];           // je Aufruf: {status, chunks:[delta...], finish, gap}
@@ -722,7 +722,7 @@ async def main():
                 await touch("touchMove", chat[0] + (tag[0] - chat[0]) * i / 8, chat[1]); await pg.wait_for_timeout(16)
             await pg.wait_for_timeout(300)
             st = await pg.evaluate("[document.querySelectorAll('.tpill').length, document.querySelector('.tlabel')?.textContent, document.querySelectorAll('.tcopy').length, getComputedStyle(document.querySelector('#tabs [data-tab=tag] .tcopy .ti')).opacity]")
-            t.ok(st == [1, "Tag", 4, "1"], f"Wischen: Pille, Namensschild und gefüllte Symbole ({st})")
+            t.ok(st == [1, "Tag", 5, "1"], f"Wischen: Pille, Namensschild und gefüllte Symbole ({st})")
             await pg.screenshot(path="/tmp/shots/32-leiste-wischen.png")
             await touch("touchEnd"); await pg.wait_for_timeout(700)
             st = await pg.evaluate("[document.body.dataset.tab, document.querySelectorAll('.tpill,.tcopy,.tlabel').length]")

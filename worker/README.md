@@ -1,6 +1,6 @@
 # Yún-Worker (Prototyp)
 
-Läuft im kostenlosen Cloudflare-Plan. Drei Aufgaben:
+Läuft im kostenlosen Cloudflare-Plan. Vier Aufgaben:
 
 | Route | Zweck |
 | --- | --- |
@@ -8,6 +8,7 @@ Läuft im kostenlosen Cloudflare-Plan. Drei Aufgaben:
 | `GET /sync?since=ts&dev=X`, `POST /sync` | Chats zwischen Geräten abgleichen (SQLite im Durable Object). Gelöschte Chats bleiben als Löschmarke, eigene Änderungen kommen nicht zurück. |
 | `GET /data?since=ts&dev=X`, `POST /data` | Eigene Daten abgleichen: Projekte, Artefakte, Skills, Kartei, Termine, Fristen, je Eintrag mit Bereich und ID. Wie bei den Chats mit Löschmarken. Dateien gehen nie hierher. |
 | `POST /job/:id`, `GET /job/:id?from=n`, `DELETE /job/:id` | Antwort im Hintergrund. POST startet und streamt sofort; reißt die Verbindung ab, läuft der Auftrag weiter und GET streamt ab Zeile `n` weiter. Aufträge werden nach 2 Tagen gelöscht. |
+| `GET /agent`, `GET/POST/DELETE /agent/:id`, `POST /agent/:id/los·stopp·gelesen`, `POST /agent/_limit·_abo·_abo-weg` | Agenten (Yǔ): Aufgaben mit Zeitplan. Der Alarm des Durable Objects startet sie, OpenRouter sucht und liest dabei selbst im Netz. Höchstens 30 Aufgaben, 3 gleichzeitig, 8 Minuten je Lauf, 2 Versuche, Monatslimit (Vorgabe 3 $). Mitteilungen per Web-Push, die Schlüssel dafür entstehen von selbst. |
 
 Jede Anfrage braucht `Authorization: Bearer <YUN_TOKEN>`. CORS erlaubt nur die Herkunft aus `ALLOWED_ORIGINS` (`wrangler.jsonc`).
 
@@ -27,7 +28,7 @@ Am Rechner geht es auch mit `npm i && npx wrangler login && npx wrangler secret 
 npm i && npm test
 ```
 
-Startet `wrangler dev` mit einer Attrappe für OpenRouter und prüft Auth, CORS, Proxy, Sync und den Hintergrund-Auftrag (der Client fragt zwischendurch lange nichts ab).
+Prüft zuerst Zeitplan (Sommerzeit) und Push-Verschlüsselung (`test/teile.mjs`). Startet dann `wrangler dev` mit einer Attrappe für OpenRouter und prüft Auth, CORS, Proxy, Sync und den Hintergrund-Auftrag (der Client fragt zwischendurch lange nichts ab).
 
 ## In der App
 

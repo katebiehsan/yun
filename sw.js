@@ -3,7 +3,7 @@
    lädt der Hintergrund sie komplett vor, meldet "aql-update" und schaltet erst beim nächsten Öffnen um.
    Bibliotheken ändern sich nie und liegen in einem eigenen, dauerhaften Speicher. */
 const META = "aql-meta", VENDOR = "aql-vendor";
-const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "camera.js", "breit.js", "tableiste.js", "halten.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "math.js", "lernen.js", "sinn.js", "memory.js", "models.js", "pdf.js", "pdfbau.js", "pdfmathe.js", "pdfworker.js", "pdfformat.js", "pdfpanel.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "auswahl.js", "kalender.js", "kartei.js", "tag.js", "wischen.js", "leiste.js", "erkennen.js", "papierkorb.js", "archiv.js"];
+const FILES = ["app.css", "agent.js", "api.js", "app.js", "artifacts.js", "chatfind.js", "chatmenu.js", "chatsearch.js", "coach.js", "compact.js", "camera.js", "breit.js", "tableiste.js", "halten.js", "credit.js", "db.js", "files.js", "firecrawl.js", "forms.js", "imagegen.js", "markdown.js", "math.js", "lernen.js", "sinn.js", "memory.js", "models.js", "pdf.js", "pdfbau.js", "pdfmathe.js", "pdfworker.js", "pdfformat.js", "pdfpanel.js", "pdfview.js", "photo.js", "projects.js", "skill-nachbereitung.js", "skills.js", "steps.js", "think3d.js", "ui.js", "views.js", "voice.js", "widgets.js", "state.js", "seitenleiste.js", "einstellungen.js", "stream.js", "eingabe.js", "anhaenge.js", "dienste.js", "worker.js", "sync.js", "abgleich.js", "auswahl.js", "kalender.js", "kartei.js", "tag.js", "yu.js", "plan.js", "wesen.js", "wischen.js", "leiste.js", "erkennen.js", "papierkorb.js", "archiv.js"];
 let active = null;
 
 const scope = (p) => new URL(p, self.registration.scope).href;
@@ -52,6 +52,19 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+/* Mitteilung von Yǔ (worker/src/push.js): anzeigen; ein Tipp öffnet genau diese Aufgabe */
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data?.json() || {}; } catch {}
+  e.waitUntil(self.registration.showNotification(d.titel || "Yǔ", { body: d.text || "", tag: d.id || "yu", icon: "icon-192.png", data: { id: d.id || "" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close(); const id = e.notification.data?.id || "";
+  e.waitUntil((async () => {
+    const w = (await self.clients.matchAll({ type: "window", includeUncontrolled: true }))[0];
+    if (w) { await w.focus().catch(() => {}); w.postMessage({ yu: id }); } else await self.clients.openWindow(scope(`./#yu-${id}`));
+  })());
+});
 
 /* PDF-Bausteine vorab holen (app.js meldet sich in einer ruhigen Minute); liegt schon alles da, passiert nichts */
 const PDF = ["pdfjs/pdf.min.mjs", "pdfjs/pdf.worker.min.mjs", "pdfmake/pdfmake.min.js", "pdfmake/Inter-Regular.ttf", "pdfmake/Inter-SemiBold.ttf", "pdfmake/Inter-Italic.ttf",

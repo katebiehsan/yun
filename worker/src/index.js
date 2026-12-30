@@ -8,8 +8,10 @@
       POST startet und streamt sofort mit. Reißt die Verbindung ab (App im Hintergrund), läuft der Auftrag weiter;
       GET /job/:id?from=n streamt ab Zeile n weiter. Jede Zeile ist ein unverändertes OpenRouter-Stück (JSON),
       die letzte Zeile ist {"yun":"end",...}.
+   4. Agenten (/agent, agenten.js): Aufgaben mit Zeitplan, die ohne geöffnete App laufen.
    Alle Routen brauchen "Authorization: Bearer <YUN_TOKEN>". */
 import { DurableObject } from "cloudflare:workers";
+import { Agenten } from "./agenten.js";
 
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...h } });
 const same = (a, b) => { // Token-Vergleich in gleicher Zeit
@@ -36,7 +38,7 @@ export default {
     let r;
     if (p[0] === "health") r = json({ ok: true });
     else if (p[0] === "or") r = await proxy(req, env, p.slice(1).join("/"));   // ohne Durable Object: reines Durchreichen
-    else if (p[0] === "sync" || p[0] === "job" || p[0] === "data") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
+    else if (p[0] === "sync" || p[0] === "job" || p[0] === "data" || p[0] === "agent") r = await env.YUN.get(env.YUN.idFromName("main")).fetch(req);
     else r = json({ error: "Unbekannt." }, 404);
     const out = new Response(r.body, r); for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
     return out;
@@ -73,6 +75,7 @@ export class Yun extends DurableObject {
     if (!has("jobs", "status")) this.sql.exec("ALTER TABLE jobs ADD COLUMN status INTEGER");
     this.sql.exec("CREATE INDEX IF NOT EXISTS chats_ts ON chats (ts)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS items_ts ON items (ts)");
+    this.agenten = new Agenten(this.sql, env, () => this.wecken());
     this.clock = Math.max([...this.sql.exec("SELECT COALESCE(MAX(ts), 0) AS t FROM chats")][0].t, [...this.sql.exec("SELECT COALESCE(MAX(ts), 0) AS t FROM items")][0].t);
   }
   /* Jeder Schreibvorgang bekommt einen eigenen, steigenden Zeitstempel: so verliert "seit ts" nie einen Eintrag */
@@ -84,6 +87,7 @@ export class Yun extends DurableObject {
       if (p[0] === "sync") return await this.sync(req, url);
       if (p[0] === "job") return await this.job(req, url, p[1]);
       if (p[0] === "data") return await this.data(req, url);
+      if (p[0] === "agent") return await this.agenten.route(req, p);
       return json({ error: "Unbekannt." }, 404);
     } catch (e) { return json({ error: String(e?.message || e) }, 500); }
   }
@@ -175,8 +179,13 @@ export class Yun extends DurableObject {
   }
 
   /* Herzschlag: solange ein Auftrag läuft, weckt ein Alarm das Objekt alle 20 s */
-  beat() { this.ctx.storage.setAlarm(Date.now() + 20_000); }
-  async alarm() { if (this.live.size) this.beat(); }
+  beat() { return this.wecken(); }
+  /* Ein Durable Object hat nur einen Alarm: er gilt dem Früheren aus Herzschlag und nächster Agenten-Aufgabe */
+  wecken() {
+    const t = Math.min(this.live.size ? Date.now() + 20_000 : Infinity, this.agenten.naechsteZeit() ?? Infinity);
+    return t === Infinity ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(Math.max(Date.now(), t));
+  }
+  async alarm() { try { await this.agenten.alarm(); } finally { await this.wecken(); } }
 
   flush(id, j) {
     if (!j.pend.length) return;

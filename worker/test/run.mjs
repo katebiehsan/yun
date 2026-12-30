@@ -4,11 +4,20 @@ import http from "node:http"; import { spawn } from "node:child_process"; import
 const MOCK = 8791, W = 8792, T = "testtoken-123", base = `http://127.0.0.1:${W}`;
 let fail = 0; const ok = (c, m) => { console.log((c ? "  ok   " : "  FEHL ") + m); if (!c) fail++; };
 const words = Array.from({ length: 24 }, (_, i) => `w${i} `);
+const yu = [];
 const mock = http.createServer((req, res) => {
   let b = ""; req.on("data", (d) => (b += d)); req.on("end", async () => {
     if (req.headers.authorization !== "Bearer sk-or-geheim") { res.writeHead(401).end('{"error":{"message":"key"}}'); return; }
     if (req.url.endsWith("/key")) { res.writeHead(200, { "content-type": "application/json" }).end('{"data":{"usage":1}}'); return; }
     if (b.includes('"model":"kaputt"')) { res.writeHead(402, { "content-type": "application/json" }).end('{"error":{"message":"kein Guthaben"}}'); return; }
+    if (b.includes('"session_id":"yu-')) {   /* Agenten */
+      const q = JSON.parse(b); yu.push(q); const auf = q.messages[0].content;
+      if (auf.includes("KAPUTT") || (auf.includes("WACKELT") && yu.filter((x) => x.messages[0].content.includes("WACKELT")).length === 1)) { res.writeHead(503, { "content-type": "application/json" }).end('{"error":{"message":"überlastet"}}'); return; }
+      res.writeHead(200, { "content-type": "text/event-stream" }); if (auf.includes("LANGSAM")) await new Promise((r) => setTimeout(r, 1500));
+      const say = auf.includes("STILL") ? "[nichts Neues]" : `Ergebnis ${yu.length}: **fertig**.`;
+      res.write(`data: ${JSON.stringify({ model: "m1", choices: [{ delta: { content: say, annotations: [{ type: "url_citation", url_citation: { url: "https://a.de/x", title: "Quelle A" } }] } }] })}\n\n`);
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { cost: 0.4, server_tool_use_details: { web_search_requests: 2 } } })}\n\ndata: [DONE]\n\n`); return;
+    }
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.write(": OPENROUTER PROCESSING\n\n");
     for (const w of words) { res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n\n`); await new Promise((r) => setTimeout(r, 120)); }
@@ -18,7 +27,7 @@ const mock = http.createServer((req, res) => {
 }).listen(MOCK);
 fs.rmSync(".wrangler/state", { recursive: true, force: true });
 fs.writeFileSync(".dev.vars", `YUN_TOKEN=${T}\nOPENROUTER_KEY=sk-or-geheim\n`);
-const wr = spawn("npx", ["wrangler", "dev", "--port", String(W), "--var", `UPSTREAM:http://127.0.0.1:${MOCK}/api/v1/`, "--var", "ALLOWED_ORIGINS:http://localhost:8000"], { stdio: ["ignore", "pipe", "pipe"] });
+const wr = spawn("npx", ["wrangler", "dev", "--port", String(W), "--var", `UPSTREAM:http://127.0.0.1:${MOCK}/api/v1/`, "--var", "ALLOWED_ORIGINS:http://localhost:8000", "--var", "PAUSE_MS:300"], { stdio: ["ignore", "pipe", "pipe"] });
 let log = ""; wr.stdout.on("data", (d) => (log += d)); wr.stderr.on("data", (d) => (log += d));
 const H = { authorization: `Bearer ${T}`, "content-type": "application/json" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,5 +102,37 @@ try {
   await readJob(s5, 2);
   await fetch(base + "/job/j2", { method: "DELETE", headers: H });
   ok((await fetch(base + "/job/j2", { headers: H })).status === 404, "Auftrag: abbrechen und löschen");
+
+  /* Agenten */
+  const ag = (p = "", o) => fetch(`${base}/agent${p}`, o ? { method: "POST", headers: H, body: JSON.stringify(o) } : { headers: H }).then((r) => r.json());
+  const bis = async (id, f, ms = 9000) => { for (let i = 0; i < ms / 150; i++) { const a = await ag(`/${id}`); if (f(a)) return a; await sleep(150); } return ag(`/${id}`); };
+  const neu = (auftrag, x = {}) => ({ name: auftrag, auftrag, tz: "Europe/Berlin", modell: "ds", anfrage: { model: "x/y", reasoning: { effort: "low" } }, plan: { art: "jetzt" }, ...x });
+  await dpost({ dev: "A", items: [{ k: "gedaechtnis", id: "profil", data: { id: "profil", art: "profil", text: "Studiert in Bremen" } }, { k: "termine", id: "tx", data: { id: "tx", title: "Zahnarzt", date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), start: "23:58" } }] });
+  ok((await ag("/a1", neu("Suche etwas", { sofort: true }))).ok, "Agent: angelegt und angestoßen");
+  const a1 = await bis("a1", (a) => a.runden?.length && a.state === "ruht");
+  ok(a1.runden?.[0]?.text.includes("fertig") && a1.neu === 1 && a1.next === null, `Agent: lief ohne Client, Ergebnis ist ungelesen (${a1.runden?.[0]?.text})`);
+  ok(a1.runden[0].meta.usd === .4 && a1.runden[0].meta.suchen === 2 && a1.runden[0].meta.quellen[0].url === "https://a.de/x", "Agent: Kosten, Suchen und Quellen liegen dabei");
+  ok(yu[0].messages[0].content.includes("Studiert in Bremen") && yu[0].messages[0].content.includes("23:58 Zahnarzt") && yu[0].tools.map((x) => x.type).join() === "openrouter:web_search,openrouter:web_fetch", "Agent: kennt das Profil, darf suchen und lesen");
+  await ag("/a1/gelesen", {}); ok((await ag()).agenten[0].neu === 0, "Agent: gelesen gilt für alle Geräte");
+  await ag("/a1/los", { text: "Und günstiger?" }); const a1b = await bis("a1", (a) => a.runden?.length === 3 && a.state === "ruht");
+  const l = yu.at(-1).messages; ok(a1b.runden.map((r) => r.rolle).join() === "yu,du,yu" && l.at(-1).content.includes("Und günstiger?") && l.at(-2).role === "assistant", "Agent: Rückfrage kennt das frühere Ergebnis");
+  await ag("/a2", neu("STILL beobachten", { plan: { art: "tage", tage: [1, 2, 3, 4, 5, 6, 7], zeit: "08:00" }, sofort: true })); const a2x = await bis("a2", (a) => a.geprueft);
+  ok(a2x.neu === 0 && a2x.runden.length === 0 && a2x.next > Date.now() && a2x.next < Date.now() + 25 * 3600e3, "Agent: nichts Neues bleibt still, nächster Termin steht");
+  await ag("/a3", neu("WACKELT", { sofort: true })); const a3 = await bis("a3", (a) => a.runden?.length);
+  ok(a3.runden[0]?.text.includes("fertig") && !a3.runden[0].meta.fehler, "Agent: zweiter Versuch nach Serverfehler klappt");
+  await ag("/a4", neu("KAPUTT", { sofort: true })); const a4 = await bis("a4", (a) => a.runden?.length);
+  ok(a4.runden[0]?.meta.fehler && a4.runden[0].text.includes("überlastet") && a4.state === "ruht", "Agent: gibt nach zwei Versuchen auf und sagt warum");
+  await ag("/a5", neu("LANGSAM", { sofort: true })); await sleep(500); const vor = await ag("/a5"); await ag("/a5/stopp", {}); await sleep(1800); const nach = await ag("/a5");
+  ok(vor.state === "läuft" && nach.state === "ruht" && nach.runden.length === 0, "Agent: Stopp bricht ab");
+  { const d = new Date(Date.now() + 62_000), f = (o) => d.toLocaleString("sv-SE", { timeZone: "Europe/Berlin", ...o });
+    const p = await ag("/a8", neu("Pünktlich", { plan: { art: "einmal", datum: f({ year: "numeric", month: "2-digit", day: "2-digit" }), zeit: f({ hour: "2-digit", minute: "2-digit" }) } }));
+    const a = await bis("a8", (x) => x.runden?.length, 75_000), late = a.runden?.[0]?.ts - p.next; ok(late >= 0 && late < 4000, `Agent: der Wecker startet ihn von selbst zur geplanten Minute (${late} ms danach)`); }
+  await ag("/_limit", { limit: 1 }); await ag("/a6", neu("Teuer", { sofort: true })); const a6 = await bis("a6", (a) => a.runden?.length), vorher = yu.length;
+  ok(a6.runden[0]?.meta.limit && (await ag()).kosten.usd >= 1, `Agent: Monatslimit hält an (${(await ag()).kosten.usd.toFixed(2)} $)`);
+  await ag("/a6/los", {}); await sleep(900); ok((await ag("/a6")).runden.length === 1 && yu.length === vorher, "Agent: Limit wird nur einmal gemeldet, keine Anfrage geht raus");
+  ok((await ag("/a7", neu("", {}))).error && (await ag("/a7", neu("x", { tz: "Mond/Krater" }))).error, "Agent: unvollständig oder falsche Zeitzone wird abgelehnt");
+  await fetch(base + "/agent/a1", { method: "DELETE", headers: H }); ok((await ag()).agenten.every((a) => a.id !== "a1"), "Agent: gelöscht");
+  await ag("/a1", neu("Suche etwas", { runden: a1b.runden, plan: { art: "jetzt" } })); ok((await ag("/a1")).runden.length === 3, "Agent: aus dem Papierkorb samt Verlauf zurück");
+  ok((await ag("/_abo", { endpoint: "http://x.de", keys: { p256dh: "a", auth: "b" } })).error && (await ag("/_abo", { endpoint: "https://web.push.apple.com/x", keys: { p256dh: "a", auth: "b" } })).ok, "Push: nur https-Abos");
 } catch (e) { console.log("FEHLER", e); fail++; log += "\n" + e; }
 finally { wr.kill("SIGTERM"); mock.close(); fs.rmSync(".dev.vars", { force: true }); if (fail) console.log(log.slice(-2500)); console.log(fail ? `${fail} Fehler` : "Ergebnis: alles in Ordnung"); process.exit(fail ? 1 : 0); }

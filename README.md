@@ -32,7 +32,9 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen; Dateien bleiben auf dem Gerät |
 | `halten.js` | Halten im Eingabefeld wie in Claude: Plus öffnet die Fotoauswahl, der Sprechkreis nimmt auf, solange du hältst |
 | `tableiste.js` | Tableiste wie in Claude: Drücken, Wischen (Pille, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
-| `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness |
+| `yu.js`, `plan.js` | Bereich „Yǔ“: Aufgaben, die ohne geöffnete App laufen (Liste, Anlegen, Verlauf, Mitteilungen); Zeitplan aus dem Text lesen |
+| `wesen.js` | Yǔs Figur: 3D in WebGL, fünf Entwürfe, dazu die Symbole für die Tableiste; lädt erst bei Bedarf |
+| `tag.js` | Tab „Tag“: Status, Fristen, Woche, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Git-Tag `tag-bereich-5.66` |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
 | `lernen.js` | Lernschleife: Rückmeldungen notieren, täglich auswerten, neue Regeln prüfen und übernehmen; wöchentlich Gedächtnis aufräumen |
@@ -60,6 +62,8 @@ python3 tests/run.py
 Die Tests starten einen lokalen Server, öffnen die App in einem Handy-Fenster, ersetzen `fetch` durch eine Attrappe und prüfen etwa 40 Abläufe (Streaming, Neuversuch, Werkzeuge, Warteschlange, Eingabe …).
 
 Zusammenspiel mit dem Worker (braucht `cd worker && npm i`): `python3 tests/worker_e2e.py`. Startet App, `wrangler dev` und eine OpenRouter-Attrappe und prüft Proxy, Netzabbruch und Neustart mitten in einer Hintergrund-Antwort sowie den Abgleich zwischen zwei Geräten (Konflikt, Löschen).
+
+Bereich Yǔ, Tableiste, Seitenleiste: `python3 tests/yu.py`. Zeitplan aus dem Text: `node tests/plan.mjs` (braucht kurz eine `package.json` mit `"type": "module"`).
 
 ## Version erhöhen
 
