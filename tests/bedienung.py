@@ -69,6 +69,20 @@ async def main():
             t.ok(await js("!document.body.classList.contains('psheet-open') && document.activeElement.id === 'input'"), "„Erledigt“ schließt, die Tastatur kommt zurück")
             await js("document.activeElement.blur()"); await warte(500)
 
+            print("Modell-Knopf unter iOS")
+            # iOS: Wird pointerdown abgefangen, kommt kein mousedown mehr an, der Fokus wechselt nach dem Loslassen aber trotzdem. Nur ein abgefangenes touchend verhindert das.
+            await js("""(() => { let ab = false; window.__ios = true;
+              addEventListener("pointerdown", (e) => { ab = false; setTimeout(() => { ab = e.defaultPrevented; }); }, true);
+              addEventListener("touchend", (e) => { const a = document.activeElement; setTimeout(() => { if (window.__ios && ab && !e.defaultPrevented && !a.contains(e.target)) a.blur(); }, 1); }, true); })()""")
+            async def tipp(x, y): await finger("Start", x, y); await warte(80); await finger("End"); await warte(500)
+            await pg.tap("#input"); await warte(600)
+            for lauf in (1, 2):
+                await tipp(*await mitte("#modelChip"))
+                t.ok(await js("!!document.querySelector('.stk') && document.activeElement.id === 'input'"), f"Tipp {lauf} öffnet die Stärke, die Tastatur bleibt")
+                await tipp(200, 300)
+                t.ok(await js("!document.querySelector('.stk,.stk-nebel,.fliegt') && document.activeElement.id === 'input'"), f"Tipp daneben {lauf} schließt sie, die Tastatur bleibt")
+            await js("window.__ios = false; document.activeElement.blur()"); await warte(500)
+
             print("Sprechen")
             await pg.tap("#send"); await warte(1800)   # das Testmikrofon piept nur einmal je Sekunde
             t.ok(await js("document.querySelector('.box').classList.contains('rec') && !document.querySelector('.cwrap').classList.contains('halt')"), "antippen: freihändig")

@@ -184,7 +184,7 @@ export function startEinstellungen() {
   draggable($("pgrab"), $("psheet"), closePage);
   $("sheetX").addEventListener("click", () => setSheet(false));
   $("modelRow").addEventListener("click", () => { setSheet(false); modelPage(); });
-  $("modelChip").addEventListener("pointerdown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
+  $("modelChip").addEventListener("mousedown", (e) => e.preventDefault());       /* Tastatur bleibt offen, bis die Seite aufgeht */
   /* Knopf im Eingabefeld: Tippen oder Halten öffnet den Stärke-Regler (gehalten zieht derselbe Finger weiter), Wischen wechselt das Modell */
   {
     const chip = $("modelChip"), EASE = "cubic-bezier(0.23,1,0.32,1)";
@@ -225,6 +225,13 @@ export function startEinstellungen() {
     };
     chip.addEventListener("pointerup", end); chip.addEventListener("pointercancel", end);
     chip.addEventListener("contextmenu", (e) => e.preventDefault());
+    /* iOS nimmt dem Feld beim Tipp sonst den Fokus: die Zeile klappt zu, der Knopf verschwindet und der Klick geht ins Leere. Darum öffnet schon das Loslassen. */
+    chip.addEventListener("touchend", (e) => {
+      if (!e.cancelable) return;
+      e.preventDefault();
+      const t = e.changedTouches[0], r = chip.getBoundingClientRect();
+      if (!skip && t.clientX > r.left - 12 && t.clientX < r.right + 12 && t.clientY > r.top - 12 && t.clientY < r.bottom + 12) regler();
+    });
     chip.addEventListener("click", () => { if (!skip) regler(); });
   }
   $("wkForm").addEventListener("submit", async (e) => {
