@@ -17,10 +17,10 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["rund", "Wolke"], ["kumulus", "Kumulus"], ["locke", "Locke"], ["schweif", "Schweif"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
+const FIGUREN = [["fuenf", "Wolke"], ["rund", "Runde Wolke"], ["kumulus", "Kumulus"], ["locke", "Locke"], ["schweif", "Schweif"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
 const FRUEHER = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
-/* 6.5: einmal auf die runde Wolke umstellen, danach gilt deine Wahl */
-if (!store.get("yun.figur65")) { store.set("yun.figur65", "1"); store.set(FIGUR, "rund"); }
+/* 7.1: einmal auf die Wolke mit fünf Lappen umstellen, danach gilt deine Wahl */
+if (!store.get("yun.figur71")) { store.set("yun.figur71", "1"); store.set(FIGUR, "fuenf"); }
 const BEISPIELE = ["Jeden Morgen um 7 die KI-Nachrichten", "Freitags neue Fördermittel für Gastronomie", "Vergleiche drei Kassensysteme"];
 const TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], ct = (usd) => (usd >= 1 ? `${usd.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $` : `${(usd * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ct`);
 const neuId = () => `y${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -46,12 +46,12 @@ export function createYu(app) {
   const agent = (id) => stand.agenten.find((a) => a.id === id);
 
   /* ---------- Figur: schaut sich um, blinzelt, zwinkert, hört beim Diktieren zu, sieht dem Finger nach (wesen.js) ---------- */
-  let diktat = null, cv = null, wesen = null, art = store.get(FIGUR, "rund"), modul = null;
+  let diktat = null, cv = null, wesen = null, art = store.get(FIGUR, "fuenf"), modul = null;
   const buehne = $("yuFigur"), name = $("yuName");
   const holModul = () => (modul ||= import("./wesen.js"));
   async function figur(auftritt) {
     const m = await holModul();
-    if (![...m.NEUE, ...m.ARTEN].includes(art)) art = "rund";
+    if (![...m.NEUE, ...m.ARTEN].includes(art)) art = "fuenf";
     if (!wesen) { wesen = m.createWesen(cv, { art, ruhig: true }); buehne.classList.toggle("ohne", !wesen.ok); }
     wesen.start(); wesen.mood(stimmung());
     if (auftritt) wesen.enter();
