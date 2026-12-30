@@ -55,6 +55,11 @@ $("jump").addEventListener("click", () => {
 });
 
 /* Veränderlicher Zustand, den mehrere Module brauchen */
+/* Einmalig: Wer Haiku gewählt hatte, bekommt Kimi auf „Niedrig“; der bisherige Aufwand bleibt für die anderen Modelle gemerkt */
+if (store.get("aql.model") === "haiku") {
+  store.set("aql.eff.rest", `${store.get("aql.think") !== "0" ? 1 : 0}|${store.get("aql.effort") || "medium"}`);
+  store.set("aql.model", "k32"); store.set("aql.think", "0"); store.set("aql.effort", "low");
+}
 export const S = {
   choice: keyOf(store.get("aql.model")),
   think: store.get("aql.think") !== "0",

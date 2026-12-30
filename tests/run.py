@@ -900,7 +900,7 @@ async def main():
             r = await pg.evaluate("import('/models.js').then((m) => [m.params('ds', true, 'medium').reasoning.effort, m.params('ds', true, 'high').reasoning.effort, m.params('sonnet', true, 'medium').reasoning.effort, m.effortsOf('ds').map((e) => e.key), m.effortsOf('sonnet').map((e) => e.key)])")
             t.ok(r == ["low", "high", "medium", ["off", "low", "high"], ["low", "medium", "high"]], f"Aufwand: nur Stufen, die das Modell kennt {r}")
             r = await pg.evaluate("""import('/models.js').then((m) => [m.params('ds', true).provider.max_price, m.params('ds', true).provider.quantizations.includes('fp4'), m.params('gemini', false).reasoning, m.SHOWN, ['max', 'kimi', 'haiku', null].map(m.keyOf), m.params('sonnet', true).provider ?? null])""")
-            t.ok(r == [{"prompt": 0.15, "completion": 0.6}, False, {"effort": "low"}, ["ds", "haiku", "gemini", "sonnet"], ["sonnet", "sonnet", "haiku", "ds"], None], f"Anbieterwahl und vier Modelle, alte Wahl wird Sonnet {r}")
+            t.ok(r == [{"prompt": 0.15, "completion": 0.6}, False, {"effort": "low"}, ["ds", "k32", "gemini", "sonnet"], ["sonnet", "sonnet", "k32", "ds"], None], f"Anbieterwahl und vier Modelle, alte Wahl wird Sonnet {r}")
             await pg.evaluate("p => window.__plan.push(p)", {"chunks": [{"reasoning": "a"}] * 8 + [{"content": "Fertig."}], "gap": 100, "usage": {"cost": 0.001, "completion_tokens": 1000, "completion_tokens_details": {"reasoning_tokens": 900}}})
             await send(pg, "Tempo"); await idle(pg)
             meta = await pg.evaluate("[...document.querySelectorAll('.msg.bot .meta')].pop().textContent")

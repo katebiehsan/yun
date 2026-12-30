@@ -88,7 +88,15 @@ function markChoice() {
   const m = MODELS[S.choice];
   if (m) { $("modelSub").textContent = `${m.short} · ${effortLabel()}`; $("chipName").textContent = m.short; $("chipVer").textContent = m.ver || ""; $("chipEff").textContent = effortLabel(); $("modelChip").setAttribute("aria-label", `${m.short}${m.ver ? " " + m.ver : ""}, Aufwand ${effortLabel()}, Modell wechseln`); }
 }
-export function setModel(key) { S.choice = key; store.set("aql.model", S.choice); markChoice(); }
+/* Kimi merkt sich einen eigenen Aufwand und beginnt mit „Niedrig“: ohne Vorgabe denkt es auf der höchsten Stufe und wird teuer.
+   Beim Wechsel weg gilt wieder der Aufwand der anderen Modelle. */
+function swapEffort(from, to) {
+  if (from === to || (from !== "k32" && to !== "k32")) return;
+  store.set(from === "k32" ? "aql.eff.k32" : "aql.eff.rest", `${S.think ? 1 : 0}|${S.effort}`);
+  const [t, e] = (store.get(to === "k32" ? "aql.eff.k32" : "aql.eff.rest") || (to === "k32" ? "0|low" : "1|medium")).split("|");
+  S.think = t === "1"; S.effort = e; store.set("aql.think", t); store.set("aql.effort", e); markThink();
+}
+export function setModel(key) { swapEffort(S.choice, key); S.choice = key; store.set("aql.model", S.choice); markChoice(); }
 function setEffort(k) {
   S.think = k !== "off" && !(MODELS[S.choice]?.always && k === "low");
   if (k !== "off") { S.effort = k; store.set("aql.effort", k); }
