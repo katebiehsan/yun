@@ -38,6 +38,9 @@ async def main():
             await pg.tap("#tabs [data-tab=projects]"); st = await ev("[document.querySelectorAll('.tpill').length, document.querySelector('.tpill')?.getAnimations().length, document.body.dataset.tab]")
             t.ok(st[0] == 1 and st[1] >= 1 and st[2] == "projects", f"Pille gleitet, der Bereich ist sofort da ({st})")
             await pg.wait_for_timeout(700); t.ok(await ev("document.querySelectorAll('.tpill,.tcopy').length") == 0, "danach ist die Leiste wieder in Ruhe")
+            await ev("(() => { const o = Element.prototype.animate; window.__an = {}; Element.prototype.animate = function (...a) { const b = this.closest?.('#tabs button'); if (b) (window.__an[b.dataset.tab] ||= []).push(this.getAttribute('class')); return o.apply(this, a); }; })()")
+            for x in ["artifacts", "yu", "chat", "projects"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(700)
+            st = await ev("['chat', 'projects', 'yu', 'artifacts'].map(k => window.__an[k]?.length || 0)"); t.ok(all(n >= 2 and n % 2 == 0 for n in st), f"jedes Symbol bewegt sich beim Antippen, samt Kopie ({st})")
             for x in ["chat", "artifacts", "yu", "projects", "chat"]: await pg.tap(f"#tabs [data-tab={x}]"); await pg.wait_for_timeout(60)
             await pg.wait_for_timeout(700); t.ok(await ev("[document.body.dataset.tab, document.querySelectorAll('.tpill,.tcopy').length, document.querySelectorAll('#tabs [aria-current]').length]") == ["chat", 0, 1], "fünf schnelle Tipps enden sauber")
 

@@ -80,7 +80,7 @@ export function createTableiste(bar, items) {
     const von = currentIndex(); if (calm() || von < 0) return false;
     lift(von);
     const L = live, a = L.cx[von], dx = L.cx[to] - a, w = L.w0;
-    settle(to);
+    settle(to, true);
     if (live !== L) return true;
     const bild = (vorn, hinten, hoch, offset) => { const breit = w + Math.abs(dx) * (vorn - hinten), mitte = a + dx * (vorn + hinten) / 2; return { transform: `translateX(${mitte - w / 2}px) scale(${breit / w},${hoch})`, offset, easing: "cubic-bezier(.3,.1,.4,1)" }; };
     L.pill.animate([bild(0, 0, 1, 0), bild(.86, .42, .96, .26), bild(1.05, .95, 1.03, .56), bild(.99, 1.005, .99, .8), bild(1, 1, 1, 1)], { duration: SETTLE, fill: "backwards" });
@@ -88,7 +88,7 @@ export function createTableiste(bar, items) {
   }
 
   /* Pille rastet auf dem Ziel ein, danach übernimmt wieder die ruhende Pille an derselben Stelle */
-  function settle(to) {
+  function settle(to, tipp) {
     const L = live; if (!L) return;
     cancelAnimationFrame(L.raf); L.raf = 0;
     const target = tabs[to], change = to !== L.cur;
@@ -100,8 +100,9 @@ export function createTableiste(bar, items) {
     const label = L.label;
     if (label) { label.classList.remove("on"); setTimeout(() => label.remove(), 200); L.label = null; }
     tabs.forEach((b) => b.removeAttribute("aria-current"));
-    /* Vorher markieren, damit sich das schon gefüllte Symbol nicht noch einmal neu aufbaut */
-    target.setAttribute("aria-current", "page");
+    /* Nach dem Wischen vorher markieren, damit sich das schon gefüllte Symbol nicht noch einmal neu aufbaut.
+       Beim Tipp nicht: dann markiert views.js selbst und spielt dabei die Bewegung des Symbols */
+    if (!tipp) target.setAttribute("aria-current", "page");
     if (change) { eat = false; target.click(); eat = true; }
     L.done = setTimeout(drop, calm() ? 0 : SETTLE);
   }

@@ -52,10 +52,10 @@ export function createYu(app) {
     wesen.start(); wesen.mood(laeuft() ? "arbeit" : "ruhe");
     if (auftritt) wesen.enter();
   }
-  async function symbol() {   /* Tableiste und Seitenleiste zeigen dieselbe Figur */
+  async function symbol() {   /* Tableiste und Seitenleiste zeigen dieselbe Figur; #tabs, weil auch <body> data-tab trägt */
     if (art === "zeichen" && !document.querySelector(".ti[data-art]")) return;
     const m = await holModul();
-    for (const s of document.querySelectorAll('[data-tab="yu"] .ti, [data-nav="yu"] svg')) { s.innerHTML = m.SYMBOL[art]; s.dataset.art = art; }
+    for (const s of document.querySelectorAll('#tabs [data-tab="yu"] .ti, [data-nav="yu"] svg')) { s.innerHTML = m.SYMBOL[art]; s.dataset.art = art; }
   }
   /* Jede Figur bekommt eine frische Zeichenfläche: ein abgegebener WebGL-Kontext kommt auf derselben nicht zurück */
   function flaeche() {

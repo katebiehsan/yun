@@ -1630,8 +1630,8 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .tabbar button[hidden],.s-row[hidden]{display:none}
 .ti .a{fill:none;stroke:currentColor;stroke-width:var(--sw);stroke-linecap:round;stroke-linejoin:round}
 .ti .fig,.ti .reg,.ti .dach{transform-box:view-box;transform-origin:12px 13px}
-[data-tab="yu"] .ti .l{stroke-width:var(--sw)}
-[data-tab="yu"][aria-current] .ti .a,[data-tab="yu"] .tcopy .ti .a{stroke:var(--bar-sel)}
+:is(button[data-tab="yu"],[data-nav="yu"]) .ti .l{stroke-width:var(--sw)}
+[data-tab="yu"][aria-current] .ti .a,button[data-tab="yu"] .tcopy .ti .a{stroke:var(--bar-sel)}
 .s-row .ti{--sw:1.6}.s-row .ti .bodyo{fill:none}
 .tdot{position:absolute;left:calc(50% + .5rem);top:.5rem;width:.5rem;height:.5rem;border-radius:50%;background:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease;pointer-events:none}
 .tabbar button.unread .tdot{opacity:1;transform:none;transition-duration:320ms}
