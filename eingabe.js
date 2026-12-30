@@ -138,7 +138,7 @@ export function redoMenu(c, anchor) {
   const used = modelOf(pair[1]) || S.choice;
   const keys = [...new Set([used, ...SHOWN, S.choice])].filter((k) => MODELS[k]);
   popMenu(anchor, keys.map((k) => ["arrow-clockwise", k === used ? `Nochmal mit ${MODELS[k].short}` : `Mit ${MODELS[k].short}`,
-    () => onSubmit(null, { q: pair[0].content, cfg: { choice: k, think: S.think, effort: S.effort, web: S.web }, redo: c })]));
+    () => onSubmit(null, { q: pair[0].content, cfg: { choice: k, think: k === "k32" && S.choice !== k ? false : S.think, effort: S.effort, web: S.web }, redo: c })]));
 }
 function startEdit(c) {
   const pair = lastPair(c); if (!pair || c !== S.cur || jobs.has(c)) return;
