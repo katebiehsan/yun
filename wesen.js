@@ -305,6 +305,12 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
   const NICKERCHEN = 90, WINK = .46, DREH = .95;
   let winkS = 0, winkT = 0, drehR = 0, drehT = 0, muede = 0, wach = t, tunAt = t + 5, gedreht = t, letzt = -1, bilder = 0;
   const auge = F(1, 120, 16);
+  /* Knautschen (Hauptfigur, nach der Aufnahme vom 30.12.2026, 22:41 gemessen): streckt sich, sackt auf den Füßen zusammen, hält kurz mit flachen Augen,
+     federt hoch und wackelt links und rechts aus. Je Stufe: Zeit, Stauchung (+ flach, − gestreckt), Blick x/y, Neigung, wie offen die Augen sind */
+  const KNAUTSCH = [[0, 0, 0, 0, 0, 1], [.38, -.13, 0, .12, 0, 1], [.52, .2, 0, -.1, 0, .3], [.88, .2, 0, -.1, 0, .3], [1.05, -.05, -.25, .2, 0, 1], [1.32, .06, -.5, -.45, -.13, 1], [1.62, -.05, -.3, .3, -.1, 1],
+    [1.88, .08, 0, -.3, 0, 1], [2.1, -.04, .4, .35, .1, 1], [2.38, .06, .45, -.3, .1, 1], [2.75, 0, 0, 0, 0, 1]];
+  let knT = -1, knG = 1, knLid = 1, blickN = 0;
+  const knautsche = (g = 1) => { if (knT >= 0) return; knT = 0; knG = g; };
   const weich = (x) => x * x * x * (x * (6 * x - 15) + 10);
   const zwinker = (seite = Math.random() < .5 ? -1 : 1) => { winkS = seite; winkT = WINK; s.rol.v += seite * -1.1; s.sq.v += .5; };
   const drehe = (r = Math.random() < .5 ? -1 : 1) => { if (drehT > 0) return; drehR = r; drehT = DREH; gedreht = t; s.y.v += 1; s.sq.v -= 1.6; };
@@ -312,7 +318,7 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
   const streck = () => { s.sq.v -= 2.4; s.y.v += .5; };
   const doppelt = () => { blinkT = LID * 2; blinkAt = t + LID * 2 + .1; };
   /* Was es von selbst tut, nie zweimal hintereinander dasselbe, eine Drehung höchstens alle 40 s */
-  const REGUNG = [zwinker, nick, doppelt, zwinker, streck, () => (t - gedreht > 40 ? drehe() : nick())];
+  const REGUNG = RUHE ? [() => knautsche(1), () => knautsche(.55), zwinker, () => knautsche(.55), doppelt, () => (t - gedreht > 40 ? drehe() : knautsche(1))] : [zwinker, nick, doppelt, zwinker, streck, () => (t - gedreht > 40 ? drehe() : nick())];
   const wecken = () => { wach = t; if (muede > .3) { s.sq.v -= 2; s.y.v += .8; blinkT = LID * 2; } muede = 0; };
 
   function build() {
@@ -344,8 +350,8 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     const R = [cz * cy, sz * cx + cz * sy * sx, sz * sx - cz * sy * cx, -sz * cy, cz * cx - sz * sy * sx, cz * sx + sz * sy * cx, sy, -cy * sx, cy * cx];
     gl.uniformMatrix3fv(u.uM, false, R);
     const g = Math.max(.02, s.size.x), q = s.sq.x;
-    gl.uniform3f(u.uS, g * (1 + q * .5), g * (1 - q), g * (1 + q * .5)); gl.uniform2f(u.uO, 0, s.y.x);
-    gl.uniform1f(u.uT, t); gl.uniform1f(u.uW, s.w.x); gl.uniform1f(u.uB, Math.min(blink, 1 - muede));
+    gl.uniform3f(u.uS, g * (1 + q * .5), g * (1 - q), g * (1 + q * .5)); gl.uniform2f(u.uO, 0, s.y.x - (RUHE ? q * .78 * g : 0));   /* die Hauptfigur steht: gestaucht wird sie von den Füßen aus */
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uW, s.w.x); gl.uniform1f(u.uB, Math.min(blink, 1 - muede, knLid));
     if (u.uZ) { const p = winkT > 0 ? 1 - winkT / WINK : 1; gl.uniform3f(u.uZ, winkT > 0 ? winkS : 0, p < .22 ? 1 - p / .22 : p > .74 ? (p - .74) / .26 : 0, auge.x); } gl.uniform1f(u.uF, Math.min(1, Math.max(0, s.form.x))); gl.uniform1f(u.uJ, joy > 0 ? 1 : 0); gl.uniform1f(u.uP, 2.44 / px);
     gl.uniform2f(u.uL, s.lx.x, s.ly.x);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -357,21 +363,30 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     muede += ((schlaeft ? 1 : 0) - muede) * (1 - Math.exp(-dt * (schlaeft ? .9 : 9))); if (muede < .001) muede = 0;
     if (t > tunAt) {
       tunAt = t + 6 + Math.random() * 8;
-      if (ruht && !schlaeft && !held) { let i; do i = Math.floor(Math.random() * REGUNG.length); while (i === letzt); letzt = i; REGUNG[i](); }
+      if ((ruht || (RUHE && mood === "arbeit")) && !schlaeft && !held && knT < 0) { let i; do i = Math.floor(Math.random() * REGUNG.length); while (i === letzt); letzt = i; REGUNG[i](); }
     }
     if (schlaeft) { s.pit.to = -.10; s.rol.to = .06; s.yaw.to = 0; s.lx.to = s.ly.to = 0; lookAt = t + 1; }
-    if (t > lookAt && !held) {   /* schaut sich in unregelmäßigen Abständen um */
+    if (RUHE && mood !== "hoert" && t > lookAt && !held && knT < 0) {   /* schaut in die Mitte, dann zur einen Seite, zur anderen und zurück */
+      if (!blickN) seite = Math.random() < .5 ? -1 : 1;
+      const [x, y, dauer] = [[seite * .9, -.12, 1.2], [-seite * .9, -.08, 1], [0, 0, 2.2 + Math.random() * 3]][blickN]; blickN = (blickN + 1) % 3; look(x, y); lookAt = t + dauer;
+    } else if (t > lookAt && !held && knT < 0) {   /* schaut sich in unregelmäßigen Abständen um */
       lookAt = t + (1.6 + Math.random() * 2.6) * (ruhig ? .8 : 1);
       const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; if (mood === "hoert") look(x * .16, -.18 + y * .1); else look(x * .8, y * .7);
     }
     if (t > blinkAt) { blinkAt = t + (RUHE ? 5 + Math.random() * 3 : (2.2 + Math.random() * 3.4) * TAKT); blinkT = LID * 2; }
     if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / LID - 1); if (blinkT <= 0) blink = 1; }
-    s.y.to = ATEM[0] * Math.sin(t * (muede > .5 ? .9 : ATEM[1])) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
-    s.w.to = mood === "arbeit" ? 1 : 0; auge.to = mood === "hoert" ? 1.12 : 1;
+    s.y.to = ATEM[0] * Math.sin(t * (muede > .5 ? .9 : ATEM[1])) + (mood === "arbeit" && !RUHE ? .03 * Math.sin(t * 5) : 0);
+    s.w.to = mood === "arbeit" && !RUHE ? 1 : 0; auge.to = mood === "hoert" ? 1.12 : 1;
     if (mood !== "hoert") { s.sq.to = muede > .5 ? .03 * Math.sin(t * .9) : 0; if (s.form.to === 1) s.size.to = t < puls ? 1.05 : 1; }
+    if (knT >= 0) {
+      knT += dt; const i = KNAUTSCH.findIndex((k) => k[0] > knT);
+      if (i < 0 || mood === "hoert") { knT = -1; knLid = 1; blickN = 0; if (mood !== "hoert") { look(0, 0); lookAt = t + 1.5; } }
+      else { const a = KNAUTSCH[i - 1], b = KNAUTSCH[i], p = (knT - a[0]) / (b[0] - a[0]), e = p * p * (3 - 2 * p), z = (n) => a[n] + (b[n] - a[n]) * e;
+        s.sq.to = z(1) * knG; look(z(2) * knG, z(3) * knG); s.rol.to = z(4) * knG; knLid = 1 - (1 - z(5)) * knG; }
+    }
     for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of FEDERN) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
   }
-  let stupser = 0, puls = 0;
+  let stupser = 0, puls = 0, seite = 1;
   const FEDERN = [...Object.values(s), auge];
   let blinkT = 0, takt = 0;
   const look = (x, y) => { s.yaw.to = -x * .42 * MASS; s.pit.to = y * .26 * MASS; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
@@ -409,9 +424,9 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
       mood = m; if (m === "hoert") { held = 0; look(0, -.2); lookAt = t + 1.5; }
       if (m === "froh") { mood = "ruhe"; joy = 1.5; s.y.v = 2.6; s.sq.v = -3; if (Math.random() < .5) drehe(); }
     },
-    look(x, y) { wecken(); held = 1.4; look(x, y); },
-    /* Angetippt: beim ersten Mal ein Freudenhüpfer, dann im Wechsel Drehung und Zwinkern */
-    poke() { wecken(); puls = RUHE ? t + .16 : 0; const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; if (!RUHE) { s.sq.v = 5; s.y.v = 1.1; } },
+    look(x, y) { wecken(); held = 1.4; blickN = 2; look(x, y); },
+    /* Angetippt: die Hauptfigur knautscht sich, die anderen beim ersten Mal mit einem Freudenhüpfer, dann im Wechsel Drehung und Zwinkern */
+    poke() { wecken(); if (RUHE) { puls = t + .16; knautsche(1); return; } const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; s.sq.v = 5; s.y.v = 1.1; },
     /* Lautstärke 0…1 beim Diktieren: es wächst und streckt sich mit der Stimme */
     pegel(v) { if (mood !== "hoert") return; s.size.to = 1 + v * .07; s.sq.to = -v * .09; },
     pose(p) { for (const k in p) if (s[k]) { s[k].x = s[k].to = p[k]; s[k].v = 0; } if (p.t !== undefined) t = p.t; if (p.blink !== undefined) blink = p.blink; if (p.joy) joy = p.joy; if (p.wink) { winkS = p.wink; winkT = WINK * .5; } if (p.muede !== undefined) muede = p.muede; if (p.dreh !== undefined) { drehR = 1; drehT = DREH * (1 - p.dreh); } if (ok) draw(); },
