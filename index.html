@@ -194,7 +194,6 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
 <div class="topedge" aria-hidden="true"></div>
 <div class="botedge" aria-hidden="true"></div>
 <div class="main" id="main">
-  <div class="himmel" aria-hidden="true"></div>
   <div class="fade"></div>
   <button class="circle hb" id="menuBtn" aria-label="Chats"><svg class="ic"><use href="#sf-menu"/></svg></button>
   <div class="phead" id="phead"></div>
@@ -234,6 +233,18 @@ if(navigator.standalone){const p=document.createElement("div");p.style.cssText="
   <section class="view" id="view" aria-labelledby="vTitle" hidden><h1 class="vtitle" id="vTitle"></h1><div id="vBody"></div></section>
   <button type="button" class="circle vmore" id="vMore" hidden aria-label="Mehr" aria-haspopup="menu"><svg class="ic"><use href="#sf-ellipsis"/></svg></button>
   <button type="button" class="vadd" id="vAdd" hidden><svg class="ic"><use href="#sf-plus"/></svg><span id="vAddTxt">Neu</span></button>
+  <!-- Yǔ: Figur und Name schweben über dem Verlauf, darunter die eigene Schreibleiste (yu.js) -->
+  <div class="yu-kopf" id="yuKopf"><div class="yu-figur" id="yuFigur"></div><button type="button" class="yu-name" id="yuName"></button></div>
+  <form class="tdock yu-dock" id="yuDock" autocomplete="off">
+    <div class="tdock-kind" id="yuKind"><span id="yuKindTxt" aria-live="polite"></span><button type="button" id="yuKindBtn"></button></div>
+    <div class="yu-diktat" id="yuDict"></div>
+    <div class="tdock-row">
+      <button type="button" class="yu-plus" id="yuPlus" aria-label="Aufgabe mit Zeitplan"><svg class="ic"><use href="#sf-plus"/></svg></button>
+      <div class="yu-feld"><span class="yu-ph" id="yuPh" aria-hidden="true"></span><textarea id="yuInput" rows="1" maxlength="8000" aria-label="Nachricht an Yǔ" enterkeyhint="enter" autocapitalize="sentences"></textarea><canvas id="yuWave" aria-hidden="true"></canvas></div>
+      <button type="button" class="mic" id="yuMic" aria-label="Diktieren" aria-pressed="false"></button>
+      <button type="submit" class="tdock-send" id="yuSend" aria-label="Senden"><svg class="ic"><use href="#sf-arrow-up"/></svg></button>
+    </div>
+  </form>
   <form class="tdock" id="tgDock" autocomplete="off">
     <div class="tdock-kind" id="tgKind"><span id="tgKindTxt" aria-live="polite"></span><button type="button" id="tgSwap">Als Notiz</button></div>
     <div class="tdock-row">

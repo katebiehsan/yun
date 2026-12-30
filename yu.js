@@ -1,6 +1,8 @@
-/* Yǔ (雨, Regen): Aufgaben, die ohne geöffnete App laufen. Bereich mit Figur, Liste, Aufgabe anlegen, Verlauf mit Rückfragen.
-   Gearbeitet wird im Worker (worker/src/agenten.js); hier liegt nur die Anzeige und eine Kopie für den sofortigen Start (kv „yu“). */
+/* Yǔ: der Chat mit deinem Agenten (Vorbild: Ehsans Aufnahme vom 30.12.2026). Oben in der Mitte die Figur, darunter ihr Name, darunter ein
+   einziger Verlauf: deine Aufträge rechts, Ergebnisse links. Gearbeitet wird im Worker (worker/src/agenten.js), auch wenn die App zu ist.
+   Ein Tipp auf einen Aufgabennamen zeigt nur diese Aufgabe; die Liste aller Aufgaben liegt hinter dem Knopf oben rechts. */
 import { $, el, icon, row, group, foot, heading, openPage, closePage, pageOpen, anchorMenu, toast, askConfirm } from "./ui.js";
+import { createDictation } from "./voice.js";
 import { store, calm } from "./state.js";
 import { getKv, setKv } from "./db.js";
 import { workerOn, wFetch } from "./worker.js";
@@ -26,25 +28,27 @@ async function ruf(path = "", body, method) {
   try { r = await wFetch(`/agent${path}`, { method: method || (body ? "POST" : "GET"), cache: "no-store", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) }); }
   catch { throw Object.assign(new Error("Keine Verbindung. Prüfe dein Netz."), { netz: true }); }
   const j = await r.json().catch(() => ({}));
-  if (r.ok && !path && !Array.isArray(j.agenten)) throw new Error("Der Worker hat unerwartet geantwortet. Adresse in den Einstellungen prüfen.");
+  if (r.ok && /^(\?|$)/.test(path) && !Array.isArray(j.agenten)) throw new Error("Der Worker hat unerwartet geantwortet. Adresse in den Einstellungen prüfen.");
   if (r.ok) return j;
   if (r.status === 404 && j.error === "Unbekannt.") throw Object.assign(new Error("Dein Worker ist noch auf dem alten Stand. In Cloudflare neu ausrollen, dann geht es los."), { alt: true });
   throw new Error(j.error || `Fehler ${r.status}.`);
 }
 
 export function createYu(app) {
-  let stand = { agenten: [], kosten: null, push: null }, fehler = "", geladen = null, offen = null, takt = 0, blase = null;
-  const laden = () => (geladen ||= getKv("yu").catch(() => null).then((v) => { if (Array.isArray(v?.agenten)) stand = v; }));
-  const rueck = [];
+  let stand = { agenten: [], kosten: null, push: null }, runden = [], fehler = "", geladen = null, takt = 0;
+  let nur = null, bezug = null, ohneBezug = false, mehrAls = 60, erst = true;   /* nur = eine einzelne Aufgabe · bezug = ausdrücklich gewählte Rückfrage */
+  const auf = new Set(), da = new Set();   /* aufgeklappte und schon gezeigte Blasen */
+  const laden = () => (geladen ||= Promise.all([getKv("yu"), getKv("yu-verlauf")]).catch(() => []).then(([v, r]) => { if (Array.isArray(v?.agenten)) stand = v; if (Array.isArray(r)) runden = r; for (const x of blasen()) da.add(x.key); }));
+  const agent = (id) => stand.agenten.find((a) => a.id === id);
 
-  /* ---------- Figur ---------- */
-  let cv = null; const buehne = el("div.yu-b"), spruch = el("button.yu-bl", { type: "button", "aria-live": "polite" });
-  let wesen = null, art = store.get(FIGUR, "zeichen"), modul = null, bt = 0;
+  /* ---------- Figur: steht fast still, nur der Blick wandert, und sie blinzelt ---------- */
+  let cv = null, wesen = null, art = store.get(FIGUR, "zeichen"), modul = null;
+  const buehne = $("yuFigur"), name = $("yuName");
   const holModul = () => (modul ||= import("./wesen.js"));
   async function figur(auftritt) {
     const m = await holModul();
     if (!m.ARTEN.includes(art)) art = "zeichen";
-    if (!wesen) { wesen = m.createWesen(cv, { art }); buehne.classList.toggle("ohne", !wesen.ok); }
+    if (!wesen) { wesen = m.createWesen(cv, { art, ruhig: true }); buehne.classList.toggle("ohne", !wesen.ok); }
     wesen.start(); wesen.mood(laeuft() ? "arbeit" : "ruhe");
     if (auftritt) wesen.enter();
   }
@@ -53,42 +57,34 @@ export function createYu(app) {
     const m = await holModul();
     for (const s of document.querySelectorAll('[data-tab="yu"] .ti, [data-nav="yu"] svg')) { s.innerHTML = m.SYMBOL[art]; s.dataset.art = art; }
   }
-  function sprich(text, nach) {
-    clearTimeout(bt);
-    if (spruch.textContent !== text) { spruch.textContent = text; if (!calm()) spruch.animate([{ transform: "scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.3,1.35,.5,1)" }); }
-    if (nach) bt = setTimeout(() => sprich(nach), 1900);
-  }
   /* Jede Figur bekommt eine frische Zeichenfläche: ein abgegebener WebGL-Kontext kommt auf derselben nicht zurück */
   function flaeche() {
     const neu = el("canvas.yu-fig", { "aria-hidden": "true" });
     neu.addEventListener("click", () => wesen?.poke());
-    neu.addEventListener("pointermove", (e) => { const r = neu.getBoundingClientRect(); wesen?.look((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); });
-    if (cv) cv.replaceWith(neu); else buehne.append(spruch, neu);
+    if (cv) cv.replaceWith(neu); else buehne.append(neu);
     cv = neu;
   }
-  spruch.addEventListener("click", () => { const a = blase && stand.agenten.find((x) => x.id === blase); a ? zeige(a.id) : neu(); });
 
   const laeuft = () => stand.agenten.filter((a) => a.state !== "ruht").length;
   const ungelesen = () => stand.agenten.filter((a) => a.neu);
-  function lage() {
-    const u = ungelesen(), l = laeuft(), n = stand.agenten.filter((a) => a.next && a.state === "ruht").sort((a, b) => a.next - b.next)[0];
-    blase = u[0]?.id || null;
-    if (u.length) return u.length === 1 ? "Ich hab was für dich." : `Ich hab ${u.length} Ergebnisse für dich.`;
-    if (l) return l === 1 ? "Bin dran." : `Ich arbeite an ${l} Aufgaben.`;
-    return n ? `Nächste Aufgabe: ${wannText(n.next)}` : "Was kann ich dir abnehmen?";
-  }
 
   /* ---------- Daten ---------- */
   function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); arbeitet("yu", laeuft() > 0); }
+  const sichtbar = () => document.body.dataset.tab === "yu" && document.visibilityState === "visible";
+  const kennung = () => JSON.stringify(stand.agenten.map((a) => [a.id, a.state, a.neu, a.last?.ts]));
   async function hole() {
     try {
-      const vorher = new Map(stand.agenten.map((a) => [a.id, a.neu]));
-      stand = await ruf(); fehler = ""; setKv("yu", stand).catch(() => {});
-      if (sichtbar() && stand.agenten.some((a) => a.neu > (vorher.get(a.id) ?? 0))) wesen?.mood("froh"); else wesen?.mood(laeuft() ? "arbeit" : "ruhe");
+      const vorher = kennung(), neuVorher = ungelesen().length;
+      const j = await ruf("?verlauf=1"); fehler = "";
+      const { runden: r, ...rest } = j; stand = rest;
+      /* Älterer Worker kennt den gemeinsamen Verlauf noch nicht: dann je Aufgabe holen, aber nur, wenn sich etwas getan hat */
+      if (Array.isArray(r)) runden = r;
+      else if (!runden.length || kennung() !== vorher) runden = (await Promise.all(stand.agenten.map((a) => ruf(`/${a.id}`).then((d) => d.runden.map((x) => ({ ...x, agent: a.id }))).catch(() => runden.filter((x) => x.agent === a.id))))).flat().sort((a, b) => a.ts - b.ts);
+      setKv("yu", stand).catch(() => {}); setKv("yu-verlauf", runden.slice(-120)).catch(() => {});
+      if (sichtbar() && ungelesen().length > neuVorher) wesen?.mood("froh"); else wesen?.mood(laeuft() ? "arbeit" : "ruhe");
     } catch (e) { fehler = e.netz && stand.agenten.length ? "" : e.message; }
     punkt(); planeTakt();
   }
-  const sichtbar = () => document.body.dataset.tab === "yu" && document.visibilityState === "visible";
   /* Nur nachfragen, solange etwas läuft oder gleich beginnt und du hinsiehst */
   function planeTakt() {
     clearTimeout(takt);
@@ -96,45 +92,166 @@ export function createYu(app) {
     const bald = stand.agenten.some((a) => a.next && a.next < Date.now() + 90_000);
     if (laeuft() || (bald && sichtbar())) takt = setTimeout(auffrischen, laeuft() ? 2500 : 15_000);
   }
-  async function auffrischen() {
-    const vor = JSON.stringify(stand.agenten), f = fehler; await hole();
-    if (JSON.stringify(stand.agenten) !== vor || fehler !== f) { if (document.body.dataset.tab === "yu") malen(); if (offen) offen.neu(); }
-  }
+  async function auffrischen() { await hole(); if (document.body.dataset.tab === "yu") malen(); }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && workerOn()) auffrischen(); else clearTimeout(takt); });
+  /* Was du siehst, gilt als gelesen */
+  function gelesen() {
+    if (!sichtbar() || pageOpen()) return;
+    for (const a of ungelesen()) if (!nur || a.id === nur) { a.neu = 0; ruf(`/${a.id}/gelesen`, {}).catch(() => {}); }
+    punkt();
+  }
 
-  /* ---------- Bereich ---------- */
-  const liste = el("div.yu-l");
-  let erst = true;
-  function zeile(a) {
-    const an = a.state !== "ruht", sub = an ? (a.state === "wartet" ? "Startet gleich" : "Arbeitet gerade") : a.last ? a.last.text : a.an === false ? "Pausiert" : a.next ? `Startet ${wannText(a.next)}` : "Bereit";
-    const b = el(`button.yu-z${a.neu ? ".neu" : ""}${an ? ".an" : ""}`, { type: "button", "data-id": a.id, onclick: () => zeige(a.id) },
-      el("strong", { text: a.name }),
-      el("span.yu-zr", {}, an ? el("i.yu-dreh", { "aria-label": "läuft" }) : a.neu ? el("i.yu-p", { "aria-label": "neu" }) : null, an || !a.last ? null : el("small", { text: wannText(a.last.ts) })),
-      el("small.yu-zs", { text: sub }),
-      ["tage", "stunden", "einmal"].includes(a.plan?.art) ? el(`span.yu-pl${a.an === false ? ".aus" : ""}`, { html: icon(a.an === false ? "pause" : "arrow-clockwise") }, el("span", { text: a.an === false ? `${planText(a.plan)}, pausiert` : planText(a.plan) })) : null);
-    return b;
+  /* ---------- Verlauf ---------- */
+  const faden = el("div.yc-v", { role: "log", "aria-label": `Chat mit ${NAME}` }), view = $("view");
+  /* Die Aufgabe selbst steht nicht in den Runden, ihr Zeitpunkt steckt in der Kennung (y + Zeit zur Basis 36) */
+  const geboren = (a) => { const n = parseInt(String(a.id).slice(1, 9), 36); return n > 1.7e12 && n < 4e12 ? n : (runden.find((r) => r.agent === a.id)?.ts || Date.now()) - 1; };
+  function blasen() {
+    const l = stand.agenten.filter((a) => !nur || a.id === nur).map((a) => ({ key: `a${a.id}`, ts: geboren(a), rolle: "du", text: a.auftrag, a, start: true }));
+    for (const r of runden) { const a = agent(r.agent); if (a && (!nur || a.id === nur)) l.push({ key: `r${r.nr}`, ts: r.ts, rolle: r.rolle, text: r.text, meta: r.meta || {}, a, r }); }
+    return l.sort((x, y) => x.ts - y.ts || (x.start ? -1 : 1));
   }
-  function malen() {
-    const l = stand.agenten, leer = !l.length;
-    buehne.classList.toggle("klein", !leer);
-    document.body.classList.toggle("yu-voll", !leer);
-    if (fehler) liste.replaceChildren(el("p.yu-f", { text: fehler }));
-    else if (leer) liste.replaceChildren(el("h1.yu-t", { text: "Gib eine Aufgabe ab" }), el("p.yu-s", { text: `${NAME} arbeitet weiter, während du weg bist, und meldet sich, sobald etwas fertig ist.` }),
-      el("div.yu-bsp", {}, ...BEISPIELE.map((t) => el("button", { type: "button", text: t, onclick: () => neu(t) }))));
-    else {
-      const rang = (a) => (a.neu ? 0 : a.state !== "ruht" ? 1 : a.next ? 2 : 3), sortiert = [...l].sort((a, b) => rang(a) - rang(b) || (rang(a) === 2 ? a.next - b.next : (b.last?.ts || 0) - (a.last?.ts || 0)));
-      liste.replaceChildren(el("div.yu-k", {}, ...sortiert.map(zeile)));
+  const tagText = (ts) => { const w = wannText(ts); return w.charAt(0).toUpperCase() + w.slice(1); };
+  function blase(b, vor, letzte, letzteDu) {
+    const gruppe = vor && vor.rolle === b.rolle && vor.a.id === b.a.id && b.ts - vor.ts < 36e5, box = el(`div.yc.${b.rolle}${gruppe ? ".zu" : ""}${b.meta?.fehler ? ".fehl" : ""}`, { "data-key": b.key });
+    if (b.rolle === "du") {
+      box.append(el("div.yc-b", { text: b.text }));
+      const plan = b.start && b.a.plan?.art !== "jetzt";
+      if (plan) box.append(el("button.yc-n", { type: "button", onclick: () => zeige(b.a.id) }, el("span", { html: icon(b.a.an === false ? "pause" : "arrow-clockwise") }), `${planText(b.a.plan)}${b.a.an === false ? ", pausiert" : ""}`));
+      else if (b === letzteDu) box.append(el("small.yc-n", { text: b.a.state === "wartet" ? "Zugestellt" : "Gesehen" }));
+      return box;
     }
-    if (!erst) sprich(lage());
+    /* Der Name der Aufgabe steht nur darüber, wenn er nicht schon aus der Frage direkt davor klar ist */
+    if (!nur && vor?.a.id !== b.a.id) box.append(el("button.yc-w", { type: "button", text: b.a.name, onclick: () => zeige(b.a.id) }));
+    const lang = b.text.length > 1100 && !auf.has(b.key), md = el("div.msg.bot", { html: render(b.text) }), innen = el(`div.yc-b${lang ? ".lang" : ""}`, {}, md);
+    for (const l of md.querySelectorAll("a[href^='http']")) { l.target = "_blank"; l.rel = "noopener noreferrer"; }
+    if (lang) innen.append(el("button.yc-mehr", { type: "button", text: "Weiterlesen", onclick: (e) => { e.stopPropagation(); auf.add(b.key); innen.classList.remove("lang"); e.currentTarget.remove(); } }));
+    const q = (b.meta.quellen || []).filter((x) => !b.text.includes(x.url));
+    const kop = el("button", { type: "button", "aria-label": "Kopieren", html: icon("document-on-document"), onclick: async () => { if (await copyText(b.text)) { kop.innerHTML = icon("checkmark"); setTimeout(() => { kop.innerHTML = icon("document-on-document"); }, 1500); } } });
+    const frag = el("button", { type: "button", "aria-label": "Rückfrage stellen", html: icon("arrow-uturn-backward"), onclick: () => { bezug = b.a.id; ohneBezug = false; ein.focus({ preventScroll: true }); passt(); } });
+    const chat = el("button", { type: "button", "aria-label": "Im Chat weiterführen", html: icon("message"), onclick: () => app.toChat(b.a, b.r) });
+    box.append(innen, ...(q.length ? [el("div.sources", {}, ...q.slice(0, 6).map((x) => el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url })))] : []),
+      el("div.yc-m", {}, ...(b.meta.fehler ? [] : [kop, frag, chat]), el("small", { text: [wannText(b.ts), b.meta.usd ? ct(b.meta.usd) : "", b.meta.gekuerzt ? "gekürzt" : ""].filter(Boolean).join(" · ") })));
+    /* Knöpfe, Zeit und Kosten stehen unter dem neuesten Ergebnis, bei älteren nach einem Tipp auf die Blase */
+    if (b === letzte) box.classList.add("auf");
+    innen.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !getSelection()?.toString()) box.classList.toggle("auf"); });
+    return box;
   }
+  function tippt(a, einzeln) {
+    return el("div.yc.yu.tippt", { "data-key": `t${a.id}` }, einzeln || nur ? null : el("span.yc-w", { text: a.name }),
+      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet", html: denkt() }), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
+  }
+  let bild = "";
+  const unten = () => view.scrollHeight - view.scrollTop - view.clientHeight < 90;
+  const ansEnde = (weich) => view.scrollTo({ top: view.scrollHeight, behavior: weich && !calm() ? "smooth" : "auto" });
+  /* zu: "ende" springt ans Ende, "neu" zum ersten ungelesenen Ergebnis */
+  function malen(zu) {
+    if (nur && !agent(nur)) nur = null;
+    const alle = blasen(), l = alle.slice(-mehrAls), an = stand.agenten.filter((a) => a.state !== "ruht" && (!nur || a.id === nur));
+    const a0 = nur && agent(nur), sig = JSON.stringify([nur, fehler, mehrAls, l.map((b) => [b.key, b.text.length]), stand.agenten.map((a) => [a.id, a.state, a.an, a.name, a.next, planText(a.plan)])]);
+    name.replaceChildren(el("span", { text: a0 ? a0.name : NAME }), ...(a0 ? [el("i", { html: icon("xmark") })] : [])); name.classList.toggle("eins", !!a0); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : NAME);
+    ein.disabled = !!(a0 && a0.state !== "ruht"); $("yuPh").textContent = ein.disabled ? `${NAME} arbeitet gerade` : a0 ? "Rückfrage stellen" : `Nachricht an ${NAME}`; passt();
+    if (sig === bild && !zu) { gelesen(); return; }
+    bild = sig;
+    const war = unten(), neue = l.filter((b) => !da.has(b.key)), ersteNeu = zu === "neu" ? l.find((b) => b.r?.neu && b.rolle === "yu") : null;
+    const yus = l.filter((b) => b.rolle === "yu"), letzte = yus[yus.length - 1], dus = l.filter((b) => b.rolle === "du"), letzteDu = dus[dus.length - 1], teile = [];
+    if (alle.length > l.length) teile.push(el("button.yc-frueher", { type: "button", text: "Frühere anzeigen", onclick: () => { const h = view.scrollHeight; mehrAls += 60; malen(); view.scrollTop += view.scrollHeight - h; } }));
+    if (a0) teile.push(el("p.yc-t", { text: [planText(a0.plan), a0.an === false ? "pausiert" : a0.next && a0.state === "ruht" ? `nächstes Mal ${wannText(a0.next)}` : "", a0.geprueft && a0.geprueft !== a0.last?.ts ? `zuletzt geprüft ${wannText(a0.geprueft)}` : ""].filter(Boolean).join(" · ") }));
+    l.forEach((b, i) => { const vor = l[i - 1]; if (!vor || b.ts - vor.ts > 3 * 36e5) teile.push(el("p.yc-t", { text: tagText(b.ts) })); teile.push(blase(b, vor && b.ts - vor.ts > 3 * 36e5 ? null : vor, letzte, letzteDu)); });
+    if (!stand.agenten.length && !fehler) teile.push(...begruessung());
+    for (const a of an) teile.push(tippt(a, an.length === 1 && letzteDu?.a.id === a.id));
+    if (fehler) teile.push(el("div.yc.yu.fehl.yu-f", {}, el("div.yc-b", { text: fehler })));
+    faden.replaceChildren(...teile);
+    /* Neue Blasen blenden ein und heben sich leicht, der Rest bleibt ruhig */
+    if (!calm()) for (const n of faden.children) { const k = n.dataset?.key; if (k && !da.has(k) && !erst) n.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.23,1,.32,1)" }); }
+    da.clear(); for (const b of l) da.add(b.key); for (const a of an) da.add(`t${a.id}`);
+    const ziel = ersteNeu || (!zu && war && neue.length && neue[neue.length - 1].rolle === "yu" ? neue[neue.length - 1] : null), n = ziel && faden.querySelector(`[data-key="${ziel.key}"]`);
+    /* Ein neues Ergebnis steht mit seinem Anfang oben, auch wenn es länger ist als der Bildschirm */
+    if (n && n.offsetHeight > view.clientHeight * .5) view.scrollTo({ top: Math.max(0, n.offsetTop - kopfHoehe()), behavior: zu || calm() ? "auto" : "smooth" });
+    else if (!l.length) view.scrollTop = 0;
+    else if (zu || war) ansEnde(!zu);
+    gelesen();
+  }
+  const kopfHoehe = () => $("yuKopf").offsetHeight + 12;
+  const begruessung = () => [el("div.yc.yu", {}, el("div.yc-b", { text: `Hallo, ich bin ${NAME}. Gib mir eine Aufgabe, ich arbeite weiter, während du weg bist, und melde mich, sobald etwas fertig ist.` })), el("div.yc.yu.zu", {}, el("div.yc-b", { text: "Zum Beispiel:" })),
+    el("div.yc-bsp", {}, ...BEISPIELE.map((t) => el("button", { type: "button", text: t, onclick: () => { ein.value = t; ein.focus({ preventScroll: true }); passt(); } })))];
   async function nodes() {
     await laden();
     if (!cv) flaeche();
-    malen();
-    figur(erst).then(() => { if (erst) { erst = false; sprich("Hallo!", lage()); } else sprich(lage()); });
-    hole().then(() => { if (document.body.dataset.tab === "yu") malen(); });
-    return [buehne, liste];
+    bild = ""; const neues = ungelesen().length > 0;
+    figur(erst).then(() => { erst = false; });
+    requestAnimationFrame(() => malen(neues ? "neu" : "ende"));
+    hole().then(() => { if (document.body.dataset.tab === "yu") malen(!neues && ungelesen().length ? "neu" : undefined); });
+    return [faden];
   }
+  /* Nur diese eine Aufgabe zeigen; ein Tipp auf den Namen führt zurück zu allen */
+  function zeige(id) {
+    nur = agent(id) || !stand.agenten.length ? id : null; bezug = null; ohneBezug = false; bild = ""; erst = false;
+    if (document.body.dataset.tab !== "yu") { app.show(); return; }
+    malen("ende"); if (!calm()) faden.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+    if (id && !agent(id)) hole().then(() => { nur = agent(id) ? id : null; malen("ende"); });
+  }
+  name.addEventListener("click", () => { if (nur) zeige(null); else wesen?.poke(); });
+
+  /* ---------- Schreibleiste ---------- */
+  const leiste = $("yuDock"), ein = $("yuInput"), hinweis = $("yuKind"), hinTxt = $("yuKindTxt"), hinBtn = $("yuKindBtn"), senden = $("yuSend");
+  /* Worauf sich die Nachricht bezieht: ausdrücklich gewählt, die offene Aufgabe oder ein frisches Ergebnis ganz unten (30 Min.) */
+  function ziel(text) {
+    if (nur) return nur;
+    if (bezug && agent(bezug)?.state === "ruht") return bezug;
+    if (ohneBezug || planLesen(text).art !== "jetzt") return null;
+    const l = blasen(), b = l[l.length - 1];
+    return b?.rolle === "yu" && !b.meta.fehler && b.a.state === "ruht" && Date.now() - b.ts < 30 * 6e4 ? b.a.id : null;
+  }
+  function passt() {
+    const v = ein.value.trim(), z = v || bezug ? ziel(v) : null, plan = v && !z ? planLesen(v) : null;
+    ein.style.height = "auto"; ein.style.height = `${Math.min(ein.scrollHeight, 148)}px`;
+    leiste.classList.toggle("has", !!v); leiste.classList.toggle("voll", !!ein.value); senden.disabled = !v;
+    const zeig = !nur && (z ? `Rückfrage zu „${agent(z).name}“` : plan && plan.art !== "jetzt" ? planText(plan) : "");
+    hinweis.classList.toggle("on", !!zeig); hinweis.inert = !zeig;
+    if (zeig) { hinTxt.textContent = zeig; hinBtn.textContent = z ? "Neue Aufgabe" : "Ändern"; }
+  }
+  hinBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  hinBtn.addEventListener("click", () => { if (ziel(ein.value.trim())) { bezug = null; ohneBezug = true; passt(); } else { const t = ein.value; ein.blur(); neu(t); } });
+  $("yuPlus").addEventListener("click", () => { if (diktat?.recording() || diktat?.busy()) { diktat.cancel(); return; } const t = ein.value; ein.blur(); neu(t); });
+  ein.addEventListener("input", () => { if (!ein.value) ohneBezug = false; passt(); wesen?.look(.05, -.9); });
+  ein.addEventListener("focus", () => { wesen?.look(0, -.9); });
+  ein.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); leiste.requestSubmit(); } });
+  /* Wächst die Leiste (Hinweis, mehrere Zeilen), rückt der Verlauf mit: die letzte Nachricht bleibt frei */
+  new ResizeObserver(() => { const war = unten(); document.body.style.setProperty("--yd", `${leiste.offsetHeight}px`); if (war && leiste.offsetHeight) ansEnde(false); }).observe(leiste);
+  addEventListener("yun:kb", () => { if (document.body.dataset.tab === "yu") ansEnde(false); });
+  leiste.addEventListener("submit", async (e) => {
+    e.preventDefault(); const t = ein.value.trim(); if (!t || ein.disabled) return;
+    const z = ziel(t), plan = planLesen(t);
+    ein.value = ""; bezug = null; ohneBezug = false; passt();
+    try {
+      if (z) {
+        const a = agent(z), r = { nr: `x${Date.now()}`, agent: z, ts: Date.now(), rolle: "du", text: t, meta: {} };
+        runden.push(r); a.state = "wartet"; malen("ende");
+        try { await ruf(`/${z}/los`, { text: t }); } catch (x) { runden = runden.filter((y) => y !== r); a.state = "ruht"; throw x; }
+        setTimeout(auffrischen, 500);
+      } else { if (plan.art === "einmal" && new Date(`${plan.datum}T${plan.zeit}`) <= new Date()) throw new Error("Dieser Zeitpunkt ist schon vorbei."); await anlegen({ auftrag: t, plan }); }
+    } catch (x) { ein.value = t; passt(); malen("ende"); toast(x.message); }
+  });
+  /* Neue Aufgabe abgeben: sie steht sofort im Verlauf, ohne auf die nächste Abfrage zu warten */
+  async function anlegen({ auftrag, plan, modell = "ds", umfeld = store.get("yun.yu.umfeld", "1") === "1" }) {
+    const id = neuId(), a = { name: nameAus(auftrag), auftrag, plan, tz: TZ, modell, umfeld, an: true, anfrage: params(modell, true, "low"), sofort: plan.art === "jetzt" }, vor = stand.agenten;
+    fehler = ""; stand.agenten = [{ ...a, id, state: a.sofort ? "wartet" : "ruht", next: null, neu: 0, last: null }, ...vor];
+    if (document.body.dataset.tab === "yu") malen("ende");
+    try { await ruf(`/${id}`, a); } catch (e) { stand.agenten = stand.agenten.filter((x) => x.id !== id); throw e; }
+    wesen?.mood("froh"); setTimeout(() => { wesen?.mood(laeuft() ? "arbeit" : "ruhe"); auffrischen(); }, 1100);
+    frageMitteilungen();
+  }
+  /* Diktat wie im Chat, mit eigener Welle in dieser Leiste; entsteht erst beim ersten Antippen */
+  let diktat = null; const mic = $("yuMic"); mic.innerHTML = $("micBtn").innerHTML;
+  const erstes = (e) => {
+    e.stopImmediatePropagation(); mic.removeEventListener("click", erstes);
+    diktat = createDictation({ button: mic, host: $("yuDict"), canvas: $("yuWave"), key: app.key, cents: app.cents, needKey: app.needKey, submit: () => leiste.requestSubmit(),
+      onRec: (on, sending) => { leiste.classList.toggle("rec", on); leiste.classList.toggle("sendet", !!sending); $("yuPlus").setAttribute("aria-label", on ? "Aufnahme verwerfen" : "Aufgabe mit Zeitplan"); },
+      insert: (t) => { ein.value = ein.value.trim() ? `${ein.value.replace(/\s+$/, "")} ${t}` : t; passt(); } });
+    diktat.start();
+  };
+  mic.addEventListener("click", erstes);
+  $("tabs").addEventListener("click", (e) => { const t = e.target.closest("[data-tab]")?.dataset.tab; if (t && t !== "yu") diktat?.finish(); });
 
   /* ---------- Aufgabe anlegen oder ändern ---------- */
   function neu(text = "", alt = null) {
@@ -174,89 +291,36 @@ export function createYu(app) {
       const auftrag = ta.value.trim(); if (!auftrag || busy) return;
       if (plan.art === "einmal" && new Date(`${plan.datum}T${plan.zeit}`) <= new Date()) { info.textContent = "Dieser Zeitpunkt ist schon vorbei."; return; }
       busy = true; zeig(); info.textContent = "";
-      const id = alt?.id || neuId();
-      const a = { name: alt && alt.auftrag === auftrag ? alt.name : nameAus(auftrag), auftrag, plan, tz: TZ, modell, umfeld, an: alt ? alt.an !== false : true, anfrage: params(modell, true, "low"), sofort: !alt && plan.art === "jetzt" };
       try {
-        await ruf(`/${id}`, a);
-        if (alt) { await hole(); zeige(id, true); toast("Gespeichert"); return; }
-        /* sofort zeigen, ohne auf die nächste Abfrage zu warten */
-        stand.agenten = [{ ...a, id, state: a.sofort ? "wartet" : "ruht", next: null, neu: 0, last: null }, ...stand.agenten];
-        closePage(); if (document.body.dataset.tab !== "yu") app.show(); else malen();
-        wesen?.mood("froh"); sprich(plan.art === "jetzt" ? "Bin dran." : "Merk ich mir.");
-        setTimeout(() => { wesen?.mood(laeuft() ? "arbeit" : "ruhe"); auffrischen(); }, 1100);
-        frageMitteilungen();
+        if (alt) { await ruf(`/${alt.id}`, { name: alt.auftrag === auftrag ? alt.name : nameAus(auftrag), auftrag, plan, tz: TZ, modell, umfeld, an: alt.an !== false, anfrage: params(modell, true, "low"), sofort: false }); await hole(); closePage(); bild = ""; malen(); toast("Gespeichert"); return; }
+        nur = null; await anlegen({ auftrag, plan, modell, umfeld }); ein.value = ""; passt();
+        closePage(); if (document.body.dataset.tab !== "yu") app.show(); else malen("ende");
       } catch (e) { busy = false; zeig(); info.textContent = e.message; }
     }
     ta.addEventListener("input", () => { if (!fest) plan = planLesen(ta.value); groesse(); zeig(); });
     const groesse = () => { ta.style.height = "auto"; ta.style.height = `${Math.min(ta.scrollHeight, innerHeight * .4)}px`; };
     zeig();
-    openPage(alt ? "Aufgabe ändern" : "Neue Aufgabe", [el("div.yu-neu", {}, ta), group(wann, tage, zeitZ, datumZ, std), group(mod, wissen), info, los], alt ? { back: () => zeige(alt.id) } : {});
+    openPage(alt ? "Aufgabe ändern" : "Neue Aufgabe", [el("div.yu-neu", {}, ta), group(wann, tage, zeitZ, datumZ, std), group(mod, wissen), info, los]);
     groesse(); if (!alt) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
   }
 
-  /* ---------- Verlauf einer Aufgabe ---------- */
-  async function zeige(id, still) {
-    const a0 = stand.agenten.find((a) => a.id === id); if (!a0) { await hole(); if (!stand.agenten.some((a) => a.id === id)) return; }
-    let daten = null; const faden = el("div.yu-v"), kopf = el("p.yu-kopf"), ein = el("textarea", { rows: "1", placeholder: "Rückfrage stellen", "aria-label": "Rückfrage", maxlength: "8000" });
-    const senden = el("button.send", { type: "submit", "aria-label": "Senden", html: icon("arrow-up"), disabled: true });
-    const form = el("form.yu-ein", { autocomplete: "off" }, ein, senden);
-    const passt = () => { ein.style.height = "auto"; ein.style.height = `${Math.min(ein.scrollHeight, 132)}px`; senden.disabled = !ein.value.trim(); };
-    ein.addEventListener("input", passt);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault(); const t = ein.value.trim(); if (!t) return;
-      ein.value = ""; passt(); daten.runden.push({ nr: Date.now(), ts: Date.now(), rolle: "du", text: t, meta: {} }); daten.state = "wartet"; malV(true);
-      try { await ruf(`/${id}/los`, { text: t }); setTimeout(auffrischen, 500); } catch (x) { ein.value = t; passt(); daten.runden.pop(); daten.state = "ruht"; malV(); toast(x.message); }
-    });
-    const runde = (r) => {
-      if (r.rolle === "du") return el("div.yu-du", { text: r.text });
-      const m = r.meta || {}, box = el(`article.yu-a${m.fehler ? ".fehl" : ""}`), md = el("div.msg.bot", { html: render(r.text) });
-      const q = (m.quellen || []).filter((x) => !r.text.includes(x.url));
-      const kop = el("button", { type: "button", "aria-label": "Kopieren", html: icon("document-on-document"), onclick: async () => { if (await copyText(r.text)) { kop.innerHTML = icon("checkmark"); setTimeout(() => { kop.innerHTML = icon("document-on-document"); }, 1500); } } });
-      const chat = el("button", { type: "button", "aria-label": "Im Chat weiterführen", html: icon("message"), onclick: () => { closePage(); app.toChat(daten, r); } });
-      box.append(md, ...(q.length ? [el("div.sources", {}, ...q.slice(0, 6).map((x) => el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url })))] : []),
-        el("div.yu-m", {}, ...(m.fehler ? [] : [kop, chat]), el("small", { text: [wannText(r.ts), m.usd ? ct(m.usd) : "", m.gekuerzt ? "gekürzt" : ""].filter(Boolean).join(" · ") })));
-      for (const l of md.querySelectorAll("a[href^='http']")) { l.target = "_blank"; l.rel = "noopener noreferrer"; }
-      return box;
-    };
-    function malV(unten) {
-      const d = daten || a0, an = d.state && d.state !== "ruht";
-      kopf.textContent = [planText(d.plan), d.an === false ? "pausiert" : d.next && !an ? `nächstes Mal ${wannText(d.next)}` : "", d.geprueft && d.geprueft !== d.last?.ts ? `zuletzt geprüft ${wannText(d.geprueft)}` : ""].filter(Boolean).join(" · ");
-      const teile = daten ? daten.runden.map(runde) : [];
-      if (!teile.length) teile.push(el("div.yu-du", { text: d.auftrag })); else if (daten.runden[0].rolle !== "du") teile.unshift(el("div.yu-du", { text: d.auftrag }));
-      if (an) teile.push(el("div.yu-an", {}, el("span.thinking", { html: `${denkt()}<span>${d.state === "wartet" ? "Startet" : "Arbeitet"}</span>` }), el("button", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
-      faden.replaceChildren(...teile);
-      form.hidden = !!an;
-      if (unten) requestAnimationFrame(() => { const s = $("psheet"); s.scrollTo({ top: s.scrollHeight, behavior: calm() ? "auto" : "smooth" }); });
-    }
-    const mehr = el("button.circle", { type: "button", "aria-label": "Mehr", "aria-haspopup": "menu", html: icon("ellipsis") });
-    mehr.addEventListener("click", () => {
-      const d = daten || a0, wdh = d.plan?.art !== "jetzt";
-      anchorMenu(mehr, [
-        { lead: "play", title: "Jetzt ausführen", disabled: d.state !== "ruht", onClick: async () => { try { await ruf(`/${id}/los`, {}); auffrischen(); } catch (e) { toast(e.message); } } },
-        ...(wdh ? [{ lead: d.an === false ? "arrow-clockwise" : "pause", title: d.an === false ? "Fortsetzen" : "Pausieren", onClick: async () => { try { await ruf(`/${id}`, { ...sauber(d), an: d.an === false }); auffrischen(); } catch (e) { toast(e.message); } } }] : []),
-        { lead: "pencil", title: "Ändern", onClick: () => neu("", d) }, "-",
-        { lead: "trash", title: "Löschen", cls: "danger", onClick: () => loesche(daten || a0) },
-      ], { below: true, drop: true });
-    });
-    malV();
-    openPage((daten || a0 || {}).name || NAME, [kopf, faden, form], { actions: [mehr], still, close: () => { if (offen?.id === id) offen = null; } });
-    offen = { id, neu: async () => {
-      try {
-        const n = daten?.runden.length || 0, d = await ruf(`/${id}`); if (offen?.id !== id) return;
-        const gleich = daten && JSON.stringify([d.runden, d.state, d.next, d.an]) === JSON.stringify([daten.runden, daten.state, daten.next, daten.an]);
-        daten = d; if (!gleich) malV(false);
-        if (d.neu) { ruf(`/${id}/gelesen`, {}).catch(() => {}); const x = stand.agenten.find((a) => a.id === id); if (x) x.neu = 0; punkt(); if (document.body.dataset.tab === "yu") malen(); }
-        if (!gleich) { const letzte = faden.querySelector(".yu-a:last-of-type"), s = $("psheet"); if (letzte && (n || d.runden.length > 1)) s.scrollTop = Math.max(0, letzte.offsetTop - 90); }
-      } catch (e) { if (!daten) kopf.textContent = e.message; }
-    } };
-    offen.neu(); planeTakt();
+  /* ---------- Knopf oben rechts: für eine Aufgabe ihr Menü, sonst Aufgaben und Einstellungen ---------- */
+  function mehr() {
+    const d = nur && agent(nur); if (!d) return einstellungen();
+    const wdh = d.plan?.art !== "jetzt";
+    anchorMenu($("vMore"), [
+      { lead: "play", title: "Jetzt ausführen", disabled: d.state !== "ruht", onClick: async () => { try { await ruf(`/${d.id}/los`, {}); auffrischen(); } catch (e) { toast(e.message); } } },
+      ...(wdh ? [{ lead: d.an === false ? "arrow-clockwise" : "pause", title: d.an === false ? "Fortsetzen" : "Pausieren", onClick: async () => { try { await ruf(`/${d.id}`, { ...sauber(d), an: d.an === false }); auffrischen(); } catch (e) { toast(e.message); } } }] : []),
+      { lead: "pencil", title: "Ändern", onClick: () => neu("", d) }, "-",
+      { lead: "trash", title: "Löschen", cls: "danger", onClick: () => loesche(d) },
+    ], { below: true, drop: true });
   }
   const sauber = ({ name, auftrag, plan, tz, modell, umfeld, anfrage, an }) => ({ name, auftrag, plan, tz, modell, umfeld, anfrage: anfrage || params(modell || "ds", true, "low"), an });
   async function loesche(d) {
     if (!(await askConfirm({ title: "Aufgabe löschen?", text: `„${d.name}“ und alle Ergebnisse. 30 Tage lang holst du sie aus dem Papierkorb zurück.`, ok: "Löschen" }))) return;
     try {
       const voll = await ruf(`/${d.id}`); const korb = await wegwerfen("agent", [{ ...sauber(voll), id: d.id, titel: voll.name, runden: voll.runden }]);
-      await ruf(`/${d.id}`, null, "DELETE"); closePage(); await hole(); malen();
+      await ruf(`/${d.id}`, null, "DELETE"); nur = null; closePage(); await hole(); malen("ende");
       toast("Aufgabe gelöscht", { action: "Rückgängig", onAction: async () => { const h = await entfernen(korb); if (h) await zurueck(h.items); } });
     } catch (e) { toast(e.message); }
   }
@@ -283,13 +347,19 @@ export function createYu(app) {
     setTimeout(() => toast("Soll ich mich melden, wenn ich fertig bin?", { action: "Ja", onAction: async () => { if (await pushAn()) toast("Mitteilungen sind an"); } }), 1400);
   }
 
+  function zeile(a) {
+    const an = a.state !== "ruht", wdh = a.plan?.art !== "jetzt";
+    const r = row({ lead: an ? "play" : a.an === false ? "pause" : wdh ? "arrow-clockwise" : "checkmark", title: a.name, sub: an ? (a.state === "wartet" ? "Startet gleich" : "Arbeitet gerade") : a.an === false ? `${planText(a.plan)}, pausiert` : a.next ? `${planText(a.plan)}, nächstes Mal ${wannText(a.next)}` : a.last ? wannText(a.last.ts) : "Bereit", chevron: true, cls: "yu-z", onClick: () => { closePage(); zeige(a.id); } });
+    r.dataset.id = a.id; return r;
+  }
   async function einstellungen(still) {
     await laden(); const an = !!(await abo().catch(() => null)) && Notification.permission === "granted", k = stand.kosten;
     const sw = el("button.opt", { type: "button", role: "switch", "aria-checked": String(an), html: `${icon("bell", "lead")}<span><strong>Mitteilungen</strong><small>Wenn eine Aufgabe fertig ist oder etwas Neues findet</small></span><i class="sw"></i>`, onclick: async () => { const war = sw.getAttribute("aria-checked") === "true"; sw.disabled = true; if (war ? await pushAus() : await pushAn()) sw.setAttribute("aria-checked", String(!war)); sw.disabled = false; } });
     const lim = row({ lead: "creditcard", title: "Monatslimit", sub: k ? `Diesen Monat ${ct(k.usd)} verbraucht` : "", onClick: () => anchorMenu(lim, [1, 3, 5, 10].map((n) => ({ title: `${n} $`, check: k?.limit === n, onClick: async () => { try { await ruf("/_limit", { limit: n }); await hole(); einstellungen(true); } catch (e) { toast(e.message); } } })), { below: true, drop: true }) });
     lim.append(el("span.val", { text: k ? `${k.limit} $` : "–" }));
     const figs = FIGUREN.map(([x, n]) => row({ title: n, pressed: art === x, check: true, onClick: async () => { art = x; store.set(FIGUR, x); await tausche(); symbol(); einstellungen(true); } }));
-    openPage(NAME, [group(sw, lim), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), group(...figs)], { still });
+    const rang = (a) => (a.state !== "ruht" ? 0 : a.next ? 1 : 2), l = [...stand.agenten].sort((a, b) => rang(a) - rang(b) || (rang(a) === 1 ? a.next - b.next : (b.last?.ts || 0) - (a.last?.ts || 0)));
+    openPage(NAME, [...(l.length ? [heading("Aufgaben", true), group(...l.map(zeile))] : []), group(sw, lim), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), group(...figs)], { still });
   }
   async function tausche() { wesen?.destroy(); wesen = null; flaeche(); await figur(true); }
 
@@ -297,5 +367,5 @@ export function createYu(app) {
   if (workerOn()) setTimeout(() => { if (document.visibilityState === "visible") hole(); }, 2500);
   /* Figur in einer ruhigen Minute vorladen, damit der erste Wechsel sofort sitzt */
   setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(holModul) : holModul()), 3500);
-  return { nodes, neu, zeige, einstellungen, zurueck, liste: () => stand.agenten };
+  return { nodes, neu, zeige, mehr, zurueck, liste: () => stand.agenten };
 }

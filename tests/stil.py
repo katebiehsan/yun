@@ -48,7 +48,7 @@ async def main():
             await ev("window.__bildfehler = true"); await plan(bild, {"chunks": R.words("Das ging leider nicht.")}); await sende("Nochmal"); await R.idle(pg); await pg.wait_for_timeout(300)
             t.ok(await ev("document.querySelectorAll('.regen').length") == 0, "bei einem Fehler verschwindet der Platzhalter")
             code = "```widget\n<!-- Titel: Test -->\n" + "\n".join(f"<p>Zeile {i}</p>" for i in range(14)) + "\n<script>1</script>\n```"
-            await plan({"chunks": R.words(code, 1), "gap": 45}); await sende("Zeig ein Widget"); await pg.wait_for_timeout(900)
+            await plan({"chunks": R.words(code, 1), "gap": 45}); await sende("Zeig ein Widget"); await pg.wait_for_function("/· \\d+ Zeilen$/.test(document.querySelector('.regen.spaet .rg-text')?.textContent || '')", timeout=3000)
             t.ok(await ev("!!document.querySelector('.regen.spaet canvas') && /^Baut ein Widget · \\d+ Zeilen$/.test(document.querySelector('.regen .rg-text').textContent)"), "Widget: Regen mit Zeilenzähler")
             await R.idle(pg); await pg.wait_for_timeout(1500)
             h = await ev("document.querySelector('iframe.wdg').offsetHeight"); hs = await ev("JSON.parse(localStorage.getItem('yun.wh') || '{}')")
