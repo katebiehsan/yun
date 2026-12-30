@@ -511,13 +511,16 @@ img,svg{-webkit-user-drag:none}
 .regen{margin:.75rem 0 0;max-width:30rem;animation:rg-an 420ms ease-out backwards}
 .regen.bild{max-width:26rem}
 .regen.spaet{animation-delay:350ms}
-.rg-feld{position:relative;overflow:hidden;min-height:9rem;border-radius:var(--r-button);background:#141414}
-.regen:not(.bild) .rg-feld:not([style*="aspect"]){height:16rem}
+.rg-feld{position:relative;overflow:hidden;min-height:9rem;border-radius:var(--r-button)}
+.regen:not(.bild) .rg-feld:not([style*="aspect"]){height:12rem}
+.regen:not(.bild) .rg-text{margin-top:-1.5rem}
 .rg-feld :is(canvas,img){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .rg-text{margin:.5rem 0 0;font:400 .9375rem/1.4 var(--sans);color:var(--text-2);font-variant-numeric:tabular-nums}
 .rg-text[hidden]{display:none}
 .msg .dia:has(+.regen){position:absolute;visibility:hidden}
 @keyframes rg-an{from{opacity:0}}
+.rg-feld .herein{-webkit-mask:linear-gradient(#000 50%,transparent 66%) 0 0/100% 300% no-repeat;mask:linear-gradient(#000 50%,transparent 66%) 0 0/100% 300% no-repeat;animation:rg-bild 900ms cubic-bezier(.45,.05,.3,1) both}
+@keyframes rg-bild{from{-webkit-mask-position:0 100%;mask-position:0 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
 .gen-img:active{transform:scale(.97)}
 .gen-img img{display:block;width:100%;height:auto}
 .iv-img{display:block;width:100%;height:auto;border-radius:var(--r-field)}

@@ -236,7 +236,7 @@ function drawOpen(s, lang, code) {
     const ln = s.tail.querySelector(".ln"); if (ln) ln.dataset.n = lineNums(code.replace(/\n?`*$/, ""));
   } else if (kind === "widget") {
     const n = code.split("\n").length;
-    if (n !== f.n) { f.n = n; f.w.text(`Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`); f.w.stand(1 - Math.exp(-n / 40)); }
+    if (n !== f.n) { f.n = n; f.w.text(`Baut ein Widget · ${n} ${n === 1 ? "Zeile" : "Zeilen"}`); }
   } else if (kind === "dia") {
     const img = s.tail.firstChild, now = performance.now();
     if (!img.style.aspectRatio) { const q = diaRatio(code); if (q) { img.style.aspectRatio = q; f.w?.form(q); } }

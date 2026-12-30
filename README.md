@@ -36,7 +36,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `wesen.js` | Yǔs Figur: 3D in WebGL, sechs Entwürfe, dazu die Symbole für die Tableiste; lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
 | `denken.js` | Denk-Anzeige „Vier Tropfen“ (nur CSS) |
-| `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild taucht mit dem Wasser auf |
+| `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
 | `tag.js` | Tab „Tag“: Woche als Tagesschalter mit Tagesplan, Fristen, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Commit `c3758d4` (5.66) |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
