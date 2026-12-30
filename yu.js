@@ -10,7 +10,7 @@ import { MODELS, SHOWN, params } from "./models.js";
 import { planLesen, planText, wannText, nameAus, ALLE, WERK } from "./plan.js";
 import { render } from "./markdown.js";
 import { copyText } from "./artifacts.js";
-import { denkt } from "./denken.js";
+import { tropfen } from "./denken.js";
 import { arbeitet } from "./logo.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 
@@ -136,9 +136,11 @@ export function createYu(app) {
     innen.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !getSelection()?.toString()) box.classList.toggle("auf"); });
     return box;
   }
+  /* Die Tropfen einer Aufgabe laufen weiter, auch wenn der Verlauf neu gezeichnet wird */
+  const tropf = new Map(), regnet = (id) => { if (!tropf.has(id)) tropf.set(id, tropfen("denkt").el); return tropf.get(id); };
   function tippt(a, einzeln) {
     return el("div.yc.yu.tippt", { "data-key": `t${a.id}` }, einzeln || nur ? null : el("span.yc-w", { text: a.name }),
-      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet", html: denkt() }), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
+      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, regnet(a.id)), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
   }
   let bild = "";
   const unten = () => view.scrollHeight - view.scrollTop - view.clientHeight < 90;
@@ -158,6 +160,7 @@ export function createYu(app) {
     if (a0) teile.push(el("p.yc-t", { text: [planText(a0.plan), a0.an === false ? "pausiert" : a0.next && a0.state === "ruht" ? `nächstes Mal ${wannText(a0.next)}` : "", a0.geprueft && a0.geprueft !== a0.last?.ts ? `zuletzt geprüft ${wannText(a0.geprueft)}` : ""].filter(Boolean).join(" · ") }));
     l.forEach((b, i) => { const vor = l[i - 1]; if (!vor || b.ts - vor.ts > 3 * 36e5) teile.push(el("p.yc-t", { text: tagText(b.ts) })); teile.push(blase(b, vor && b.ts - vor.ts > 3 * 36e5 ? null : vor, letzte, letzteDu)); });
     if (!stand.agenten.length && !fehler) teile.push(...begruessung());
+    for (const id of [...tropf.keys()]) if (!an.some((a) => a.id === id)) tropf.delete(id);
     for (const a of an) teile.push(tippt(a, an.length === 1 && letzteDu?.a.id === a.id));
     if (fehler) teile.push(el("div.yc.yu.fehl.yu-f", {}, el("div.yc-b", { text: fehler })));
     faden.replaceChildren(...teile);

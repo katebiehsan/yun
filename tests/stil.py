@@ -23,7 +23,8 @@ async def main():
 
             print("Nachdenken und Wortmarke")
             await plan({"chunks": R.words(R.LONG, 2), "gap": 420}); await sende("Erklär Klassen"); await pg.wait_for_timeout(300)
-            t.ok(await ev("document.querySelectorAll('.steps.live .denk i').length") == 4 and await ev("document.querySelectorAll('canvas.think3d').length") == 0, "Vier Tropfen statt Zeichenfläche")
+            t.ok(await ev("document.querySelectorAll('.steps.live .denk i').length") == 8 and await ev("document.querySelectorAll('canvas.think3d').length") == 0, "Vier Tropfen in zwei Ebenen statt Zeichenfläche")
+            t.ok(await ev("[document.querySelectorAll('.d-run').length, getComputedStyle(document.querySelector('.d-run')).animationName]") == [1, "none"], "der Kringel in der geschlossenen Leiste steht still")
             t.ok(await ev("[...document.querySelectorAll('.steps.live .denk i')].every(i => i.getAnimations().every(a => a.effect.getKeyframes().every(k => !('left' in k) && !('top' in k))))"), "bewegt nur transform und opacity")
             await ev("window.__d = new Set(); setInterval(() => window.__d.add(document.getElementById('logoWeg').getAttribute('d')), 30)")
             await pg.wait_for_timeout(500); zu = await ev("window.__d.size")
@@ -32,6 +33,17 @@ async def main():
             await R.idle(pg, 20000); await pg.wait_for_timeout(1700); await ev("window.__d.clear()"); await pg.wait_for_timeout(600)
             t.ok(await ev("window.__d.size") == 1 and not await ev("document.getElementById('logo').classList.contains('an')"), "danach steht es still")
             await ev("import('./seitenleiste.js').then(m => m.setDrawer(false))"); await pg.wait_for_timeout(400)
+
+            print("Zustände der Tropfen")
+            z = await ev("import('./denken.js').then(m => ['Denkt nach', 'Verdichtet den Verlauf', 'Recherchiert im Web', 'Liest eine Webseite', 'Durchsucht alte Chats', 'Schreibt PDF', 'Erstellt Bild', 'Schreibt Antwort'].map(m.zuSchritt))")
+            t.ok(z == ["denkt", "denkt", "sucht", "sucht", "sucht", "baut", "baut", "schreibt"], f"jeder Schritt hat seine Bewegung {z}")
+            s = await ev("""import('./denken.js').then(async (m) => { const t = m.tropfen('denkt'); document.body.append(t.el); const lage = () => [...t.el.children].map((n) => { const c = getComputedStyle(n), q = new DOMMatrix(c.transform); return [q.e, q.f, +c.opacity]; }), warte = (ms) => new Promise((r) => setTimeout(r, ms)); let max = 0;
+                await warte(500); for (const z of ['sucht', 'baut', 'schreibt', 'denkt', 'sucht']) { const a = lage(); t.zustand(z); await new Promise(requestAnimationFrame); const b = lage(); for (let i = 0; i < 4; i++) { const v = a[i][2] > a[i + 4][2] ? i : i + 4, w = b[i][2] > b[i + 4][2] ? i : i + 4; max = Math.max(max, Math.hypot(a[v][0] - b[w][0], a[v][1] - b[w][1])); } await warte(160); }
+                await warte(700); const n = t.el.getAnimations({ subtree: true }).length; t.el.remove(); return [+max.toFixed(1), n]; })""")
+            t.ok(s[0] < 4 and s[1] == 16, f"schnelle Wechsel springen nicht (höchstens {s[0]} px), danach läuft je Ebene genau eine Animation ({s[1]})")
+            await plan({"chunks": R.words("Kurz und fertig.", 1)}); await sende("Kurz"); await pg.wait_for_function("!!document.querySelector('.denk-ende')", timeout=5000)
+            t.ok(await ev("!!document.querySelector('.msg.bot.last .actions, .msg.bot:last-of-type .actions')"), "beim Ausklang stehen Text und Knöpfe schon da"); await pg.wait_for_timeout(1300)
+            t.ok(await ev("document.querySelectorAll('.denk-ende, .msg .denk').length") == 0, "danach ist nichts übrig")
 
             print("Regenfeld")
             await ev("""src => { const f = window.fetch; window.fetch = async (u, o) => { const b = o?.body && String(u).includes('chat/completions') ? JSON.parse(o.body) : null;

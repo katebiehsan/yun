@@ -35,7 +35,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen); Zeitplan aus dem Text lesen |
 | `wesen.js` | Yǔs Figur: 3D in WebGL, sechs Entwürfe, dazu die Symbole für die Tableiste; lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
-| `denken.js` | Denk-Anzeige „Vier Tropfen“ (nur CSS) |
+| `denken.js` | Denk-Anzeige „Vier Tropfen“: räumlich, je Schritt ein Zustand (denkt, sucht, baut, schreibt, fertig) |
 | `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
 | `tag.js` | Tab „Tag“: Woche als Tagesschalter mit Tagesplan, Fristen, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Commit `c3758d4` (5.66) |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |

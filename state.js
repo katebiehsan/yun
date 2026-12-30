@@ -1,6 +1,6 @@
 /* Yún: gemeinsamer Zustand, Konstanten und DOM-Anker. Alle Module lesen und schreiben hier (S.cur, S.busy, ...). */
 import { keyOf } from "./models.js";
-import { denkt } from "./denken.js";
+import { tropfen } from "./denken.js";
 import { createMemory } from "./memory.js";
 
 /* Steht vor Nachrichten, die der Nutzer schrieb, während Yún noch antwortete (nur für das Modell, nicht im Chat sichtbar) */
@@ -18,7 +18,7 @@ export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 export const memory = createMemory();
 
 export const emptyEl = $("empty");
-export const thinking = (label) => `<span class="thinking">${denkt()}<span>${label}</span></span>`;
+export const thinking = (label) => { const n = document.createElement("span"), t = document.createElement("span"); n.className = "thinking"; t.textContent = label; n.append(tropfen("denkt").el, t); return n; };
 /* Pfeil nach unten, sobald du mehr als eine halbe Bildschirmhöhe hochgescrollt hast. Gemessen wird einmal je Bild, nicht je Ereignis:
    jede Messung zwingt den Browser sonst mitten im Scrollen zu einem neuen Layout. */
 let measured = 0, jumpOn = null;

@@ -165,16 +165,11 @@ body.temp .empty svg{opacity:0}
 .msg.error{color:var(--err);background:var(--err-bg);border:1px solid var(--err-line);border-radius:var(--r-button);padding:.75rem 1rem;font:400 .9375rem/1.4 var(--sans)}
 .thinking{display:inline-flex;align-items:center;gap:.5rem;font:400 1.0625rem/1.3 var(--sans);color:var(--text-2)}
 .thinking svg{width:1.25rem;height:1.25rem;fill:var(--mark);overflow:visible}
-/* Vier Tropfen: Raster 24 Punkte, zwei Spalten, jeder Tropfen fällt in 1,5 s durch und ist oben und unten unsichtbar */
-.denk{--e:1.125rem;position:relative;display:block;width:var(--e);height:var(--e);flex:none;overflow:hidden}
-.denk i{position:absolute;left:25%;top:0;width:12.5%;height:29%;border-radius:99px;background:#8DB4C4;opacity:0;animation:tropf 1.5s cubic-bezier(.45,.05,.75,.75) infinite;will-change:transform,opacity}
-.denk i:nth-child(2n){left:60%}
-.denk i:nth-child(2){animation-delay:-.975s}
-.denk i:nth-child(3){animation-delay:-.75s}
-.denk i:nth-child(4){animation-delay:-.225s}
-@keyframes tropf{0%{opacity:0;transform:translateY(0) rotate(-16deg)}24%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(240%) rotate(-16deg)}}
-.thinking .denk{--e:1.5rem;margin:-.125rem 0 -.125rem -.125rem}
-@media (prefers-reduced-motion:reduce){.denk i{animation:none;opacity:1;transform:translateY(40%) rotate(-16deg)}.denk i:nth-child(n+3){transform:translateY(190%) rotate(-16deg)}}
+/* Vier Tropfen (denken.js): Größe über font-size, die Bewegung liegt in den Animationen. u = Lichtseite, wird nach hinten schwächer */
+.denk{position:relative;display:block;flex:none;width:1em;height:1em;font-size:1.375rem;line-height:0}
+.denk i{position:absolute;left:43%;top:35%;width:14%;height:30%;border-radius:99px;overflow:hidden;background:#34454c;opacity:0;will-change:transform,opacity}
+.denk u{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,#d3e8f0,#8DB4C4 48%,#6a93a4);will-change:opacity}
+.denk-ende{display:block;height:2.25rem;overflow:hidden}.denk-ende.inzeile{flex:none;width:1.375rem;height:1.375rem}
 .thinking path,.thinking circle{transform-box:fill-box;transform-origin:center}
 @keyframes shim{to{background-position:0 0}}
 .note{font-size:.8125rem;line-height:1.3;color:var(--text-2);padding:.25rem var(--pad) .5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1581,6 +1576,8 @@ body[data-tab="tag"] #view .seg .opt::after{left:0}
 .drawer .d-row .ic.d-proj{stroke:currentColor}
 .d-run{flex:none;width:.875rem;height:.875rem;margin:0 .25rem 0 auto;border-radius:50%;border:1.5px solid var(--text-2);border-right-color:transparent;animation:d-run .9s linear infinite}
 .d-row .d-proj+.d-run{margin-left:0}
+/* Bei geschlossener Leiste steht er: unsichtbar gedreht zwang er den Browser, auch die Tropfen im Hauptfaden zu rechnen (12 statt 1 bis 2 %) */
+body:not(.drawer-open,.wide) .d-run{animation:none}
 @keyframes d-run{to{transform:rotate(1turn)}}
 .d-top{position:relative}
 .d-vtitle,.d-selhead{display:none}
@@ -1684,7 +1681,7 @@ button.yc-n{display:flex;align-items:center;gap:.3125rem;min-height:1.75rem;marg
 /* Yǔ arbeitet: dieselben vier Tropfen wie im Chat, in einer Blase */
 .yc-z{display:flex;align-items:center;gap:.25rem}
 .yc.tippt .yc-b{display:grid;place-items:center;width:3.75rem;height:2.5rem;padding:0}
-.yc.tippt .denk{--e:1.5rem}
+.yc.tippt .denk{font-size:1.5rem}
 .yc-stopp{min-height:2.75rem;padding:0 .75rem;font:500 .9375rem/1 var(--sans);color:var(--label)}
 .yc-frueher{align-self:center;min-height:2.75rem;padding:0 1rem;font:500 .9375rem/1 var(--sans);color:var(--blue)}
 .yc-bsp{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;margin-top:1rem;max-width:86%}
