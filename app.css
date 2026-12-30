@@ -1619,6 +1619,13 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .ti.arb .blick{animation:schau 2.6s cubic-bezier(.5,0,.2,1) infinite}
 @keyframes schau{0%,18%{transform:none}30%,48%{transform:translate(1.5px,-.4px)}62%,82%{transform:translate(-1.5px,-.4px)}96%,100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.ti.arb .blick{animation:none}}
+/* Denkblase am Yǔ-Symbol, solange er arbeitet und ein anderer Bereich offen ist (Aufnahme vom 30.12.2026: 30 × 17, eine Welle je Sekunde) */
+.tdenk{position:absolute;left:50%;top:50%;box-sizing:border-box;width:30px;height:17px;padding-bottom:1px;margin:-20px 0 0 -3px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:2px;background:#303030;pointer-events:none;opacity:0;transform:scale(.4);transform-origin:15% 100%;transition:opacity 180ms ease,transform 260ms var(--ease-out)}
+#tabs [data-tab="yu"]:not([aria-current]) .ti.arb~.tdenk{opacity:1;transform:none}
+.tdenk b{flex:none;width:4px;height:4px;border-radius:50%;background:#fff;opacity:.45}
+.ti.arb~.tdenk b{animation:tdenk 1s ease-in-out infinite}.tdenk b:nth-child(2){animation-delay:80ms!important}.tdenk b:nth-child(3){animation-delay:160ms!important}
+@keyframes tdenk{0%,55%,100%{opacity:.45;transform:none}25%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.ti.arb~.tdenk b{animation:none}}
 .s-row .ti{--sw:1.6}.s-row .ti .bodyo{fill:none}
 .tdot{position:absolute;left:calc(50% + .5rem);top:.5rem;width:.5rem;height:.5rem;border-radius:50%;background:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease;pointer-events:none}
 .tabbar button.unread .tdot{opacity:1;transform:none;transition-duration:320ms}
