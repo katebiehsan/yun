@@ -22,13 +22,12 @@ export const effortsOf = (key) => EFFORTS.filter((e) => !(MODELS[key]?.always &&
    (Stand 24.12.2026: DeepSeek 62 bis 514 Token/s je Anbieter, 37 von 61 schaffen 150 zum gleichen Preis.)
    cap = Höchstpreis in Dollar je Mio. Tokens [rein, raus], der Preis beim Hersteller. Teurere Schnell-Endpunkte (bis Faktor 2 bis 5) fallen weg.
    quant = nur Anbieter mit diesen Zahlenformaten; die stark gekürzten 4-Bit-Fassungen antworten oft schlechter.
-   schnell (Blitz im Stärke-Regler) = der Anbieter mit den meisten Token pro Sekunde zuerst, höchstens zum Preis beim Hersteller (cap oder est).
    Fällt ein Modell bei allen Anbietern aus, antwortet DeepSeek (models); in der Infozeile steht es dann dabei. */
-export function params(key, think, level = "high", schnell = false) {
+export function params(key, think, level = "high") {
   const m = MODELS[key];
   const provider = {
-    ...(schnell ? { sort: "throughput" } : m.minTps ? { preferred_min_throughput: { p50: m.minTps }, preferred_max_latency: { p50: 1 } } : {}),
-    ...(m.cap || schnell ? { max_price: { prompt: (m.cap || m.est)[0], completion: (m.cap || m.est)[1] } } : {}),
+    ...(m.minTps ? { preferred_min_throughput: { p50: m.minTps }, preferred_max_latency: { p50: 1 } } : {}),
+    ...(m.cap ? { max_price: { prompt: m.cap[0], completion: m.cap[1] } } : {}),
     ...(m.quant ? { quantizations: m.quant } : {}),
   };
   return {

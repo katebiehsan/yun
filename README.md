@@ -32,7 +32,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen |
 | `dateien.js` | Anhänge abgleichen (`/datei`): lädt hoch, was Chats und Projekte benutzen (ohne Inkognito), holt fehlende Dateien erst bei Bedarf |
 | `halten.js` | Halten in der Eingabe: Plus öffnet die Fotoauswahl; Mikrofon antippen nimmt freihändig auf, halten nimmt auf und sendet beim Loslassen, nach links ziehen verwirft (Chat und Yǔ) |
-| `staerke.js` | Stärke-Regler: wächst aus dem Modell-Knopf, folgt dem Finger, rastet mit Feder ein; der Name darüber öffnet die Modelle, der Blitz nimmt den schnellsten Anbieter (Preis gedeckelt), der Pfeil setzt die Stärke zurück |
+| `staerke.js` | Stärke-Regler: wächst aus dem Modell-Knopf, folgt dem Finger, rastet mit Feder ein; der Name darüber öffnet die Modelle, der Pfeil setzt die Stärke zurück |
 | `tableiste.js` | Tableiste mit drei Tabs (Chat, Yǔ, Bereiche): Drücken, Wischen (Linse, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `bereiche.js` | Tab „Bereiche“: Kacheln für Projekte, Artefakte, Kartei, Kalender, Skills, Gedächtnis (und Tag, falls eingeschaltet) |
 | `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen, Schritte mit Uhrzeit, Entwürfe zum Freigeben, Rückfragen, eigene Regeln); Zeitplan aus dem Text lesen |
