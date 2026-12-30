@@ -373,10 +373,12 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
   }
   let stupser = 0, puls = 0;
   const FEDERN = [...Object.values(s), auge];
-  let blinkT = 0;
+  let blinkT = 0, takt = 0;
   const look = (x, y) => { s.yaw.to = -x * .42 * MASS; s.pit.to = y * .26 * MASS; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
   function frame(now) {
     raf = 0; if (!on || !seen || dead) return;
+    /* Höchstens 60 Bilder je Sekunde, auch wenn Safari mit 120 läuft: die Figur bewegt sich ruhig, mehr sähe man nicht, kostete aber doppelt Akku */
+    if (now - takt < 12) { raf = requestAnimationFrame(frame); return; } takt = now;
     if (muede > .95 && ++bilder % 3) { raf = requestAnimationFrame(frame); return; }   /* schläft: ein Drittel der Bilder genügt */
     if (fein > 1 && last && muede < .5) { lahm = now - last > 40 ? lahm + 1 : Math.max(0, lahm - 2); if (lahm > 24) fein = 1; }
     const dt = Math.min(.05, (now - (last || now - 16)) / 1000); last = now; step(dt); draw();
