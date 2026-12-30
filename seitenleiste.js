@@ -310,10 +310,13 @@ export async function dropUnused(ids) {
 
 /* Seitenleiste */
 export const isDrawer = () => document.body.classList.contains("drawer-open");
-export function setDrawer(on) {
+export function setDrawer(on, von) {
   if (isWide()) { if (on) { openSide(); renderList(); } return; }   /* iPad: die Leiste steht fest */
   if (on) document.activeElement?.blur?.();   /* die Tastatur geht mit */
-  document.body.classList.toggle("drawer-open", on); if (on) { markSeen(); renderList(); setTimeout(logoLauf, 400); } else resetLeiste();   /* die Wortmarke zeichnet sich neu, sobald die Leiste steht: beides zugleich kostete Bilder */
+  const war = isDrawer();
+  document.body.classList.toggle("drawer-open", on);
+  if (on && (!war || von !== undefined)) gleite(von ?? HER, 0, 360, "cubic-bezier(.22,.9,.3,1)"); else if (!on && (war || von !== undefined)) gleite(von ?? 0, -WEG, 200, "ease-out");
+  if (on) { markSeen(); renderList(); setTimeout(logoLauf, 400); } else resetLeiste();   /* die Wortmarke zeichnet sich neu, sobald die Leiste steht: beides zugleich kostete Bilder */
 }
 /* Tempo beim Loslassen: gezählt werden die letzten 100 ms. Über die ganze Geste gemittelt ging ein langsamer Anfang mit
    schnellem Schluss nicht als Schnipsen durch. */
@@ -327,18 +330,35 @@ export function tempo() {
 let md = null;
 const drawer = document.getElementById("drawer");
 const schleier = document.getElementById("schleier");
-/* Die Seite bleibt stehen und verblasst, die Leiste liegt als feste Fläche darüber und folgt dem Finger 1:1. Bewegt werden nur
-   Deckkraft und transform, so rechnet der Browser unterwegs kein Layout.
-   Ohne Wert gilt wieder die CSS-Regel. */
+/* Die Seite bleibt stehen, wird mit dem Finger unschärfer und dunkler; der Inhalt der Leiste rückt mit, die Knöpfe unten nicht.
+   Unschärfe steigt am Anfang schnell (24 px am Ende), darum steht nie scharfer Text hinter dem Menü. Der Inhalt läuft nur ein Stück mit (WEG)
+   und federt über das Ende hinaus mit Widerstand. Ohne Wert gilt wieder die CSS-Regel. */
+const WEG = 125, HER = 34, ruhig = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const teile = [...drawer.children].filter((n) => !n.matches(".d-bottom, .d-sub"));
+let lage = 0, lauf = [];
+const schiebe = (dx) => { lage = dx; for (const n of teile) n.style.transform = dx ? `translate3d(${dx.toFixed(1)}px,0,0)` : ""; };
+function gleite(von, nach, duration, easing) {
+  for (const a of lauf) a.cancel(); schiebe(0); lauf = [];
+  if (ruhig() || von === nach) return;
+  lauf = teile.map((n) => n.animate([{ transform: `translate3d(${von}px,0,0)` }, { transform: `translate3d(${nach}px,0,0)` }], { duration, easing, fill: "backwards" }));
+}
 function ziehen(x, w) {
-  const an = x !== undefined, t = an ? Math.max(0, Math.min(1, x / w)) : 0;
-  for (const n of [drawer, schleier]) { n.style.transition = an ? "none" : ""; n.style.visibility = an ? "visible" : ""; }
-  schleier.style.opacity = an ? t.toFixed(3) : "";
-  drawer.style.transform = an ? `translate3d(${((t - 1) * w).toFixed(1)}px,0,0)` : "";
+  const an = x !== undefined, t = an ? Math.max(0, x / w) : 0, u = Math.min(1, t);
+  schleier.classList.toggle("zieht", an); drawer.classList.toggle("zieht", an);
+  const b = an ? `blur(${(24 * (1 - (1 - u) ** 2)).toFixed(1)}px)` : "";
+  schleier.style.setProperty("-webkit-backdrop-filter", b); schleier.style.setProperty("backdrop-filter", b); schleier.style.setProperty("--t", u.toFixed(3));
+  drawer.classList.toggle("da", an && t > .3);
+  if (an) { for (const a of lauf) a.cancel(); lauf = []; if (!ruhig()) schiebe(t < 1 ? (t - 1) * WEG : Math.min((t - 1) * w * .5, 48)); }
+}
+/* Losgelassen: weiter von dort, wo der Inhalt gerade steht */
+function los(auf) {
+  const sichtbar = drawer.classList.contains("da"), von = lage;
+  if (auf) setDrawer(true, sichtbar ? von : HER); else setDrawer(false, von);
+  void drawer.offsetWidth; ziehen();
 }
 /* Schließen: nach links wischen, überall außer auf einem Chat (dort gehört das Wischen seinen Knöpfen), oder neben die Leiste tippen */
 function griffZu() {
-  const los = (e) => {
+  const greif = (e) => {
     if (md || !isDrawer() || isWide() || e.button > 0 || leiste.sel || e.target.closest(".d-row, input, .swa")) return;
     md = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, zieht: false, v: tempo(), w: drawer.offsetWidth, leer: !e.target.closest("button, label, [role=button]") };
   };
@@ -350,18 +370,17 @@ function griffZu() {
       if (dx > 0 || Math.abs(dy) > Math.abs(dx)) { md = null; return; }
       md.zieht = true; md.x = e.clientX; return;
     }
-    md.dx = Math.min(0, dx); md.v.add(md.dx); ziehen(md.w + md.dx, md.w);
+    md.dx = dx; md.v.add(md.dx); ziehen(md.w + md.dx, md.w);
   };
   const ende = (e) => {
     if (!md || e.pointerId !== md.id) return;
     const s = md, v = -s.v.get(); md = null;
     if (!s.zieht) { if (s.leer && e.type === "pointerup") setDrawer(false); return; }
-    void drawer.offsetWidth; ziehen();
-    if (e.type === "pointerup" && ((-s.dx > 60 && v > -.1) || v > .3)) setDrawer(false);
+    los(!(e.type === "pointerup" && ((-s.dx > 60 && v > -.1) || v > .3)));
     const schluck = (k) => { k.preventDefault(); k.stopPropagation(); };   /* der Klick nach dem Wischen löst nichts aus */
     addEventListener("click", schluck, { capture: true, once: true }); setTimeout(() => removeEventListener("click", schluck, true), 350);
   };
-  for (const n of [drawer, schleier]) n.addEventListener("pointerdown", los);
+  for (const n of [drawer, schleier]) n.addEventListener("pointerdown", greif);
   addEventListener("pointermove", weiter); addEventListener("pointerup", ende); addEventListener("pointercancel", ende);
 }
 /* Startcode dieses Moduls; app.js ruft ihn auf, wenn alle Module geladen sind (sonst stünden Abhängigkeiten noch nicht bereit) */
@@ -455,8 +474,7 @@ export function startSeitenleiste() {
       const t = target(s.mode), v = s.v.get();
       const go = e.type === "pointerup" && ((s.dx > s.w * 0.35 && v > -.1) || (v > 0.3 && s.dx > 24));   /* zurückgeschnipst heißt: doch nicht */
       if (s.mode === "drawer") {
-        if (go) setDrawer(true);
-        void drawer.offsetWidth; ziehen();
+        los(go);
         return;
       }
       t.style.transition = ""; t.style.transform = "";

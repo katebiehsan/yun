@@ -126,12 +126,12 @@ let pop = null;
 
 export function closePop(now = false) {
   const p = pop; if (!p) return;
-  pop = null; document.removeEventListener("keydown", p.key);
+  pop = null; document.removeEventListener("keydown", p.key); p.zu?.();
   if (now || calm()) { p.layer.remove(); return; }
   p.layer.classList.remove("on");
   setTimeout(() => p.layer.remove(), 200);
 }
-export function anchorMenu(anchor, items, { below, above, drop } = {}) {
+export function anchorMenu(anchor, items, { below, above, drop, zu } = {}) {
   closePop(true);
   const menu = el("div.pop-menu", { role: "menu" });
   for (const it of items) {
@@ -168,7 +168,7 @@ export function anchorMenu(anchor, items, { below, above, drop } = {}) {
     menu.style.top = `${Math.max((vv2?.offsetTop || 0) + 12, a.top - menu.offsetHeight - 8)}px`;
   }
   if (anchor.id === "addBtn") layer.classList.add("plus");
-  pop = { layer, key };
+  pop = { layer, key, zu };
   requestAnimationFrame(() => layer.classList.add("on"));
 }
 

@@ -286,7 +286,7 @@ export function createYu(app) {
   /* ---------- Aufgabe anlegen oder ändern ---------- */
   function neu(text = "", alt = null) {
     let plan = alt?.plan || planLesen(text), fest = !!alt, modell = alt?.modell || "ds", umfeld = alt ? alt.umfeld !== false : store.get("yun.yu.umfeld", "1") === "1", busy = false;
-    const ta = el("textarea.yu-ta", { rows: "4", maxlength: "8000", placeholder: "Was soll erledigt werden, und wann?", "aria-label": "Aufgabe", autocapitalize: "sentences", enterkeyhint: "enter" });
+    const ta = el("textarea.yu-ta", { rows: "2", maxlength: "8000", placeholder: "Was soll erledigt werden, und wann?", "aria-label": "Aufgabe", autocapitalize: "sentences", enterkeyhint: "enter" });
     ta.value = alt?.auftrag || text;
     const wann = row({ lead: "calendar", title: "Wann", onClick: () => waehleWann() }), wannV = el("span.val"); wann.append(wannV);
     const zeit = el("input", { type: "time", "aria-label": "Uhrzeit" }), datum = el("input", { type: "date", "aria-label": "Datum" });
@@ -328,9 +328,9 @@ export function createYu(app) {
       } catch (e) { busy = false; zeig(); info.textContent = e.message; }
     }
     ta.addEventListener("input", () => { if (!fest) plan = planLesen(ta.value); groesse(); zeig(); });
-    const groesse = () => { ta.style.height = "auto"; ta.style.height = `${Math.min(ta.scrollHeight, innerHeight * .4)}px`; };
+    const groesse = () => { ta.style.minHeight = ta.style.height = "0"; const h = ta.scrollHeight; ta.style.minHeight = ""; ta.style.height = `${Math.min(h, innerHeight * .4)}px`; };
     zeig();
-    openPage(alt ? "Aufgabe ändern" : "Neue Aufgabe", [el("div.yu-neu", {}, ta), group(wann, tage, zeitZ, datumZ, std), group(mod, wissen), info, los]);
+    openPage(alt ? "Aufgabe ändern" : "Neue Aufgabe", [el("div.yu-neu", {}, ta), group(wann, tage, zeitZ, datumZ, std), group(mod, wissen), el("div.yu-fuss", {}, info, los)]);
     groesse(); if (!alt) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
   }
 
@@ -398,7 +398,7 @@ export function createYu(app) {
   function regelSeite() {
     const ta = el("textarea.yu-ta", { rows: "8", maxlength: "4000", placeholder: "Zum Beispiel:\nPreise immer brutto nennen.\nQuellen aus Deutschland bevorzugen.", "aria-label": "Regeln", autocapitalize: "sentences" }); ta.value = stand.regeln || "";
     const info = el("p.foot", { "aria-live": "polite" }), ok = el("button.yu-los", { type: "button", text: "Speichern", onclick: async () => { ok.disabled = true; try { await ruf("/_regeln", { text: ta.value }); stand.regeln = ta.value.trim(); toast("Gespeichert"); einstellungen(); } catch (e) { ok.disabled = false; info.textContent = e.message; } } });
-    openPage("Regeln", [el("div.yu-neu", {}, ta), foot("Gelten für alle Aufgaben. Senden, kaufen oder löschen kann Yǔ ohnehin nichts: Entwürfe warten immer auf dich."), info, ok], { back: () => einstellungen() });
+    openPage("Regeln", [el("div.yu-neu", {}, ta), foot("Gelten für alle Aufgaben. Senden, kaufen oder löschen kann Yǔ ohnehin nichts: Entwürfe warten immer auf dich."), el("div.yu-fuss", {}, info, ok)], { back: () => einstellungen() });
   }
   async function tausche() { wesen?.destroy(); wesen = null; flaeche(); await figur(true); }
 

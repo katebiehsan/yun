@@ -1476,10 +1476,9 @@ body[data-tab="tag"] #view .opt.tg-todo{min-height:2.875rem;padding-top:.5rem;pa
 .kt-face .kt-q,.kt-hintline{text-align:center}
 .kt-tools{justify-content:center;gap:.5rem}
 .kt-ic{width:auto;padding:0 .75rem;display:flex;gap:.375rem;font-size:.8125rem}
-/* Schalter: Schwarz-Weiß */
-.opt[aria-checked="true"] .sw,#psheet.compact .opt[aria-checked="true"] .sw{background:#efefef;box-shadow:none}
+/* Schalter: an ist blau (Akzent), der Knopf bleibt hell */
+.opt[aria-checked="true"] .sw,#psheet.compact .opt[aria-checked="true"] .sw{background:#257de0;box-shadow:none}
 .opt .sw::after{background:#efefef}
-.opt[aria-checked="true"] .sw::after{background:var(--page);box-shadow:none}
 /* Blau nur für Starten */
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]),:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-add"]) .lead,:is(#sheet,#psheet,.view,.d-sub-body) .opt.act:has(use[href="#sf-puzzlepiece-extension"]) .lead{color:var(--text-2)}
 .opt.dim{opacity:.5}
@@ -1703,7 +1702,14 @@ button.yc-n{display:flex;align-items:center;gap:.3125rem;min-height:1.75rem;marg
 .yu-tage button{height:2.5rem;border-radius:var(--r-pill);background:rgba(255,255,255,.06);color:var(--label);font:500 .875rem/1 var(--sans);text-align:center;transition:background-color 160ms ease,color 160ms ease,transform 160ms var(--ease-out)}
 .yu-tage button:active{transform:scale(.94)}
 .yu-tage button[aria-pressed="true"]{background:var(--ink);color:#191919;font-weight:600}
-.yu-los{position:sticky;bottom:.25rem;z-index:1;display:block;width:100%;min-height:3rem;margin-top:1rem;box-shadow:0 0 0 .5rem var(--page);border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);text-align:center;transition:transform 160ms var(--ease-out),opacity 160ms ease}
+/* Fuß mit dem Knopf: bleibt unten stehen, der Inhalt läuft weich dahinter aus */
+.yu-fuss{position:sticky;bottom:0;z-index:1;margin:0 -1rem;padding:1.75rem 1rem max(1rem,env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--page) 1.5rem);pointer-events:none}
+.yu-fuss .foot{padding:0 1.3125rem .75rem}.yu-fuss .foot:empty{display:none}
+#psheet:has(.yu-fuss){padding-bottom:0}
+html.kb #psheet:has(.yu-fuss) .shead{padding-bottom:1rem}
+html.kb #psheet .yu-ta{min-height:3.25rem}
+html.kb #psheet .yu-fuss{padding-bottom:.75rem}
+.yu-los{display:block;width:100%;min-height:3rem;pointer-events:auto;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);text-align:center;transition:transform 160ms var(--ease-out),opacity 160ms ease}
 .yu-los:active{transform:scale(.98)}.yu-los:disabled{background:#3b3b3b;color:#8a8a8a}
 /* Verlauf */
 @media (prefers-reduced-motion:reduce){.yu-ph,.yu-dock .tdock-send{transition:none}}
@@ -1850,20 +1856,38 @@ body.psheet-open #psheet.blatt{transform:none;transition:transform 380ms cubic-b
 #psheet.blatt .opt .ic{transition:opacity 160ms ease,transform 260ms cubic-bezier(.3,1.5,.5,1)}
 #psheet.blatt .opt[aria-pressed="false"] .ic{transform:scale(.4)}
 
-/* Seitenleiste am iPhone: eine feste Fläche in Graphit gleitet mit dem Finger über die Seite. Die Seite bleibt stehen und verblasst zum Seitenton,
-   ohne Weichzeichner: der machte aus Knöpfen helle Flecken, die an Status- und Browserleiste abgeschnitten waren */
-.schleier{position:fixed;inset:0;z-index:2;opacity:0;visibility:hidden;background:rgb(var(--page-rgb) / .72);transition:opacity 380ms var(--ease-drawer),visibility 0s 380ms;touch-action:none}
+/* Seitenleiste am iPhone, nach der Aufnahme vom 30.12.2026 (21:41) vermessen: Die Seite bleibt stehen, wird mit dem Finger zugleich unschärfer und dunkler
+   (am Ende noch 14 %), von links legt sich ein heller Schimmer darüber. Der Inhalt der Leiste rückt mit und blendet ein, die Knöpfe unten blenden nur, sie wandern nicht.
+   Oben und unten läuft alles weich aus, sonst stünde an Status- und Browserleiste eine harte Kante. */
+.schleier{position:fixed;inset:0;z-index:2;visibility:hidden;--t:0;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px);transition:-webkit-backdrop-filter 180ms ease-out,backdrop-filter 180ms ease-out,visibility 0s 200ms;touch-action:none}
+.schleier::before,.schleier::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity 200ms ease-out}
+.schleier::before{background:linear-gradient(var(--page),transparent 3.5rem,transparent calc(100% - 4.5rem),var(--page)),rgb(var(--page-rgb) / .86)}
+.schleier::after{background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,0) 62%);-webkit-mask-image:linear-gradient(transparent,#000 7rem,#000 calc(100% - 7rem),transparent);mask-image:linear-gradient(transparent,#000 7rem,#000 calc(100% - 7rem),transparent)}
 html.voll .schleier{bottom:auto;height:100vh}
+html.voll .schleier::before{background:rgb(var(--page-rgb) / .86)}
+html.voll .schleier::after{-webkit-mask-image:none;mask-image:none}
 body.wide .schleier{display:none}
-body:not(.wide).drawer-open .schleier{opacity:1;visibility:visible;transition-delay:0s}
-body:not(.wide) .drawer{z-index:3;opacity:1;transform:translate3d(-100%,0,0);transition:transform 380ms var(--ease-drawer),visibility 0s 380ms}
-body:not(.wide).drawer-open .drawer{transform:none;transition-delay:0s}
-/* Kante: feine Linie, oben und unten auslaufend */
-body:not(.wide) .drawer::after{content:"";position:absolute;top:0;bottom:0;left:100%;width:1px;background:linear-gradient(transparent,rgba(255,255,255,.1) 18%,rgba(255,255,255,.1) 82%,transparent);pointer-events:none}
+body:not(.wide).drawer-open .schleier{visibility:visible;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);transition-duration:240ms,240ms,0s;transition-delay:0s}
+body:not(.wide).drawer-open .schleier::before,body:not(.wide).drawer-open .schleier::after{opacity:1;transition-duration:260ms}
+.schleier.zieht,body:not(.wide).drawer-open .schleier.zieht{visibility:visible;transition:none}
+.schleier.zieht::before,.schleier.zieht::after,body:not(.wide).drawer-open .schleier.zieht::before,body:not(.wide).drawer-open .schleier.zieht::after{opacity:var(--t);transition:none}
+body:not(.wide) .drawer{z-index:3;background:none;opacity:0;transform:none;pointer-events:none;transition:opacity 170ms ease,visibility 0s 200ms}
+body:not(.wide).drawer-open .drawer{opacity:1;pointer-events:auto;transition:opacity 220ms ease 40ms,visibility 0s}
+/* Beim Ziehen: ab knapp einem Drittel des Wegs blendet der Inhalt ein, darunter wieder aus */
+body:not(.wide) .drawer.zieht{visibility:visible;opacity:0;transition:opacity 200ms ease}
+body:not(.wide) .drawer.zieht.da{opacity:1}
+/* Chatliste läuft oben und unten weich aus */
+.drawer .d-list{padding-bottom:2.5rem;-webkit-mask-image:linear-gradient(transparent,#000 1rem,#000 calc(100% - 2.5rem),transparent);mask-image:linear-gradient(transparent,#000 1rem,#000 calc(100% - 2.5rem),transparent)}
+.drawer .d-new{background:#257de0;color:#fff}
 body:not(.wide) .main,body:not(.wide).drawer-open .main{transform:none;border-radius:0;transition:none}
 body:not(.wide) .main::after{content:none}
 body:not(.wide).drawer-open .tabbar{opacity:1}
-@media (prefers-reduced-motion:reduce){body:not(.wide) .drawer{opacity:0;transform:none;transition:opacity 200ms ease,visibility 0s 200ms}body:not(.wide).drawer-open .drawer{opacity:1}}
+@media (prefers-reduced-transparency:reduce){.schleier,body:not(.wide).drawer-open .schleier{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.schleier::before{background:var(--page)}}
+/* Weiches Ende unten: Blätter und Bereiche laufen in den Seitenton aus, statt an der Browserleiste abzureißen. Ganz unten steht der Verlauf unter dem Inhalt und verdeckt nichts */
+#sheet,#psheet:not(.compact){padding-bottom:0}   /* der Innenabstand hielte den Verlauf sonst ein Stück über der Kante */
+#sheet::after,#psheet:not(.compact,:has(.yu-fuss))::after{content:"";position:sticky;bottom:0;z-index:1;display:block;height:calc(env(safe-area-inset-bottom,0px) + 4rem);margin:0 -1rem;background:linear-gradient(transparent,var(--page) calc(100% - env(safe-area-inset-bottom,0px) - .5rem));pointer-events:none}
+body:not([data-tab="yu"],[data-tab="tag"]) .view{padding-bottom:0}
+body:not([data-tab="yu"],[data-tab="tag"]) .view::after{content:"";position:sticky;bottom:0;z-index:1;display:block;height:calc(var(--nav) + var(--tb) + 5rem);margin:0 calc(-1 * var(--pad));background:linear-gradient(transparent 1.75rem,var(--page) 5rem);pointer-events:none}
 /* Oben dieselben drei Wege wie in der Tableiste */
 body:not(.wide) .d-nav{display:block;padding:.75rem 0 0}
 body:not(.wide) .d-nav [data-nav]:not([data-nav="chat"],[data-nav="yu"],[data-nav="bereiche"]){display:none}
