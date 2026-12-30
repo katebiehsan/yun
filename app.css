@@ -1778,3 +1778,19 @@ html:not(.kb) body:not(.wide) .yu-dock{bottom:calc(var(--nav) + var(--tb))}
 .yu-figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr));gap:.5rem}
 .yu-figs button{display:grid;justify-items:center;gap:.125rem;padding:.625rem .25rem .75rem;border-radius:1.375rem;background:var(--card);font:400 .875rem/1.3 var(--sans);transition:background-color 160ms ease,transform 160ms var(--ease-out)}
 .yu-figs button:active{transform:scale(.97)}.yu-figs button[aria-pressed="true"]{background:#3b3b3b}.yu-figs img{width:4rem;height:4rem}
+
+/* ---------- 6.5: weitere Tableiste (Foto vom 30.12.2026, entzerrt): Symbole 119 auseinander, Pille 76 × 50, Zeile 52 hoch mit 25 Rand, 11 Luft dazwischen ---------- */
+@media (display-mode:standalone){:root{--nav:1.75rem}}
+.tabbar{padding:0 max(1rem,calc((100% - 22.3125rem)/2))}
+.tabbar button::before{width:4.75rem;height:3.125rem;margin:-1.5625rem 0 0 -2.375rem}
+html:not(.kb) body:not(.wide):not(.typing) .composer{--rand:max(1.5625rem,calc((100% - 48rem)/2));padding-left:var(--rand);padding-right:var(--rand)}
+html:not(.kb) body:not(.wide) :is(.vadd,.yu-dock){--rand:max(1.5625rem,calc((100% - 48rem)/2));left:var(--rand);right:var(--rand)}
+/* Yǔ: unten ein Hauch Regenblau; die Leiste zeigt denselben Verlauf, damit nichts abreißt */
+body[data-tab="yu"]:not(.wide){--regen:linear-gradient(#191919 40%,#223238)}
+body[data-tab="yu"]:not(.wide) .main{background:var(--regen)}
+body[data-tab="yu"]:not(.wide) .main{border-radius:0}
+body[data-tab="yu"]:not(.wide) .tabbar::before{content:none}
+body[data-tab="yu"]:not(.wide) .yu-dock{box-shadow:inset 0 0 0 1px var(--line-hard)}
+html:not(.kb) body[data-tab="yu"]:not(.wide) .view{--weg:calc(var(--nav) + var(--tb) + 1.25rem);-webkit-mask:linear-gradient(#000 calc(100% - var(--weg) - 3rem),transparent calc(100% - var(--weg)));mask:linear-gradient(#000 calc(100% - var(--weg) - 3rem),transparent calc(100% - var(--weg)))}
+body[data-tab="yu"]:not(.wide) .tabbar{--bar-fill:transparent}
+#form .box:not(.tall){min-height:3.25rem;justify-content:center}

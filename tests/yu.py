@@ -34,7 +34,7 @@ async def main():
             print("Tableiste und Tag")
             tabs = "[...document.querySelectorAll('#tabs [data-tab]')].filter(b => b.offsetWidth).map(b => b.dataset.tab)"
             t.ok(await ev(tabs) == ["chat", "yu", "bereiche"], "drei Tabs: Chat, Yǔ, Bereiche")
-            x = await ev("[...document.querySelectorAll('#tabs button')].map(b => { const r = b.getBoundingClientRect(); return Math.round(r.x + r.width / 2); })"); t.ok(x == [115, 201, 287], f"Abstände wie in der Aufnahme: 86 pt ({x})")
+            x = await ev("[...document.querySelectorAll('#tabs button')].map(b => { const r = b.getBoundingClientRect(); return Math.round(r.x + r.width / 2); })"); t.ok(x == [82, 201, 320], f"Abstände wie auf dem Foto: 119 pt ({x})")
             await ev("import('./db.js').then(m => m.setKv('tag', { todos: [{ id: 'x1', t: 'Alte Notiz', done: false, ts: 1 }], fit: {} }))")
             await pg.tap("#tabs [data-tab=bereiche]"); st = await ev("[document.querySelectorAll('.tpill').length, document.querySelector('.tpill')?.getAnimations().length, document.body.dataset.tab]")
             t.ok(st[0] == 1 and st[1] >= 1 and st[2] == "bereiche", f"Pille gleitet, der Bereich ist sofort da ({st})")
@@ -109,8 +109,8 @@ async def main():
             t.ok(await ev("document.querySelectorAll('.yc.du').length") == 3, "ohne Netz bleibt der Verlauf stehen")
             await pg.fill("#yuInput", "Geht nicht raus"); await pg.tap("#yuSend"); await pg.wait_for_timeout(500); t.ok(await ev("[document.querySelector('#yuInput').value, document.querySelectorAll('.yc.du').length]") == ["Geht nicht raus", 3], "ohne Netz kommt der Text zurück ins Feld"); await ev("window.__yu.tot = false"); await pg.fill("#yuInput", "")
             await pg.tap("#vMore"); await pg.wait_for_timeout(500); await pg.tap("[data-fig=klee]"); await pg.wait_for_timeout(900)
-            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 10], "andere Figur mit einem Tipp")
-            t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle zehn Bilder laden"); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); t.ok(await ev("localStorage['yun.figur']") == "drache", "frühere Figuren bleiben wählbar"); await pg.tap("#pX"); await pg.wait_for_timeout(500)
+            t.ok(await ev("[localStorage['yun.figur'], document.querySelector('[data-fig=klee]').getAttribute('aria-pressed'), document.querySelectorAll('.yu-fig').length, document.querySelectorAll('.yu-figs img').length]") == ["klee", "true", 1, 11], "andere Figur mit einem Tipp")
+            t.ok(await ev("[...document.querySelectorAll('.yu-figs img')].every(i => i.complete && i.naturalWidth > 0)"), "alle elf Bilder laden"); await pg.tap("#pBody .opt:has-text('Regendrache')"); await pg.wait_for_timeout(900); t.ok(await ev("localStorage['yun.figur']") == "drache", "frühere Figuren bleiben wählbar"); await pg.tap("#pX"); await pg.wait_for_timeout(500)
 
             print("Schritte, Entwurf, Rückfrage, Regeln")
             await ev("""() => { const S = window.__yu.S, R = window.__yu.R, t = Date.now(); S.regeln = ""; S.agenten = [{ id: "e1", name: "Angebot", auftrag: "Angebot holen", plan: { art: "jetzt" }, state: "läuft", neu: 0, next: null, last: null, schritte: [[t - 9e4, "Angefangen"], [t - 3e4, "Im Netz gesucht"]] }]; for (const k in R) delete R[k]; }"""); await ev("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(700)
@@ -133,7 +133,7 @@ async def main():
             t.ok(w[0] == "dQuery" and w[1] > 200 and w[2] == 0, f"Lupe klappt das Suchfeld auf und schreibt sofort ({w})")
             await pg.fill("#dQuery", "Kassen"); await pg.wait_for_timeout(300); t.ok(await ev("document.querySelectorAll('#dList .d-row').length") == 1, "Suche findet den übernommenen Chat")
             await pg.fill("#dQuery", ""); await ev("document.activeElement.blur()"); await pg.wait_for_timeout(350); t.ok(await ev("document.querySelector('.d-search').offsetWidth") < 70, "leer und verlassen: klappt wieder zu")
-            await pg.tap("#dNew"); await pg.wait_for_timeout(700); h = await ev("[document.querySelector('#form .box').offsetHeight, document.querySelector('.composer').getBoundingClientRect().left, document.querySelector('#addBtn').offsetWidth]"); t.ok(h[0] == 48 and h[2] >= 36, f"leere Eingabe ist 48 pt hoch ({h})")
+            await pg.tap("#dNew"); await pg.wait_for_timeout(700); h = await ev("[document.querySelector('#form .box').offsetHeight, document.querySelector('.composer').getBoundingClientRect().left, document.querySelector('#addBtn').offsetWidth]"); t.ok(h[0] == 52 and h[2] >= 36, f"leere Eingabe ist 52 pt hoch ({h})")
 
             print("Links lesen")
             await ev("p => window.__plan.push(...p)", [{"chunks": R.words("Gelesen.", 1)}, {"chunks": R.words("Ohne.", 1)}]); n = await ev("window.__calls.length")

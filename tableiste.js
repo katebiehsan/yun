@@ -5,7 +5,7 @@
    Halten öffnet über der Leiste ein Menü mit dem zuletzt Benutzten; hochziehen und loslassen wählt, das Menü wird zur Seite. */
 import { el, icon } from "./ui.js";
 
-const HOLD = 400, SLACK = 8, SETTLE = 420, B = 66, H = 42, HOCH = 52;   /* Pille in Ruhe 66 × 42, unterwegs 52 hoch */
+const HOLD = 400, SLACK = 8, SETTLE = 420, B = 76, H = 50, HOCH = 58;   /* Pille in Ruhe 76 × 50, unterwegs 58 hoch */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
