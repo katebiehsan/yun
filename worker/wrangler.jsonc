@@ -4,6 +4,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "YUN", "class_name": "Yun" }] },
+  // Echter Browser für Yǔ: im kostenlosen Plan 10 Minuten am Tag, danach lehnt Cloudflare ab (keine Kosten)
+  "browser": { "binding": "BROWSER" },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Yun"] }],
   "vars": {
     "ALLOWED_ORIGINS": "https://katebiehsan.github.io,http://localhost:8000",

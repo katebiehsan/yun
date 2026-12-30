@@ -1,4 +1,5 @@
 /* Yún: Anhänge (Import, Kacheln, Großansicht, Datei-Sheet, Abschreiben) */
+import { hole } from "./dateien.js";
 import { getFile, putFile, importFile, openPdf, renderPage, openPages, canRead, allPages, tokens, KEEP_ORIG, warmPdf } from "./files.js";
 import { MODELS, READER, MAX_CONTEXT } from "./models.js";
 import { openPage, closePage, anchorMenu, el, row, group, pickList, foot, toast } from "./ui.js";
@@ -17,7 +18,7 @@ export const recs = new Map();              /* geladene Dateien */
 export const reading = [];                  /* laufende oder fehlgeschlagene Importe */
 export const ocr = new Map();               /* laufende Abschriften je Datei */
 export async function load(id) {
-  if (!recs.has(id)) { const r = await getFile(id).catch(() => null); if (r) recs.set(id, r); }
+  if (!recs.has(id)) { const r = (await getFile(id).catch(() => null)) || (await hole(id)); if (r) recs.set(id, r); }
   return recs.get(id) || null;
 }
 export function cents(c) { return `${c.toFixed(c < 0.1 ? 3 : c < 10 ? 2 : 1).replace(".", ",")} ct`; }

@@ -29,15 +29,17 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |
 | `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (über den Worker oder direkt) |
 | `sync.js` | Chats zwischen Geräten abgleichen (hängt sich an den Chat-Speicher) |
-| `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen; Dateien bleiben auf dem Gerät |
+| `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen |
+| `dateien.js` | Anhänge abgleichen (`/datei`): lädt hoch, was Chats und Projekte benutzen (ohne Inkognito), holt fehlende Dateien erst bei Bedarf |
 | `halten.js` | Halten im Eingabefeld wie in Claude: Plus öffnet die Fotoauswahl, der Sprechkreis nimmt auf, solange du hältst |
-| `tableiste.js` | Tableiste wie in Claude: Drücken, Wischen (Pille, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
-| `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen); Zeitplan aus dem Text lesen |
-| `wesen.js` | Yǔs Figur: 3D in WebGL, sechs Entwürfe, dazu die Symbole für die Tableiste; lädt erst bei Bedarf |
+| `tableiste.js` | Tableiste mit drei Tabs (Chat, Yǔ, Bereiche): Drücken, Wischen (Linse, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
+| `bereiche.js` | Tab „Bereiche“: Kacheln für Projekte, Artefakte, Kartei, Kalender, Skills, Gedächtnis (und Tag, falls eingeschaltet) |
+| `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen, Schritte mit Uhrzeit, Entwürfe zum Freigeben, Rückfragen, eigene Regeln); Zeitplan aus dem Text lesen |
+| `wesen.js` | Yǔs Figur: 3D in WebGL, zehn Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
 | `denken.js` | Denk-Anzeige „Vier Tropfen“: räumlich, je Schritt ein Zustand (denkt, sucht, baut, schreibt, fertig) |
 | `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
-| `tag.js` | Tab „Tag“: Woche als Tagesschalter mit Tagesplan, Fristen, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Commit `c3758d4` (5.66) |
+| `tag.js` | Bereich „Tag“: Woche als Tagesschalter mit Tagesplan, Fristen, Notizen, Fitness. Seit 6.0 ausgeblendet, Schalter in den Einstellungen (`yun.tag`); Stand davor: Commit `c3758d4` (5.66) |
 | `kalender.js` | Kalender (Monat, Tag, Termine mit Serien), Fristen, islamischer Kalender, Werkzeuge für das Modell |
 | `kartei.js` | Karteikarten (```` ```karten ````-Block im Chat), Lernkasten mit 6 Fächern, Lernrunden, Übernahme aus Second Brain |
 | `lernen.js` | Lernschleife: Rückmeldungen notieren, täglich auswerten, neue Regeln prüfen und übernehmen; wöchentlich Gedächtnis aufräumen |
@@ -64,7 +66,7 @@ python3 tests/run.py
 
 Die Tests starten einen lokalen Server, öffnen die App in einem Handy-Fenster, ersetzen `fetch` durch eine Attrappe und prüfen etwa 40 Abläufe (Streaming, Neuversuch, Werkzeuge, Warteschlange, Eingabe …).
 
-Zusammenspiel mit dem Worker (braucht `cd worker && npm i`): `python3 tests/worker_e2e.py`. Startet App, `wrangler dev` und eine OpenRouter-Attrappe und prüft Proxy, Netzabbruch und Neustart mitten in einer Hintergrund-Antwort sowie den Abgleich zwischen zwei Geräten (Konflikt, Löschen).
+Zusammenspiel mit dem Worker (braucht `cd worker && npm i`): `python3 tests/worker_e2e.py`. Startet App, `wrangler dev` und eine OpenRouter-Attrappe und prüft Proxy, Netzabbruch und Neustart mitten in einer Hintergrund-Antwort sowie den Abgleich zwischen zwei Geräten (Konflikt, Löschen, Dateien).
 
 Bereich Yǔ, Tableiste, Seitenleiste: `python3 tests/yu.py`. Wortmarke, Denk-Anzeige, Regenfeld, feste Auftragsadresse: `python3 tests/stil.py`. Zeitplan aus dem Text: `node tests/plan.mjs` (braucht kurz eine `package.json` mit `"type": "module"`).
 

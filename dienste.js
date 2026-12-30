@@ -9,6 +9,7 @@ import { createCoach } from "./coach.js";
 import { createProjects } from "./projects.js";
 import { createTabs } from "./views.js";
 import { createTableiste } from "./tableiste.js";
+import { createBereiche } from "./bereiche.js";
 import { createArtifacts } from "./artifacts.js";
 import { createDictation } from "./voice.js";
 import { createChatMenu, bindHold } from "./chatmenu.js";
@@ -17,7 +18,7 @@ import { createKalender } from "./kalender.js";
 import { createKartei } from "./kartei.js";
 import { createTag, startTimer } from "./tag.js";
 import { createYu, NAME as YU } from "./yu.js";
-import { openPage, row, group, toast } from "./ui.js";
+import { openPage, row, group, foot, heading, emptyState, toast } from "./ui.js";
 import { $, input, send, memory, store, S } from "./state.js";
 import { ready, warn, persist, renderList, openChat, newChat, archiveChat, archivePage, dropUnused, setDrawer, markSeen } from "./seitenleiste.js";
 import { startBreit, redirect, refreshSide } from "./breit.js";
@@ -28,12 +29,12 @@ import { ctx, recs, ocr, load, cents, num, sizeOf, syncSend, chatProject, showFi
 
 /* Wird einmal von app.js aufgerufen, wenn alle Module geladen sind (vorher wäre vieles noch nicht da) */
 export let skills, projects, artifacts, dictation, cmenu, kal, kartei, tag, yu;
-/* Bereich „Tag“: gesichert, nur auf Wunsch sichtbar (Einstellungen) */
+/* „Tag“: gesichert, nur auf Wunsch sichtbar (Einstellungen), dann als Kachel unter „Bereiche“ */
 export function zeigeTag() {
   const an = store.get("yun.tag") === "1";
-  for (const b of document.querySelectorAll('[data-tab="tag"]:not(body),[data-nav="tag"]')) b.hidden = !an;
-  $("tabs").style.setProperty("--n", an ? 5 : 4);
-  if (!an && S.tabs?.current() === "tag") S.tabs.show("yu");
+  document.querySelector('[data-nav="tag"]').hidden = !an;
+  if (S.tabs?.current() === "bereiche") S.tabs.refresh();
+  if (!an && S.tabs?.current() === "tag") S.tabs.show("bereiche");
 }
 export function startDienste() {
   /* ---------- Skills ---------- */
@@ -182,20 +183,38 @@ export function startDienste() {
         return { icon: p ? "square-stack" : "message", title: c.title, run: () => openChat(c.id) };
       }), { add: true, title: "Neuer Chat", run: newChat }];
     }
-    if (tab === "artifacts") {
-      const list = newest(artifacts.recent(5), 5).map((a) => ({ icon: "square-on-square", title: a.title, run: go(tab, () => artifacts.show(a)) }));
-      return list.length ? list : [{ add: true, title: "Artefakt erstellen", run: go("chat", () => { setInput("Erstelle ein Artefakt: "); input.focus(); }) }];
-    }
     if (tab === "yu") return [...newest([...yu.liste()].sort((a, b) => (b.neu > 0) - (a.neu > 0) || (b.last?.ts || 0) - (a.last?.ts || 0)), 4).map((a) => ({ icon: a.neu ? "text-bubble" : "arrow-clockwise", title: a.name, run: go(tab, () => yu.zeige(a.id)) })),
       { add: true, title: "Aufgabe abgeben", run: go(tab, () => yu.neu()) }];
-    if (tab === "tag") return [
-      { icon: "timer", title: "Pause 60 s", run: go(tab, startTimer) },
-      { icon: "checkmark-circle", title: "Notiz oder To-do", run: go(tab, () => setTimeout(() => document.querySelector("#vBody .field input")?.focus(), 350)) },
-      { add: true, title: "Neuer Termin", run: go(tab, () => kal.openEvent(null)) }];
-    return [...newest(projects.recent(), 4).map((p) => ({ icon: "square-stack", title: p.name, run: go(tab, () => projects.showProject(p.id)) })),
-      { add: true, title: "Neues Projekt", run: go(tab, projects.create) }];
+    /* Bereiche: gehalten geht es ohne Umweg zum zuletzt benutzten Projekt oder Artefakt */
+    return [...newest(artifacts.recent(2), 2).map((a) => ({ icon: "square-on-square", title: a.title, run: go("artifacts", () => artifacts.show(a)) })),
+      ...newest(projects.recent(), 3).map((p) => ({ icon: "square-stack", title: p.name, run: go("projects", () => projects.showProject(p.id)) })),
+      { add: true, title: "Neues Projekt", run: go("projects", projects.create) }];
   };
+  /* Alle Karteien auf einer Seite: Fälliges über alle Projekte, darunter jede einzeln */
+  const pids = () => [...projects.list().map((p) => p.id), ""];
+  function karteiSeite() {
+    const l = pids().map((id) => ({ id, st: kartei.stats(id) })).filter((x) => x.st.total), due = kartei.dueAll(pids());
+    openPage("Kartei", l.length ? [
+      group(row({ lead: "play", title: due ? `Fällige üben · ${due}` : "Heute ist nichts fällig", cls: due ? "act" : "act dim", onClick: () => (due ? kartei.practice(pids(), "due", karteiSeite) : toast("Nichts fällig. In einer Kartei kannst du trotzdem alle üben.")) })),
+      heading("Nach Projekt"),
+      group(...l.map(({ id, st }) => row({ lead: "rectangle-stack", title: projects.get(id)?.name || "Ohne Projekt", sub: `${st.total} Karten · ${st.due ? `${st.due} fällig` : "nichts fällig"}`, chevron: true, onClick: () => kartei.overview(id, karteiSeite) }))),
+    ] : [emptyState("rectangle-stack", "Noch keine Karten", "Karten entstehen im Chat, zum Beispiel nach einer Nachbereitung.")]);
+  }
+  const bereiche = createBereiche(async () => {
+    await Promise.all([projects.ready, artifacts.ready, kartei.ready, kal.ready, skills.ready]);
+    const p = projects.recent()[0], a = artifacts.recent(1)[0], due = kartei.dueAll(pids()), fr = kal.upcoming()[0], jetzt = kal.status()?.cur || kal.status()?.next, n = skills.all().length;
+    return [
+      { k: "projekte", name: "Projekte", stand: p?.name || "Noch keins", run: () => S.tabs.show("projects") },
+      { k: "artefakte", name: "Artefakte", stand: a?.title || "Noch keins", run: () => S.tabs.show("artifacts") },
+      { k: "kartei", name: "Kartei", stand: due ? `${due} fällig` : "Nichts fällig", run: karteiSeite },
+      { k: "kalender", name: "Kalender", stand: jetzt?.title || (fr ? kal.fristTitle(fr) : "Nichts geplant"), run: () => kal.openMonth() },
+      { k: "skills", name: "Skills", stand: `${n} ${n === 1 ? "Skill" : "Skills"}`, run: () => skills.showList() },
+      { k: "gedaechtnis", name: "Gedächtnis", stand: "Über dich", run: () => memory.showPage() },
+      ...(store.get("yun.tag") === "1" ? [{ k: "tag", name: "Tag", stand: "Woche und Notizen", run: () => S.tabs.show("tag") }] : []),
+    ];
+  });
   S.tabs = createTabs({
+    bereiche: { title: "Bereiche", nodes: () => bereiche.nodes() },
     projects: { title: "Projekte", nodes: projects.listNodes, add: projects.create, addLabel: "Neues Projekt" },
     yu: { title: YU, more: true, onMore: () => yu.mehr(), nodes: () => yu.nodes() },
     tag: { title: "Tag", nodes: () => tag.nodes() },

@@ -16,7 +16,10 @@ import { wegwerfen, entfernen } from "./papierkorb.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-const FIGUREN = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
+const FIGUREN = [["kumulus", "Wolke"], ["locke", "Locke"], ["schweif", "Schweif"], ["traene", "Tau"], ["klee", "Klee"], ["mond", "Mond"], ["ginkgo", "Ginkgo"], ["pfirsich", "Pfirsich"], ["qualle", "Qualle"], ["lung", "Drache"]];
+const FRUEHER = [["zeichen", "Regenzeichen"], ["drache", "Regendrache"], ["tropfen", "Tropfen"], ["schirm", "Papierschirm"], ["koi", "Koi"], ["laterne", "Laterne"]];
+/* 6.4: einmal auf die neue Hauptfigur umstellen, danach gilt deine Wahl */
+if (!store.get("yun.figur64")) { store.set("yun.figur64", "1"); store.set(FIGUR, "kumulus"); }
 const BEISPIELE = ["Jeden Morgen um 7 die KI-Nachrichten", "Freitags neue Fördermittel für Gastronomie", "Vergleiche drei Kassensysteme"];
 const TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], ct = (usd) => (usd >= 1 ? `${usd.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $` : `${(usd * 100).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ct`);
 const neuId = () => `y${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -42,20 +45,15 @@ export function createYu(app) {
   const agent = (id) => stand.agenten.find((a) => a.id === id);
 
   /* ---------- Figur: steht fast still, nur der Blick wandert, und sie blinzelt ---------- */
-  let cv = null, wesen = null, art = store.get(FIGUR, "zeichen"), modul = null;
+  let cv = null, wesen = null, art = store.get(FIGUR, "kumulus"), modul = null;
   const buehne = $("yuFigur"), name = $("yuName");
   const holModul = () => (modul ||= import("./wesen.js"));
   async function figur(auftritt) {
     const m = await holModul();
-    if (!m.ARTEN.includes(art)) art = "zeichen";
+    if (![...m.NEUE, ...m.ARTEN].includes(art)) art = "kumulus";
     if (!wesen) { wesen = m.createWesen(cv, { art, ruhig: true }); buehne.classList.toggle("ohne", !wesen.ok); }
     wesen.start(); wesen.mood(laeuft() ? "arbeit" : "ruhe");
     if (auftritt) wesen.enter();
-  }
-  async function symbol() {   /* Tableiste und Seitenleiste zeigen dieselbe Figur; #tabs, weil auch <body> data-tab trägt */
-    if (art === "zeichen" && !document.querySelector(".ti[data-art]")) return;
-    const m = await holModul();
-    for (const s of document.querySelectorAll('#tabs [data-tab="yu"] .ti, [data-nav="yu"] svg')) { s.innerHTML = m.SYMBOL[art]; s.dataset.art = art; }
   }
   /* Jede Figur bekommt eine frische Zeichenfläche: ein abgegebener WebGL-Kontext kommt auf derselben nicht zurück */
   function flaeche() {
@@ -69,7 +67,7 @@ export function createYu(app) {
   const ungelesen = () => stand.agenten.filter((a) => a.neu);
 
   /* ---------- Daten ---------- */
-  function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); arbeitet("yu", laeuft() > 0); }
+  function punkt() { document.querySelector('#tabs [data-tab="yu"]')?.classList.toggle("unread", ungelesen().length > 0); document.querySelector('#tabs [data-tab="yu"] .ti')?.classList.toggle("arb", laeuft() > 0); arbeitet("yu", laeuft() > 0); }
   const sichtbar = () => document.body.dataset.tab === "yu" && document.visibilityState === "visible";
   const kennung = () => JSON.stringify(stand.agenten.map((a) => [a.id, a.state, a.neu, a.last?.ts]));
   async function hole() {
@@ -129,18 +127,35 @@ export function createYu(app) {
     const kop = el("button", { type: "button", "aria-label": "Kopieren", html: icon("document-on-document"), onclick: async () => { if (await copyText(b.text)) { kop.innerHTML = icon("checkmark"); setTimeout(() => { kop.innerHTML = icon("document-on-document"); }, 1500); } } });
     const frag = el("button", { type: "button", "aria-label": "Rückfrage stellen", html: icon("arrow-uturn-backward"), onclick: () => { bezug = b.a.id; ohneBezug = false; ein.focus({ preventScroll: true }); passt(); } });
     const chat = el("button", { type: "button", "aria-label": "Im Chat weiterführen", html: icon("message"), onclick: () => app.toChat(b.a, b.r) });
-    box.append(innen, ...(q.length ? [el("div.sources", {}, ...q.slice(0, 6).map((x) => el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url })))] : []),
+    const ent = (b.meta.entwuerfe || []).map((e, i) => entwurf(b, e, i));
+    const wahl = b.meta.frage?.length && b === letzte && b.a.state === "ruht" && !runden.some((r) => r.agent === b.a.id && r.rolle === "du" && r.ts > b.ts) ? [el("div.yc-wahl", {}, ...b.meta.frage.map((t) => el("button", { type: "button", text: t, onclick: () => antworte(b.a.id, t).catch((e) => toast(e.message)) })))] : [];
+    if (b.meta.schritte?.length) innen.append(el("details.yc-weg", {}, el("summary", { text: `${b.meta.schritte.length} Schritte in ${dauer(b.meta.ms)}` }), schritte(b.meta.schritte)));
+    box.append(innen, ...ent, ...wahl, ...(q.length ? [el("div.sources", {}, ...q.slice(0, 6).map((x) => el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url })))] : []),
       el("div.yc-m", {}, ...(b.meta.fehler ? [] : [kop, frag, chat]), el("small", { text: [wannText(b.ts), b.meta.usd ? ct(b.meta.usd) : "", b.meta.gekuerzt ? "gekürzt" : ""].filter(Boolean).join(" · ") })));
     /* Knöpfe, Zeit und Kosten stehen unter dem neuesten Ergebnis, bei älteren nach einem Tipp auf die Blase */
     if (b === letzte) box.classList.add("auf");
-    innen.addEventListener("click", (e) => { if (!e.target.closest("a, button") && !getSelection()?.toString()) box.classList.toggle("auf"); });
+    innen.addEventListener("click", (e) => { if (!e.target.closest("a, button, details") && !getSelection()?.toString()) box.classList.toggle("auf"); });
     return box;
+  }
+  /* Was die Aufgabe getan hat oder gerade tut, mit Uhrzeit; offen = der letzte Schritt läuft noch */
+  const uhr = (ts) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), dauer = (ms) => (ms < 60e3 ? `${Math.max(1, Math.round(ms / 1e3))} s` : `${Math.round(ms / 6e4)} Min.`);
+  const schritte = (l, offen) => el("div.yc-s", {}, ...l.map(([ts, t], i) => el(`div${offen && i === l.length - 1 ? ".jetzt" : ""}`, {}, el("i"), el("span", { text: t }), el("time", { text: uhr(ts) }))));
+  /* Entwurf, der auf dein Ja wartet. Yǔ kann nicht senden: „Mail öffnen“ legt ihn fertig in deine Mail-App, dort schickst du ihn ab */
+  function entwurf(b, e, i) {
+    const mail = e.art === "mail", stand = el("small", { text: e.ok ? `Übernommen, ${wannText(e.ok)}` : "Wartet auf dich" });
+    const fertig = () => { e.ok = Date.now(); stand.textContent = "Übernommen"; karte.classList.add("ok"); ruf(`/${b.a.id}/entwurf`, { nr: b.r.nr, i }).catch(() => {}); setKv("yu-verlauf", runden.slice(-120)).catch(() => {}); };
+    const kopiere = el("button", { type: "button", text: "Kopieren", onclick: async () => { if (await copyText(e.text)) { toast("Kopiert"); if (!mail) fertig(); } } });
+    const karte = el(`div.yc-e${e.ok ? ".ok" : ""}`, {}, el("div.yc-ek", {}, el("b", { text: mail ? "E-Mail" : "Nachricht" }), stand),
+      e.an ? el("p.yc-ez", {}, el("span", { text: "An" }), e.an) : null, e.betreff ? el("p.yc-ez", {}, el("span", { text: "Betreff" }), e.betreff) : null, el("div.yc-et", { text: e.text }),
+      el("div.yc-eb", {}, mail ? el("a.haupt", { href: `mailto:${encodeURIComponent(e.an).replace(/%40/g, "@")}?subject=${encodeURIComponent(e.betreff)}&body=${encodeURIComponent(e.text)}`, text: "Mail öffnen", onclick: fertig }) : null, kopiere,
+        el("button", { type: "button", text: "Ändern", onclick: () => { bezug = b.a.id; ohneBezug = false; ein.value = "Ändere den Entwurf: "; ein.focus({ preventScroll: true }); passt(); } })));
+    return karte;
   }
   /* Die Tropfen einer Aufgabe laufen weiter, auch wenn der Verlauf neu gezeichnet wird */
   const tropf = new Map(), regnet = (id) => { if (!tropf.has(id)) tropf.set(id, tropfen("denkt").el); return tropf.get(id); };
   function tippt(a, einzeln) {
     return el("div.yc.yu.tippt", { "data-key": `t${a.id}` }, einzeln || nur ? null : el("span.yc-w", { text: a.name }),
-      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, regnet(a.id)), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
+      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, regnet(a.id)), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })), a.schritte?.length ? schritte(a.schritte, true) : null);
   }
   let bild = "";
   const unten = () => view.scrollHeight - view.scrollTop - view.clientHeight < 90;
@@ -149,7 +164,7 @@ export function createYu(app) {
   function malen(zu) {
     if (nur && !agent(nur)) nur = null;
     const alle = blasen(), l = alle.slice(-mehrAls), an = stand.agenten.filter((a) => a.state !== "ruht" && (!nur || a.id === nur));
-    const a0 = nur && agent(nur), sig = JSON.stringify([nur, fehler, mehrAls, l.map((b) => [b.key, b.text.length]), stand.agenten.map((a) => [a.id, a.state, a.an, a.name, a.next, planText(a.plan)])]);
+    const a0 = nur && agent(nur), sig = JSON.stringify([nur, fehler, mehrAls, l.map((b) => [b.key, b.text.length]), stand.agenten.map((a) => [a.id, a.state, a.an, a.name, a.next, planText(a.plan), a.schritte?.length])]);
     name.replaceChildren(el("span", { text: a0 ? a0.name : NAME }), ...(a0 ? [el("i", { html: icon("xmark") })] : [])); name.classList.toggle("eins", !!a0); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : NAME);
     ein.disabled = !!(a0 && a0.state !== "ruht"); $("yuPh").textContent = ein.disabled ? `${NAME} arbeitet gerade` : a0 ? "Rückfrage stellen" : `Nachricht an ${NAME}`; passt();
     if (sig === bild && !zu) { gelesen(); return; }
@@ -227,14 +242,16 @@ export function createYu(app) {
     const z = ziel(t), plan = planLesen(t);
     ein.value = ""; bezug = null; ohneBezug = false; passt();
     try {
-      if (z) {
-        const a = agent(z), r = { nr: `x${Date.now()}`, agent: z, ts: Date.now(), rolle: "du", text: t, meta: {} };
-        runden.push(r); a.state = "wartet"; malen("ende");
-        try { await ruf(`/${z}/los`, { text: t }); } catch (x) { runden = runden.filter((y) => y !== r); a.state = "ruht"; throw x; }
-        setTimeout(auffrischen, 500);
-      } else { if (plan.art === "einmal" && new Date(`${plan.datum}T${plan.zeit}`) <= new Date()) throw new Error("Dieser Zeitpunkt ist schon vorbei."); await anlegen({ auftrag: t, plan }); }
+      if (z) await antworte(z, t); else { if (plan.art === "einmal" && new Date(`${plan.datum}T${plan.zeit}`) <= new Date()) throw new Error("Dieser Zeitpunkt ist schon vorbei."); await anlegen({ auftrag: t, plan }); }
     } catch (x) { ein.value = t; passt(); malen("ende"); toast(x.message); }
   });
+  /* Rückfrage oder Antwort an eine Aufgabe */
+  async function antworte(z, t) {
+    const a = agent(z), r = { nr: `x${Date.now()}`, agent: z, ts: Date.now(), rolle: "du", text: t, meta: {} };
+    runden.push(r); a.state = "wartet"; malen("ende");
+    try { await ruf(`/${z}/los`, { text: t }); } catch (x) { runden = runden.filter((y) => y !== r); a.state = "ruht"; malen("ende"); throw x; }
+    setTimeout(auffrischen, 500);
+  }
   /* Neue Aufgabe abgeben: sie steht sofort im Verlauf, ohne auf die nächste Abfrage zu warten */
   async function anlegen({ auftrag, plan, modell = "ds", umfeld = store.get("yun.yu.umfeld", "1") === "1" }) {
     const id = neuId(), a = { name: nameAus(auftrag), auftrag, plan, tz: TZ, modell, umfeld, an: true, anfrage: params(modell, true, "low"), sofort: plan.art === "jetzt" }, vor = stand.agenten;
@@ -360,13 +377,22 @@ export function createYu(app) {
     const sw = el("button.opt", { type: "button", role: "switch", "aria-checked": String(an), html: `${icon("bell", "lead")}<span><strong>Mitteilungen</strong><small>Wenn eine Aufgabe fertig ist oder etwas Neues findet</small></span><i class="sw"></i>`, onclick: async () => { const war = sw.getAttribute("aria-checked") === "true"; sw.disabled = true; if (war ? await pushAus() : await pushAn()) sw.setAttribute("aria-checked", String(!war)); sw.disabled = false; } });
     const lim = row({ lead: "creditcard", title: "Monatslimit", sub: k ? `Diesen Monat ${ct(k.usd)} verbraucht` : "", onClick: () => anchorMenu(lim, [1, 3, 5, 10].map((n) => ({ title: `${n} $`, check: k?.limit === n, onClick: async () => { try { await ruf("/_limit", { limit: n }); await hole(); einstellungen(true); } catch (e) { toast(e.message); } } })), { below: true, drop: true }) });
     lim.append(el("span.val", { text: k ? `${k.limit} $` : "–" }));
-    const figs = FIGUREN.map(([x, n]) => row({ title: n, pressed: art === x, check: true, onClick: async () => { art = x; store.set(FIGUR, x); await tausche(); symbol(); einstellungen(true); } }));
+    const regeln = "regeln" in stand ? row({ lead: "hand-raised", title: "Regeln", sub: stand.regeln ? stand.regeln.replace(/\s+/g, " ") : "Woran sich jede Aufgabe hält", chevron: true, onClick: regelSeite }) : null;
+    const nimm = async (x) => { art = x; store.set(FIGUR, x); await tausche(); einstellungen(true); };
+    const figs = el("div.yu-figs", { role: "group", "aria-label": "Figur" }, ...FIGUREN.map(([x, n]) => el("button", { type: "button", "data-fig": x, "aria-pressed": String(art === x), onclick: () => nimm(x) }, el("img", { src: `figuren/${x}.webp`, alt: "", width: "160", height: "160" }), n)));
+    const alt = FRUEHER.map(([x, n]) => row({ title: n, pressed: art === x, check: true, onClick: () => nimm(x) }));
     const rang = (a) => (a.state !== "ruht" ? 0 : a.next ? 1 : 2), l = [...stand.agenten].sort((a, b) => rang(a) - rang(b) || (rang(a) === 1 ? a.next - b.next : (b.last?.ts || 0) - (a.last?.ts || 0)));
-    openPage(NAME, [...(l.length ? [heading("Aufgaben", true), group(...l.map(zeile))] : []), group(sw, lim), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), group(...figs)], { still });
+    openPage(NAME, [...(l.length ? [heading("Aufgaben", true), group(...l.map(zeile))] : []), group(sw, lim, regeln), foot("Ist das Limit erreicht, pausieren alle Aufgaben bis zum nächsten Monat."), heading("Figur"), figs, heading("Frühere Figuren"), group(...alt)], { still });
+  }
+  /* Eigene Regeln: stehen in jedem Auftrag, gespeichert beim Worker */
+  function regelSeite() {
+    const ta = el("textarea.yu-ta", { rows: "8", maxlength: "4000", placeholder: "Zum Beispiel:\nPreise immer brutto nennen.\nQuellen aus Deutschland bevorzugen.", "aria-label": "Regeln", autocapitalize: "sentences" }); ta.value = stand.regeln || "";
+    const info = el("p.foot", { "aria-live": "polite" }), ok = el("button.yu-los", { type: "button", text: "Speichern", onclick: async () => { ok.disabled = true; try { await ruf("/_regeln", { text: ta.value }); stand.regeln = ta.value.trim(); toast("Gespeichert"); einstellungen(); } catch (e) { ok.disabled = false; info.textContent = e.message; } } });
+    openPage("Regeln", [el("div.yu-neu", {}, ta), foot("Gelten für alle Aufgaben. Senden, kaufen oder löschen kann Yǔ ohnehin nichts: Entwürfe warten immer auf dich."), info, ok], { back: () => einstellungen() });
   }
   async function tausche() { wesen?.destroy(); wesen = null; flaeche(); await figur(true); }
 
-  symbol(); laden().then(punkt);
+  laden().then(punkt);
   if (workerOn()) setTimeout(() => { if (document.visibilityState === "visible") hole(); }, 2500);
   /* Figur in einer ruhigen Minute vorladen, damit der erste Wechsel sofort sitzt */
   setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(holModul) : holModul()), 3500);

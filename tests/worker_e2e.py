@@ -50,7 +50,7 @@ async def main():
     mock = ThreadingHTTPServer(("127.0.0.1", 8791), Mock); threading.Thread(target=mock.serve_forever, daemon=True).start()
     wdir = f"{REPO}/worker"; shutil.rmtree(f"{wdir}/.wrangler/state", ignore_errors=True)
     open(f"{wdir}/.dev.vars", "w").write("YUN_TOKEN=e2e-token-0123456789\nOPENROUTER_KEY=sk-or-geheim\n")
-    wr = subprocess.Popen(["npx", "wrangler", "dev", "--port", "8792", "--var", "UPSTREAM:http://127.0.0.1:8791/api/v1/", "--var", "ALLOWED_ORIGINS:http://localhost:8126"], cwd=wdir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    wr = subprocess.Popen(["npx", "wrangler", "dev", "--port", "8792", "--var", "UPSTREAM:http://127.0.0.1:8791/api/v1/", "--var", "ALLOWED_ORIGINS:http://localhost:8126"], cwd=wdir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     t = T(); direct = []
     try:
         import urllib.request
@@ -144,6 +144,21 @@ async def main():
             gone2 = await pa.evaluate(f"{mods}.then(m => !m.st.S.chats.some(x => x.id === '{cid}'))")
             t.ok(gone2, "… und bleibt nach Neustart weg")
 
+            print("Dateien auf zwei Geräten")
+            await pa.evaluate("""async () => { const f = await import('./files.js'), st = await import('./state.js'), sl = await import('./seitenleiste.js');
+              const orig = new Uint8Array(3_400_000).map((_, i) => (i * 7 + (i >> 9)) & 255);
+              await f.putFile({ id: 'fe2e1', name: 'Vertrag ä.pdf', kind: 'pdf', size: orig.length, orig, docs: [{ name: 'Vertrag', data: orig.slice(0, 1000), pages: [{ n: 1, text: 'Miete 900 €' }] }] });
+              await f.putFile({ id: 'fe2e2', name: 'geheim.pdf', kind: 'pdf', docs: [{ name: 'g', pages: [{ n: 1, text: 'inkognito' }] }] });
+              const c = { id: 'ce2e1', title: 'Mit Datei', messages: [{ role: 'user', content: 'Lies', files: ['fe2e1'] }, { role: 'assistant', content: 'ok' }], files: ['fe2e1'], ts: Date.now() }; st.S.chats.push(c); await sl.persist(c);
+              st.S.chats.push({ id: 'ce2e2', temp: true, title: 'Inkognito', messages: [], files: ['fe2e2'], ts: Date.now() }); }""")
+            await pa.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pa.wait_for_timeout(1500)
+            await pb.evaluate(f"{mods}.then(m => m.sy.syncNow())"); await pb.wait_for_timeout(800)
+            t.ok(await pb.evaluate("import('./files.js').then(f => f.getFile('fe2e1')).then(x => !x)"), "Datei wird nicht auf Vorrat geladen")
+            z = await pb.evaluate("""async () => { const r = await (await import('./dateien.js')).hole('fe2e1'); if (!r) return null; const da = await (await import('./files.js')).getFile('fe2e1');
+              return [da.name, da.docs[0].pages[0].text, da.docs[0].data.length, da.orig.length, da.orig.every((x, i) => x === ((i * 7 + (i >> 9)) & 255))]; }""")
+            t.ok(z == ["Vertrag ä.pdf", "Miete 900 €", 1000, 3400000, True], f"Gerät B holt sie bei Bedarf, Byte für Byte gleich ({z})")
+            t.ok(await pb.evaluate("import('./dateien.js').then(m => m.hole('fe2e2')).then(x => x === null)"), "Inkognito-Datei verlässt Gerät A nicht")
+
             print("Gedächtnis auf zwei Geräten")
             put = lambda text: f"import('./state.js').then(async (m) => {{ await m.memory.ready; await m.memory.apply({{ ziel: 'profil', text: '{text}' }}); await m.memory.apply({{ ziel: 'datei', datei: 'Uni', beschreibung: 'Studium', text: 'Uni: {text}' }}); }})"
             await pa.evaluate(put("Weiß nur A")); await pb.evaluate(put("Weiß nur B"))
@@ -179,7 +194,7 @@ async def main():
             t.ok(not ea and not eb, f"keine Konsolenfehler {ea + eb}")
             await b.close()
     finally:
-        wr.terminate(); subprocess.run("pkill -f 'wrangler dev --port 8792'; pkill -f workerd", shell=True); srv.terminate(); mock.shutdown()
+        os.killpg(wr.pid, 15); srv.terminate(); mock.shutdown()
         try: os.remove(f"{wdir}/.dev.vars")
         except Exception: pass
     print("Ergebnis: alles in Ordnung" if not t.fail else f"{t.fail} Fehler"); sys.exit(1 if t.fail else 0)

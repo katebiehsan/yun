@@ -1,9 +1,11 @@
 /* Tableiste wie in Claude (Aufnahmen vom 14./15.12.2026):
-   Drücken lässt die Pille wachsen. Wischen zieht sie mit, sie streckt sich, die Symbole füllen sich darunter, darüber steht der Name.
+   Drücken lässt die Pille wachsen. Wischen zieht sie mit, sie streckt sich, darüber steht der Name.
+   Die Pille ist eine Linse (6.4, nach der Aufnahme vom 30.12.2026): eine zweite Reihe mit gefüllten Symbolen, sichtbar nur in ihrer Form.
+   So füllt sich ein Symbol genau dort, wo die Pille es berührt.
    Halten öffnet über der Leiste ein Menü mit dem zuletzt Benutzten; hochziehen und loslassen wählt, das Menü wird zur Seite. */
 import { el, icon } from "./ui.js";
 
-const HOLD = 400, SLACK = 8, SETTLE = 380;
+const HOLD = 400, SLACK = 8, SETTLE = 420, B = 66, H = 42, HOCH = 52;   /* Pille in Ruhe 66 × 42, unterwegs 52 hoch */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -11,7 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function createTableiste(bar, items) {
   const host = bar.parentElement;
   let tabs = [];
-  const lies = () => { tabs = [...bar.querySelectorAll("[data-tab]")].filter((b) => !b.hidden); };   /* „Tag“ lässt sich ein- und ausblenden */
+  const lies = () => { tabs = [...bar.querySelectorAll("button[data-tab]")].filter((b) => !b.hidden); };
   lies();
   let g = null, live = null, menu = null, eat = false;
 
@@ -20,35 +22,24 @@ export function createTableiste(bar, items) {
   const local = (x) => x - bar.getBoundingClientRect().left;
   const tabAt = (x) => live.cx.reduce((best, c, i) => (Math.abs(c - x) < Math.abs(live.cx[best] - x) ? i : best), 0);
 
-  /* Die bewegliche Pille samt gefüllter Kopie jedes Symbols; die ruhende Pille (CSS) ist solange aus */
+  const form = (p, l, r, h) => { const y = (p.offsetHeight - h) / 2; return `inset(${y}px ${p.offsetWidth - r}px ${y}px ${l}px round ${h / 2}px)`; };
+  /* Die bewegliche Linse; die ruhende Pille (CSS) ist solange aus */
   function lift(at, x) {
     drop();
-    const cur = currentIndex(), w0 = parseFloat(getComputedStyle(tabs[at], "::before").width) || 68;
-    const cx = tabs.map((b) => b.offsetLeft + b.offsetWidth / 2);
-    const pill = el("i.tpill", { "aria-hidden": "true" });
-    const copies = tabs.map((b) => {
-      const base = b.querySelector(".ti"), copy = base.cloneNode(true), wrap = el("span.tcopy", { "aria-current": "true", "aria-hidden": "true" }, copy);
-      b.append(wrap);
-      return { base, copy, wrap };
-    });
+    const cur = currentIndex(), cx = tabs.map((b) => b.offsetLeft + b.offsetWidth / 2);
+    const pill = el("i.tpill", { "aria-hidden": "true" }, ...tabs.map((b) => el("span.tcopy", { "data-tab": b.dataset.tab, "aria-current": "true" }, b.querySelector(".ti").cloneNode(true))));
     const start = x ?? cx[at];
-    live = { pill, copies, cx, w0, cur, held: at, scrub: false, label: null, x: start, lx: start, f: start, stretch: 0, t: 0, raf: 0, fill: tabs.map((_, i) => (i === cur ? 1 : 0)) };
-    bar.prepend(pill);
+    live = { pill, cx, cur, held: at, scrub: false, label: null, x: start, lx: start, f: start, h: H, stretch: 0, t: 0, raf: 0 };
+    bar.append(pill);
     bar.classList.add("live");
     paint();
-    if (!calm() && at !== cur) pill.animate([{ scale: .8, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 240, easing: "cubic-bezier(.3,1.35,.5,1)" });
+    if (!calm() && at !== cur) pill.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     kick();
   }
   function paint() {
-    const L = live, w = L.w0 * 1.18 + L.stretch;
-    L.pill.style.width = `${w}px`;
-    L.pill.style.transform = `translateX(${L.x - w / 2}px)`;
+    const L = live, w = B + (L.h - H) * .7 + L.stretch;
+    L.pill.style.clipPath = form(L.pill, L.x - w / 2, L.x + w / 2, L.h);
     if (L.label) L.label.style.transform = `translateX(${clamp(L.lx - L.label.offsetWidth / 2, 0, bar.clientWidth - L.label.offsetWidth)}px)`;
-    L.copies.forEach(({ base, copy }, i) => {
-      const p = L.fill[i], t = `translateY(${-p}px) scale(${1 + .12 * p})`;
-      copy.style.opacity = p.toFixed(3);
-      base.style.transform = copy.style.transform = L.scrub || i === L.held ? t : "";
-    });
   }
   function kick() {
     if (live && !live.raf) { live.t = 0; live.raf = requestAnimationFrame(frame); }
@@ -61,29 +52,21 @@ export function createTableiste(bar, items) {
     L.x += (L.f - L.x) * k(45);
     L.lx += (L.x - L.lx) * k(50);
     L.stretch += (Math.min((Math.abs(L.x - before) / dt) * 26, 24) - L.stretch) * k(70);
-    const step = L.cx[1] - L.cx[0];
-    let moving = Math.abs(L.f - L.x) > .3 || L.stretch > .3;
-    L.fill = L.fill.map((v, i) => {
-      /* im Wischen zählt die Nähe zum Finger, beim Halten sind der gehaltene und der offene Bereich voll */
-      const want = L.scrub ? clamp(1 - Math.abs(L.f - L.cx[i]) / step, 0, 1) : i === L.held || i === L.cur ? 1 : 0;
-      const next = v + (want - v) * k(want > v ? 40 : 130);   /* hinter dem Finger klingt die Füllung nach */
-      if (Math.abs(want - next) > .01) moving = true;
-      return Math.abs(want - next) > .01 ? next : want;
-    });
+    L.h += (HOCH - L.h) * k(60);
+    const moving = Math.abs(L.f - L.x) > .3 || L.stretch > .3 || HOCH - L.h > .3;
     paint();
     L.raf = moving || g ? requestAnimationFrame(frame) : 0;
   }
 
-  /* Gleiten wie eine Linse: die vordere Kante eilt voraus, die hintere zieht nach, am Ziel federt sie kurz.
-     Nur transform, damit es auch dann flüssig bleibt, wenn der neue Bereich gerade gezeichnet wird. */
+  /* Gleiten: die vordere Kante eilt voraus, die hintere zieht nach, unterwegs ist die Linse größer, am Ziel federt sie kurz */
   function glide(to) {
     const von = currentIndex(); if (calm() || von < 0) return false;
     lift(von);
-    const L = live, a = L.cx[von], dx = L.cx[to] - a, w = L.w0;
+    const L = live, a = L.cx[von], dx = L.cx[to] - a;
     settle(to, true);
     if (live !== L) return true;
-    const bild = (vorn, hinten, hoch, offset) => { const breit = w + Math.abs(dx) * (vorn - hinten), mitte = a + dx * (vorn + hinten) / 2; return { transform: `translateX(${mitte - w / 2}px) scale(${breit / w},${hoch})`, offset, easing: "cubic-bezier(.3,.1,.4,1)" }; };
-    L.pill.animate([bild(0, 0, 1, 0), bild(.86, .42, .96, .26), bild(1.05, .95, 1.03, .56), bild(.99, 1.005, .99, .8), bild(1, 1, 1, 1)], { duration: SETTLE, fill: "backwards" });
+    const vorn = [0, .84, 1.05, .995, 1], hinten = [0, .34, .96, 1.004, 1], hoch = [H + 5, HOCH, HOCH, H + 3, H], zeit = [0, .28, .58, .82, 1];
+    L.pill.animate(zeit.map((offset, i) => { const x = dx * vorn[i], y = dx * hinten[i], b = B / 2 + (hoch[i] - H) * .35; return { offset, clipPath: form(L.pill, a + Math.min(x, y) - b, a + Math.max(x, y) + b, hoch[i]), easing: "cubic-bezier(.35,.1,.4,1)" }; }), { duration: SETTLE, fill: "backwards" });
     return true;
   }
 
@@ -94,9 +77,7 @@ export function createTableiste(bar, items) {
     const target = tabs[to], change = to !== L.cur;
     bar.classList.add("settle");
     L.pill.classList.add("settle");
-    L.pill.style.width = `${L.w0}px`;
-    L.pill.style.transform = `translateX(${L.cx[to] - L.w0 / 2}px)`;
-    L.copies.forEach(({ base, copy }, i) => { copy.style.opacity = i === to ? "1" : "0"; base.style.transform = copy.style.transform = ""; });
+    L.pill.style.clipPath = form(L.pill, L.cx[to] - B / 2, L.cx[to] + B / 2, H);
     const label = L.label;
     if (label) { label.classList.remove("on"); setTimeout(() => label.remove(), 200); L.label = null; }
     tabs.forEach((b) => b.removeAttribute("aria-current"));
@@ -112,7 +93,6 @@ export function createTableiste(bar, items) {
     cancelAnimationFrame(L.raf); clearTimeout(L.done);
     if (!tabs.some((b) => b.hasAttribute("aria-current"))) tabs[L.cur]?.setAttribute("aria-current", "page");
     bar.classList.remove("live", "settle");
-    L.copies.forEach(({ base, wrap }) => { base.style.transform = ""; wrap.remove(); });
     L.label?.remove();
     document.body.classList.remove("scrub");
     if (calm()) L.pill.remove(); else setTimeout(() => L.pill.remove(), 100);   /* die ruhende Pille blendet darüber ein */

@@ -10,8 +10,8 @@
   --rim:inset 0 0 0 1px #ffffff0a;--rim-in:inset 0 0 0 1px #ffffff0a;--pop:inset 0 0 0 1px #ffffff0a,0 8px 24px -8px #000;
   --r-field:.5rem;--r-button:.875rem;--r-group:1.6875rem;--r-pill:999px;
   --bar-fill:#191919;--bar-ctl:#3b3b3b;--bar-sel:var(--surface);--bar-white:#efefef;--bar-ink:#191919;
-  --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1);--tb:3.625rem;--dw:min(88.6vw,22.25rem);--top:max(env(safe-area-inset-top,0px),.5rem);
-  --nav:1.75rem;/* untere Leiste knapp über dem Home-Balken; fest statt env(), weil iOS-Standalone dort einen viel größeren Wert meldet */
+  --ease-out:cubic-bezier(0.23,1,0.32,1);--ease-drawer:cubic-bezier(.32,.72,0,1);--tb:3.75rem;--dw:min(88.6vw,22.25rem);--top:max(env(safe-area-inset-top,0px),.5rem);
+  --nav:1.375rem;/* untere Leiste knapp über dem Home-Balken, Mitte der Pille 46 pt über dem Rand (Aufnahme vom 30.12.2026); fest statt env(), weil iOS-Standalone dort einen viel größeren Wert meldet */
   --pad:max(1rem,calc((100% - 48rem)/2));
   --sans:-apple-system,system-ui,sans-serif;--serif:var(--sans);--mono:ui-monospace,Menlo,monospace}
 html{--page-rgb:25 25 25}
@@ -589,7 +589,7 @@ img,svg{-webkit-user-drag:none}
 .updline:active{transform:scale(.97);color:var(--ink);transition-duration:160ms,0ms,0ms}
 @starting-style{.updline{opacity:0}}
 /* Version 4: Aufbau wie Claude – Tab-Leiste unten, eine Eingabe-Pille, großer Titel */
-.tabbar{position:absolute;left:0;right:0;bottom:var(--nav);z-index:7;display:grid;grid-template-columns:repeat(var(--n,4),1fr);height:3rem;transition:opacity 160ms ease,transform 250ms var(--ease-out)}
+.tabbar{position:absolute;left:0;right:0;bottom:var(--nav);z-index:7;display:grid;grid-template-columns:repeat(3,1fr);height:3rem;transition:opacity 160ms ease,transform 250ms var(--ease-out)}
 /* Tab-Leiste, Zeiten aus dem Video gemessen (60 fps): alte Pille weg im selben Bild, neue erscheint sofort bei 88 %
    und wächst in 450 ms auf 100 %; neues Symbol in 100 ms weiß und gefüllt, altes fällt nach 100 ms Verzögerung zurück */
 .tabbar button{position:relative;display:grid;place-items:center;transition:color 120ms ease 100ms}
@@ -670,7 +670,8 @@ body:not([data-tab="chat"]) .fade{opacity:1}
 @media (max-width:359px){#form .box.tall .mchip :is(#chipVer,#chipEff){display:none}}
 #form #input{font-size:1.0625rem;line-height:1.3;max-height:11.1875rem;transition:height 160ms var(--ease-out)}
 @media (prefers-reduced-motion:reduce){#form #input{transition:none}}
-.tabbar{padding:0 max(1rem,calc((100% - 20rem)/2))}
+/* Abstände nach der Aufnahme vom 30.12.2026: 86 pt von Symbol zu Symbol */
+.tabbar{padding:0 max(1rem,calc((100% - 16.125rem)/2))}
 .vadd{left:1.5rem;right:1.5rem;bottom:calc(var(--nav) + var(--tb) + .25rem);height:3rem;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 1.0625rem/1 var(--sans);transition:transform 160ms var(--ease-out),opacity 160ms var(--ease-out)}
 .vadd .ic{width:1.0625rem;height:1.0625rem;--ic-b:1.5}
 @starting-style{.vadd{opacity:0;transform:scale(.97)}.composer{opacity:0}}
@@ -828,12 +829,10 @@ html.voll .main{height:var(--vvh,100vh)}
 html.bar{--top:0px}
 /* Maße aus Claude-Screenshots: Tab-Pille 68 × 44, Symbole kleiner, Stopp-Quadrat 12 pt */
 .tabbar .ti{width:1.5rem;height:1.5rem}
-.tabbar button::before{content:"";position:absolute;opacity:0;inset:50% auto auto 50%;transition:opacity 90ms ease,transform 90ms ease;transform:scale(.8);width:4.25rem;height:2.75rem;margin:-1.375rem 0 0 -2.125rem;border-radius:var(--r-pill);background:var(--raised)}
+.tabbar button::before{content:"";position:absolute;opacity:0;inset:50% auto auto 50%;transition:opacity 90ms ease,transform 90ms ease;transform:scale(.8);width:4.125rem;height:2.625rem;margin:-1.3125rem 0 0 -2.0625rem;border-radius:var(--r-pill);background:var(--raised)}
 /* Pixelgenau gegen Claude-Screenshots gemessen (3x): Größe, Strichstärke 1,4 pt, Helligkeit. Formen sind eigene Zeichnungen. */
 .ti{--e:cubic-bezier(.34,1.7,.5,1);--sw:1.4}
 .ti .l{stroke-width:1.4}
-.tabbar [data-tab="projects"] .ti{height:1.53rem;width:1.53rem;--sw:1.463;translate:-.21px -.333px}
-.tabbar [data-tab="projects"] .ti .l{stroke-width:1.47}
 .ti .slash{stroke-width:1.5}
 .tabbar button{color:#828282}
 .tabbar button[aria-current]{transition:color 100ms ease;color:var(--mark)}
@@ -843,9 +842,6 @@ html.bar{--top:0px}
 /* Blauer Punkt: eine Antwort wartet ungelesen. Aus der Claude-Aufnahme vom 16.12.2026 gemessen (8 pt, wächst in 320 ms von 34 % auf 100 %, geht in 250 ms denselben Weg zurück) */
 .ti .ndot{fill:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease}
 .tabbar button.unread .ndot{opacity:1;transform:none;transition-duration:320ms}
-.tabbar [data-tab="artifacts"] .ti{width:1.62rem;height:1.62rem;--sw:1.425;translate:0 -.17px}
-/* Lücke zwischen den Karten wie in der Claude-App nachgemessen: 1,5 statt 2,2 Punkte */
-.tabbar [data-tab="artifacts"] .ti .cut{stroke-width:4.2}
 #form #addBtn .ic-plus{width:1.0625rem;height:1.0625rem;fill:none;stroke:currentColor;stroke-width:1.44;stroke-linecap:round;color:#efefef;translate:-.376px -.291px}
 #form .crow .mic .ic.mic-ln{width:1.25rem;height:1.355rem;color:var(--mark)}
 #form .mic-ln rect{stroke-width:1.435}
@@ -887,12 +883,11 @@ body.temp .eghost .eya{animation:blick 1.5s cubic-bezier(.3,0,.2,1) .55s}
 .tabbar button.press[aria-current]::before{transform:scale(1.18,1.05);transition:transform 200ms var(--ease-out)}
 .tabbar.live button::before{opacity:0!important;transition:none!important}
 .tabbar.live .ti{transition:none}
-.tabbar .tcopy{display:contents}
-.tabbar .tcopy .ti{color:var(--mark);opacity:0;pointer-events:none}
-.tabbar [data-tab="chat"] .tcopy .ti{--sw:1.736}
-.tabbar.settle .ti{transition:transform 220ms var(--ease-out),opacity 180ms ease}
-.tpill{position:absolute;left:0;top:50%;height:2.875rem;translate:0 -50%;border-radius:var(--r-pill);background:var(--surface);pointer-events:none}
-.tpill.settle{height:2.75rem;transition:transform 360ms cubic-bezier(.3,1.35,.5,1),width 360ms cubic-bezier(.3,1.35,.5,1),height 200ms var(--ease-out)}
+.tcopy{display:grid;place-items:center;height:3rem;color:var(--mark)}
+.tabbar [data-tab="yu"] .ti{width:1.625rem;height:1.625rem;--sw:1.34}
+.tabbar [data-tab="bereiche"] .ti{width:1.6875rem;height:1.6875rem;--sw:1.3}
+.tpill{position:absolute;inset:-.5rem 0;display:grid;grid-template-columns:inherit;align-items:center;padding:inherit;background:var(--bar-sel);pointer-events:none}
+.tpill.settle{transition:clip-path 360ms cubic-bezier(.3,1.35,.5,1)}
 .tlabel{position:absolute;left:0;bottom:calc(100% + .625rem);height:1.75rem;min-width:3.5rem;padding:0 .875rem;border-radius:var(--r-pill);background:var(--bar-white);color:var(--bar-ink);font:600 .8125rem/1.75rem var(--sans);text-align:center;white-space:nowrap;pointer-events:none;opacity:0;scale:.8;translate:0 .25rem;transition:opacity 180ms var(--ease-out),scale 220ms cubic-bezier(.3,1.35,.5,1),translate 220ms var(--ease-out)}
 .tlabel.on{opacity:1;scale:1;translate:0 0}
 body.scrub :is(.composer,.vadd){opacity:0;pointer-events:none;transition:opacity 150ms ease}
@@ -1629,9 +1624,12 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
    Ein Chat: oben schweben Figur und Name, darunter läuft der Verlauf durch, unten eine eigene Schreibleiste. */
 .tabbar button[hidden],.s-row[hidden]{display:none}
 .ti .a{fill:none;stroke:currentColor;stroke-width:var(--sw);stroke-linecap:round;stroke-linejoin:round}
-.ti .fig,.ti .reg,.ti .dach{transform-box:view-box;transform-origin:12px 13px}
-:is(button[data-tab="yu"],[data-nav="yu"]) .ti .l{stroke-width:var(--sw)}
-[data-tab="yu"][aria-current] .ti .a,button[data-tab="yu"] .tcopy .ti .a{stroke:var(--bar-sel)}
+.ti .wesen{transform-box:view-box;transform-origin:12px 19px}
+[data-tab="yu"][aria-current] .ti .a{stroke:var(--bar-sel);stroke-width:1.6}
+/* Ein Agent arbeitet: der Blick der Wolke wandert */
+.ti.arb .blick{animation:schau 2.6s cubic-bezier(.5,0,.2,1) infinite}
+@keyframes schau{0%,18%{transform:none}30%,48%{transform:translate(1.5px,-.4px)}62%,82%{transform:translate(-1.5px,-.4px)}96%,100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.ti.arb .blick{animation:none}}
 .s-row .ti{--sw:1.6}.s-row .ti .bodyo{fill:none}
 .tdot{position:absolute;left:calc(50% + .5rem);top:.5rem;width:.5rem;height:.5rem;border-radius:50%;background:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease;pointer-events:none}
 .tabbar button.unread .tdot{opacity:1;transform:none;transition-duration:320ms}
@@ -1749,4 +1747,34 @@ html.kb #psheet:has(.yu-los){top:calc(var(--vvt,0px) + max(env(safe-area-inset-t
 @media (min-width:744px){.yc-v{max-width:40rem;margin-inline:auto}}
 /* Pille der Tableiste eine Stufe heller, damit das Gleiten zu sehen ist */
 .tabbar{--bar-sel:#2a2a2a}
-.tabbar button::before,.tpill{background:var(--bar-sel)}
+.tabbar button::before{background:var(--bar-sel)}
+
+/* ---------- 6.4: Bereiche, Schritte, Entwürfe ---------- */
+body:not(.wide) .nurbreit{display:none}
+.kacheln{display:grid;grid-template-columns:1fr 1fr;gap:.625rem;max-width:40rem;margin-inline:auto}
+body.wide .kacheln{grid-template-columns:repeat(3,1fr);max-width:none}
+.kachel{display:flex;flex-direction:column;align-items:flex-start;min-width:0;height:7.75rem;padding:1rem 1rem .875rem;border-radius:1.75rem;background:var(--surface);text-align:left;transition:transform 160ms var(--ease-out),background-color 160ms ease}
+.kachel:active{transform:scale(.97);background:var(--bar-sel)}
+.kachel .ti{display:block;width:1.75rem;height:1.75rem;overflow:visible;color:var(--ink);--bar-sel:var(--surface);--bar-fill:transparent}
+.kachel .ti .bg{fill:var(--surface)}.kachel .ti .star{transform:none}
+.kachel b{margin-top:auto;font:600 1.0625rem/1.3 var(--sans)}
+.kachel small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 .875rem/1.4 var(--sans);color:var(--label)}
+.yc-s{display:grid;gap:.4375rem;margin:.625rem 0 .125rem;font:400 .9375rem/1.3 var(--sans);color:var(--label)}
+.yc>.yc-s{margin-left:1rem;min-width:13rem}
+.yc-s div{display:flex;align-items:baseline;gap:.625rem}
+.yc-s i{flex:none;width:.4375rem;height:.4375rem;border-radius:50%;background:#8DB4C4;translate:0 -.0625rem}
+.yc-s .jetzt{color:var(--ink)}.yc-s .jetzt i{background:none;box-shadow:inset 0 0 0 1.5px #8DB4C4}
+.yc-s time{margin-left:auto;padding-left:1rem;font-size:.8125rem;color:var(--hint);font-variant-numeric:tabular-nums}
+.yc-weg{margin-top:.5rem}.yc-weg summary{display:inline-block;padding:.375rem 0;font:400 .875rem/1.3 var(--sans);color:var(--label);list-style:none;cursor:pointer}.yc-weg summary::-webkit-details-marker{display:none}
+.yc-e{width:min(20.5rem,100%);margin-top:.375rem;padding:.875rem 1rem;border-radius:1.3125rem;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-hard)}
+.yc-ek{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.5rem}.yc-ek b{font:600 1rem/1.3 var(--sans)}.yc-ek small{font:400 .8125rem/1.3 var(--sans);color:var(--blue)}.yc-e.ok .yc-ek small{color:var(--hint)}
+.yc-ez{display:flex;gap:.5rem;font:400 .9375rem/1.45 var(--sans);overflow-wrap:anywhere}.yc-ez span{flex:none;color:var(--label)}
+.yc-et{margin-top:.5rem;max-height:14rem;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:400 1rem/1.45 var(--sans)}
+html:not(.kb) body:not(.wide) .yu-dock{bottom:calc(var(--nav) + var(--tb))}
+.yc-eb{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.875rem}
+.yc-eb :is(a,button){min-height:2.5rem;padding:0 .75rem;border-radius:var(--r-pill);background:rgba(255,255,255,.08);color:var(--ink);font:500 .9375rem/2.5rem var(--sans);text-decoration:none;transition:transform 160ms var(--ease-out)}
+.yc-eb :is(a,button):active{transform:scale(.97)}.yc-eb .haupt{background:var(--bar-white);color:var(--bar-ink);font-weight:600}
+.yc-wahl{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.5rem}.yc-wahl button{min-height:2.75rem;padding:.625rem 1rem;border-radius:1.375rem;box-shadow:inset 0 0 0 1px rgba(37,125,224,.7);color:var(--blue);font:400 1rem/1.35 var(--sans)}
+.yu-figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr));gap:.5rem}
+.yu-figs button{display:grid;justify-items:center;gap:.125rem;padding:.625rem .25rem .75rem;border-radius:1.375rem;background:var(--card);font:400 .875rem/1.3 var(--sans);transition:background-color 160ms ease,transform 160ms var(--ease-out)}
+.yu-figs button:active{transform:scale(.97)}.yu-figs button[aria-pressed="true"]{background:#3b3b3b}.yu-figs img{width:4rem;height:4rem}
