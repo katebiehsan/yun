@@ -1815,8 +1815,8 @@ html:not(.kb) body:not(.wide) :is(.vadd,.yu-dock){--rand:max(1.5625rem,calc((100
 #form .box .mchip.fliegt{opacity:0;transition:none}
 .stk{position:absolute;z-index:3;left:50%;bottom:0;width:min(calc(100% - 1.8125rem),24rem);translate:-50% 0}
 .stk-nebel{position:absolute;z-index:2;left:-1.5rem;right:-1.5rem;pointer-events:none;background:rgb(var(--page-rgb) / .4);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);-webkit-mask-image:linear-gradient(transparent,#000 2.5rem calc(100% - 1.5rem),transparent);mask-image:linear-gradient(transparent,#000 2.5rem calc(100% - 1.5rem),transparent)}
-.stk-k{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
-.stk-n{display:flex;flex-direction:column;align-items:center;gap:.1875rem;min-width:0;padding:0 .5rem;font:500 .875rem/1.25rem var(--sans);color:#c8c8c8;white-space:nowrap;transition:opacity 160ms ease}
+.stk-k{display:grid;grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;align-items:center;margin-bottom:1.25rem}
+.stk-n{grid-column:2;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:.1875rem;min-width:0;padding:0 .5rem;font:500 .875rem/1.25rem var(--sans);color:#c8c8c8;white-space:nowrap;transition:opacity 160ms ease}
 .stk-n:active{opacity:.5}
 .stk-n span{display:block;font-size:1.25rem;line-height:1.5rem;font-weight:600;color:#009aff;transform-origin:0 50%}
 .stk-n em{display:flex;align-items:center;gap:.4375rem;font-style:normal}
@@ -1825,7 +1825,6 @@ html:not(.kb) body:not(.wide) :is(.vadd,.yu-dock){--rand:max(1.5625rem,calc((100
 .stk-i{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;color:var(--label);transition:color 160ms ease,scale 160ms var(--ease-out)}
 .stk-i:active{scale:.9}
 .stk-i .ic{width:1.3125rem;height:1.3125rem}
-.stk-i[aria-pressed="true"]{color:#009aff}.stk-i[aria-pressed="true"] path{fill:currentColor}
 .stk-b{position:relative;height:4.5rem;border-radius:2.25rem;transform-origin:0 50%;background:#353535;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),0 .5rem 1.5rem -.25rem rgba(0,0,0,.35);touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stk-b:focus-visible{box-shadow:inset 0 0 0 1px var(--blue)}
 .stk-f{position:absolute;inset:12px;border-radius:24px;overflow:hidden;isolation:isolate}
