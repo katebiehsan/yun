@@ -36,7 +36,7 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `tableiste.js` | Tableiste mit drei Tabs (Chat, Yǔ, Bereiche): Drücken, Wischen (Linse, Namensschild), Halten öffnet ein Menü mit dem zuletzt Benutzten |
 | `bereiche.js` | Tab „Bereiche“: Kacheln für Projekte, Artefakte, Kartei, Kalender, Skills, Gedächtnis (und Tag, falls eingeschaltet) |
 | `yu.js`, `plan.js` | Bereich „Yǔ“: ein Chat mit dem Agenten, Figur und Name oben, Aufgaben laufen ohne geöffnete App (Verlauf, Zeitplan, Mitteilungen, Schritte mit Uhrzeit, Entwürfe zum Freigeben, Rückfragen, eigene Regeln); Zeitplan aus dem Text lesen |
-| `wesen.js` | Yǔs Figur: 3D in WebGL, blinzelt, zwinkert, dreht sich, knautscht sich beim Antippen, hört beim Diktieren zu und schläft ein; acht Figuren (Bilder für die Auswahl in `figuren/`) und sechs frühere; lädt erst bei Bedarf |
+| `wesen.js` | Yǔs Figur: 3D in WebGL, blinzelt, zwinkert, dreht sich, knautscht sich beim Antippen, hört beim Diktieren zu und schläft ein; vier Figuren: Wolke, Tau, Klee, Koi (Bilder für die Auswahl in `figuren/`); lädt erst bei Bedarf |
 | `logo.js` | Wortmarke YUN: Zeichnung und wandernde Streckung, läuft beim Öffnen der Leiste und solange etwas arbeitet |
 | `denken.js` | Denk-Anzeige „Vier Tropfen“: räumlich, je Schritt ein Zustand (denkt, sucht, baut, schreibt, fertig) |
 | `regen.js` | Regenfeld: Platzhalter, solange ein Bild oder eine Visualisierung entsteht (WebGL); das fertige Bild regnet von oben herein |
