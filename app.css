@@ -1616,7 +1616,7 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .tabbar button[hidden],.s-row[hidden]{display:none}
 .ti .a{fill:none;stroke:currentColor;stroke-width:var(--sw);stroke-linecap:round;stroke-linejoin:round}
 .ti .wesen{transform-box:view-box;transform-origin:12px 19px}
-[data-tab="yu"][aria-current] .ti .a{stroke:var(--bar-sel);stroke-width:1.6}
+.ti .a.auge{stroke-width:2.7}[data-tab="yu"][aria-current] .ti .a{stroke:#3a5c72}
 /* Ein Agent arbeitet: der Blick der Wolke wandert */
 .ti.arb .blick{animation:schau 2.6s cubic-bezier(.5,0,.2,1) infinite}
 @keyframes schau{0%,18%{transform:none}30%,48%{transform:translate(1.5px,-.4px)}62%,82%{transform:translate(-1.5px,-.4px)}96%,100%{transform:none}}

@@ -102,7 +102,7 @@ async def main():
 
             print("Figur")
             r = await js("""(async () => { const m = await import('./wesen.js'), out = {}; const bild = (p) => { const c = document.createElement('canvas'); c.style.cssText = 'width:80px;height:80px;position:fixed'; document.body.append(c);
-                const w = m.createWesen(c, { art: 'rund', still: true, ruhig: true }); w.pose({ t: 3, yaw: 0, pit: 0, rol: 0, y: 0, sq: 0, size: 1, lx: 0, ly: 0, w: 0, ...p }); const d = c.toDataURL(); w.destroy(); c.remove(); return d; };
+                const w = m.createWesen(c, { art: 'fuenf', still: true, ruhig: true }); w.pose({ t: 3, yaw: 0, pit: 0, rol: 0, y: 0, sq: 0, size: 1, lx: 0, ly: 0, w: 0, ...p }); const d = c.toDataURL(); w.destroy(); c.remove(); return d; };
                 const ruhe = bild({}); for (const [n, p] of Object.entries({ blinzeln: { blink: 0 }, links: { wink: -1 }, rechts: { wink: 1 }, schlaf: { muede: 1 }, hinten: { dreh: .5 } })) out[n] = bild(p) !== ruhe;
                 out.ganz = bild({ dreh: 1 }) === ruhe; return out; })()""")
             t.ok(all(r.values()), f"Blinzeln, Zwinkern, Schlaf und Drehung sind zu sehen, danach steht sie wie vorher {r}")

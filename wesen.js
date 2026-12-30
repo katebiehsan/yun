@@ -169,8 +169,25 @@ void main(){
 
 /* ---------- Neue Palette: glatte, seidenmatte Körper aus einfachen Formen ----------
    koerper = Form · farbe = Grundton an der Stelle · augen = Mitte zwischen den Augen (x,y), halber Abstand */
-export const NEUE = ["rund", "locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
+export const NEUE = ["fuenf", "rund", "locke", "kumulus", "schweif", "traene", "klee", "mond", "ginkgo", "pfirsich", "qualle", "lung"];
 const WEICH = {
+  /* Hauptfigur seit 7.1, Umriss von Ehsan: eine Kuppe oben, zwei seitlich, zwei unten. Weiß und matt, runde Knopfaugen in dunklem Blaugrau */
+  fuenf: `
+float koerper(vec3 p){
+  p.y+=.02; float w=.010*sin(uT*1.8)+uW*.03*sin(uT*5.); vec3 k=vec3(1.,1.,1.12); float d=length((p-vec3(0,-.02,.05))*k)-.54;
+  d=smin(d,length((p-vec3(0,.43+w,0))*k)-.375,.11); d=smin(d,length((p-vec3(-.47,.10,0))*k)-.365,.11); d=smin(d,length((p-vec3(.47,.10,0))*k)-.365,.11);
+  return smin(d,smin(length((p-vec3(-.30,-.40,0))*k)-.355,length((p-vec3(.30,-.40,0))*k)-.355,.10),.11);
+}
+vec3 farbe(vec3 p){ return mix(vec3(.87,.92,.95),vec3(.985,.99,1.),smoothstep(-.75,-.05,p.y)); }
+const vec3 AUGE=vec3(.0,.0,.225);
+#define EIGEN
+/* Knopfauge: gewölbt, Lichtpunkt oben links auf beiden Seiten; geschlossen ein Bogen (w: Ort zur Augenmitte, z: wie weit zu, r: Bogen nach oben oder unten, g: Größe) */
+void gesicht(inout vec3 f,vec2 w,float seite,float z,float r,float g){
+  vec2 a=vec2(w.x*seite,w.y)/g, b=w; b.y+=r*(b.x*b.x*6.-.02);
+  float s=mix(length(w)-.092*g,length(vec2(b.x-clamp(b.x,-.088,.088),b.y))-.028,smoothstep(.45,.55,z)), auf=1.-smoothstep(.0,.35,z);
+  vec3 c=mix(vec3(.17,.30,.40),vec3(.38,.54,.65),auf*smoothstep(.13,.0,length(a-vec2(-.020,.030)))); c=mix(c,vec3(1.),auf*(1.-smoothstep(.022,.030,length(a-vec2(-.030,.036)))));
+  f=mix(f,c,(1.-smoothstep(-.004,.006,s))*smoothstep(.7,1.,uF));
+}`,
   /* Hauptfigur seit 6.5: fast kreisrund, glatter Bauch, oben eine große und eine kleine Kuppe, unten im Blau von Yún */
   rund: `
 float koerper(vec3 p){
@@ -311,10 +328,15 @@ void main(){
   /* Augen: Ovale, beim Blinzeln flach und nach unten gebogen, vor Freude nach oben */
   vec2 w=q.xy-AUGE.xy-uL*vec2(.105,.060); float zw=step(.5,uZ.x*sign(w.x)); w.x=abs(w.x)-AUGE.z;
   if(q.z>0.&&n.z>.05){
-    float z=uJ>.5?1.:1.-smoothstep(.0,.75,mix(uB,min(uB,uZ.y),zw)); vec2 r=mix(vec2(.063,.101)*uZ.z,vec2(.084,.027),z);
+    float z=uJ>.5?1.:1.-smoothstep(.0,.75,mix(uB,min(uB,uZ.y),zw));
+#ifdef EIGEN
+    gesicht(f,w,sign(q.x-AUGE.x-uL.x*.105),z,uJ>.5||zw>.5?1.:-1.,uZ.z);
+#else
+    vec2 r=mix(vec2(.063,.101)*uZ.z,vec2(.084,.027),z);
     w.y+=(uJ>.5||zw>.5?1.:-1.)*z*(w.x*w.x*6.5-.016);
     float s=(length(w/r)-1.)*min(r.x,r.y), x=(1.-smoothstep(-.004,.005,s))*smoothstep(.7,1.,uF);
     vec3 s0=vec3(.062)+vec3(.30)*smoothstep(.36,.0,length((w/r-vec2(-.42,.58))*vec2(1.3,1.)))*(1.-z); f=mix(f,s0,x);
+#endif
   }
   f+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.;   /* gegen Stufen im weichen Verlauf */
   gl_FragColor=vec4(clamp(f,0.,1.)*a,a);
@@ -323,7 +345,9 @@ void main(){
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* ruhig: etwas kleinere Bewegungen und öfter blinzeln, für die kleine Figur über dem Chat */
 export function createWesen(cv, { art = "tropfen", still = false, ruhig = false } = {}) {
-  const MASS = ruhig ? .82 : 1, TAKT = ruhig ? .5 : 1, LID = WEICH[art] ? .12 : .08;
+  /* Eigener Takt der Hauptfigur (Ehsans Blatt vom 30.12.2026): atmet 2,5 px auf 100 px im 3,5-Sekunden-Takt, blinzelt alle 5 bis 8 s für 0,15 s, federt beim Antippen auf 1,05 */
+  const RUHE = art === "fuenf";
+  const MASS = ruhig ? .82 : 1, TAKT = ruhig ? .5 : 1, LID = RUHE ? .075 : WEICH[art] ? .12 : .08, ATEM = RUHE ? [.061, 2 * Math.PI / 3.5] : [.035 * MASS, 1.5];
   let gl = null, pr = null, u = {}, raf = 0, on = false, seen = true, last = 0, t = Math.random() * 20, dead = false;
   /* Federn: Wert, Tempo, Ziel */
   const F = (x, k = 90, c = 12) => ({ x, v: 0, to: x, k, c });
@@ -389,14 +413,14 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
       lookAt = t + (1.6 + Math.random() * 2.6) * (ruhig ? .8 : 1);
       const x = Math.random() * 2 - 1, y = Math.random() * 1.2 - .5; if (mood === "hoert") look(x * .16, -.18 + y * .1); else look(x * .8, y * .7);
     }
-    if (t > blinkAt) { blinkAt = t + (2.2 + Math.random() * 3.4) * TAKT; blinkT = LID * 2; }
+    if (t > blinkAt) { blinkAt = t + (RUHE ? 5 + Math.random() * 3 : (2.2 + Math.random() * 3.4) * TAKT); blinkT = LID * 2; }
     if (blinkT > 0) { blinkT -= dt; blink = Math.abs(blinkT / LID - 1); if (blinkT <= 0) blink = 1; }
-    s.y.to = .035 * MASS * Math.sin(t * (muede > .5 ? .9 : 1.5)) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
+    s.y.to = ATEM[0] * Math.sin(t * (muede > .5 ? .9 : ATEM[1])) + (mood === "arbeit" ? .03 * Math.sin(t * 5) : 0);
     s.w.to = mood === "arbeit" ? 1 : 0; auge.to = mood === "hoert" ? 1.12 : 1;
-    if (mood !== "hoert") { s.sq.to = muede > .5 ? .03 * Math.sin(t * .9) : 0; if (s.form.to === 1) s.size.to = 1; }
+    if (mood !== "hoert") { s.sq.to = muede > .5 ? .03 * Math.sin(t * .9) : 0; if (s.form.to === 1) s.size.to = t < puls ? 1.05 : 1; }
     for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of FEDERN) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
   }
-  let stupser = 0;
+  let stupser = 0, puls = 0;
   const FEDERN = [...Object.values(s), auge];
   let blinkT = 0;
   const look = (x, y) => { s.yaw.to = -x * .42 * MASS; s.pit.to = y * .26 * MASS; s.rol.to = x * .07; s.lx.to = x; s.ly.to = y; };
@@ -433,7 +457,7 @@ export function createWesen(cv, { art = "tropfen", still = false, ruhig = false 
     },
     look(x, y) { wecken(); held = 1.4; look(x, y); },
     /* Angetippt: beim ersten Mal ein Freudenhüpfer, dann im Wechsel Drehung und Zwinkern */
-    poke() { wecken(); const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; s.sq.v = 5; s.y.v = 1.1; },
+    poke() { wecken(); puls = RUHE ? t + .16 : 0; const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; if (!RUHE) { s.sq.v = 5; s.y.v = 1.1; } },
     /* Lautstärke 0…1 beim Diktieren: es wächst und streckt sich mit der Stimme */
     pegel(v) { if (mood !== "hoert") return; s.size.to = 1 + v * .07; s.sq.to = -v * .09; },
     pose(p) { for (const k in p) if (s[k]) { s[k].x = s[k].to = p[k]; s[k].v = 0; } if (p.t !== undefined) t = p.t; if (p.blink !== undefined) blink = p.blink; if (p.joy) joy = p.joy; if (p.wink) { winkS = p.wink; winkT = WINK * .5; } if (p.muede !== undefined) muede = p.muede; if (p.dreh !== undefined) { drehR = 1; drehT = DREH * (1 - p.dreh); } if (ok) draw(); },
