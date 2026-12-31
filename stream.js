@@ -30,20 +30,14 @@ import { arbeitet } from "./logo.js";
 import { ausklang } from "./denken.js";
 import { regen } from "./regen.js";
 import { blickTools } from "./blick.js";
+import { quellen } from "./quellen.js";
 
 function thinkBox(text, sec, open) {
   if (!text) return "";
   return `<details class="think"${open ? " open" : ""}><summary>${sec ? `${sec} s nachgedacht` : "Nachgedacht"}</summary><div>${esc(text.trim())}</div></details>`;
 }
-const attr = (s) => esc(s).replace(/"/g, "&quot;");
-const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-function sourceList(sources) {
-  const list = (sources || []).filter((s) => /^https?:\/\//i.test(s.url));
-  if (!list.length) return "";
-  return `<div class="sources">${list.map((s) => `<a href="${attr(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || host(s.url))} · ${esc(host(s.url))}</a>`).join("")}</div>`;
-}
 export function botHtml(m) {
-  return stepsHtml(m) + thinkBox(m.think, m.thinkSec) + render(m.content) + sourceList(m.sources) + metaHtml(m);
+  return stepsHtml(m) + thinkBox(m.think, m.thinkSec) + render(m.content) + metaHtml(m);
 }
 /* Fertige Antwort zeichnen. Steht schon ein Widget da, bleibt sein Rahmen stehen: neu einsetzen würde es
    neu laden (es flackert, Eingaben darin wären weg). Nur der Rest ringsum wird ersetzt. */
@@ -54,7 +48,7 @@ function finishBot(bot, m) {
   for (const n of [...bot.childNodes]) if (n !== box) n.remove();
   box.className = "sx";
   box.insertAdjacentHTML("beforebegin", stepsHtml(m) + thinkBox(m.think, m.thinkSec));
-  box.insertAdjacentHTML("afterend", sourceList(m.sources) + metaHtml(m));
+  box.insertAdjacentHTML("afterend", metaHtml(m));
 }
 /* Infozeile: kurz Modell und Kosten (plus Warnungen), alles Weitere beim Antippen */
 function metaHtml(m) {
@@ -88,8 +82,9 @@ function pdfCard(p, keep) {
   }));
   return b;
 }
-export function decorate(node, m, chatObj) {
-  const row = document.createElement("div"), meta = node.querySelector(".meta");
+export function decorate(node, m, chatObj, neu) {
+  const row = document.createElement("div"), meta = node.querySelector(".meta"), belege = quellen(m.sources, neu);
+  if (belege) node.insertBefore(belege, meta);
   row.className = "actions";
   const text = () => m.content.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
   const copy = actionButton("document-on-document", "Antwort kopieren", async (b) => {
@@ -570,7 +565,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (!c.temp && !c.named && c.messages.length === 2 && c.title === q.slice(0, 48) && !stopped && !broken) { c.named = true; autoTitle(c, q, out); }
   const tail = () => {
     persist(c); renderList();
-    if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c); if (!stopped && !broken && job.run?.tropfen) ausklang(bot, job.run.tropfen); S.coach.render(); markTemp(); toBottom(); }
+    if (visible && S.cur === c) { finishBot(bot, answer); decorate(bot, answer, c, true); if (!stopped && !broken && job.run?.tropfen) ausklang(bot, job.run.tropfen); S.coach.render(); markTemp(); toBottom(); }
   };
   (filed.length ? Promise.allSettled(filed).then(tail) : Promise.resolve(tail())).then(() => { if (!stopped && !broken) squeezeAhead(c); });
 }

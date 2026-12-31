@@ -14,6 +14,7 @@ import { copyText } from "./artifacts.js";
 import { tropfen } from "./denken.js";
 import { arbeitet } from "./logo.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
+import { quellen } from "./quellen.js";
 
 export const NAME = "Yǔ";
 const FIGUR = "yun.figur", TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
@@ -133,14 +134,14 @@ export function createYu(app) {
     if (!b.meta.fehler && (zeilen(b.text) >= 6 || md.querySelector(BREIT))) box.classList.add("breit");
     for (const l of md.querySelectorAll("a[href^='http']")) { l.target = "_blank"; l.rel = "noopener noreferrer"; }
     if (lang) innen.append(el("button.yc-mehr", { type: "button", text: "Weiterlesen", onclick: (e) => { e.stopPropagation(); auf.add(b.key); innen.classList.remove("lang"); e.currentTarget.remove(); } }));
-    const q = (b.meta.quellen || []).filter((x) => !b.text.includes(x.url));
+    const q = quellen((b.meta.quellen || []).filter((x) => !b.text.includes(x.url)));
     const kop = el("button", { type: "button", "aria-label": "Kopieren", html: icon("document-on-document"), onclick: async () => { if (await copyText(b.text)) { kop.innerHTML = icon("checkmark"); setTimeout(() => { kop.innerHTML = icon("document-on-document"); }, 1500); } } });
     const frag = el("button", { type: "button", "aria-label": "Rückfrage stellen", html: icon("arrow-uturn-backward"), onclick: () => { bezug = b.a.id; ohneBezug = false; ein.focus({ preventScroll: true }); passt(); } });
     const chat = el("button", { type: "button", "aria-label": "Im Chat weiterführen", html: icon("message"), onclick: () => app.toChat(b.a, b.r) });
     const ent = (b.meta.entwuerfe || []).map((e, i) => entwurf(b, e, i));
     const wahl = b.meta.frage?.length && b === letzte && b.a.state === "ruht" && !runden.some((r) => r.agent === b.a.id && r.rolle === "du" && r.ts > b.ts) ? [el("div.yc-wahl", {}, ...b.meta.frage.map((t) => el("button", { type: "button", text: t, onclick: () => antworte(b.a.id, t).catch((e) => toast(e.message)) })))] : [];
     if (b.meta.schritte?.length) innen.append(el("details.yc-weg", {}, el("summary", { text: `${b.meta.schritte.length} Schritte in ${dauer(b.meta.ms)}` }), schritte(b.meta.schritte)));
-    box.append(innen, ...ent, ...wahl, ...(q.length ? [el("div.sources", {}, ...q.slice(0, 6).map((x) => el("a", { href: x.url, target: "_blank", rel: "noopener noreferrer", text: x.title || x.url })))] : []),
+    box.append(innen, ...ent, ...wahl, ...(q ? [q] : []),
       el("div.yc-m", {}, ...(b.meta.fehler ? [] : [kop, frag, chat]), el("small", { text: [wannText(b.ts), b.meta.usd ? ct(b.meta.usd) : "", b.meta.gekuerzt ? "gekürzt" : ""].filter(Boolean).join(" · ") })));
     /* Knöpfe, Zeit und Kosten stehen unter dem neuesten Ergebnis, bei älteren nach einem Tipp auf die Blase */
     if (b === letzte) box.classList.add("auf");
