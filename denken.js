@@ -58,6 +58,6 @@ export function ausklang(bot, t) {
   if (calm()) return;
   const kopf = bot.querySelector(".steps>summary"), platz = document.createElement("span"); platz.className = `denk-ende${kopf ? " inzeile" : ""}`; platz.append(t.el);
   (kopf || bot).prepend(platz); t.zustand("fertig");
-  const zu = kopf ? { width: ["1.375rem", "0rem"], marginRight: ["0rem", "-.5rem"] } : { height: ["2.25rem", "0rem"] };
+  const zu = kopf ? { width: ["1rem", "0rem"], marginRight: ["0rem", "-.5rem"] } : { height: ["2.25rem", "0rem"] };
   platz.animate(zu, { duration: 260, delay: 640, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" }).finished.catch(() => {}).then(() => platz.remove());
 }
