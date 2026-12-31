@@ -9,9 +9,12 @@ import { jobs } from "./stream.js";
 import { kvSync, kvReset, setKick } from "./abgleich.js";
 import { dateiSync } from "./dateien.js";
 import { ocr } from "./anhaenge.js";
+import { wegwerfen } from "./papierkorb.js";
+import { toast } from "./ui.js";
 import { projects } from "./dienste.js";
 
-const SINCE = "yun.since", DIRTY = "yun.dirty", GONE = "yun.gone", BATCH = 2_500_000;
+const SINCE = "yun.since", DIRTY = "yun.dirty", GONE = "yun.gone", BATCH = 2_500_000, MAX_CHAT = 4_000_000;   /* MAX_CHAT wie im Worker */
+const zuGross = new Set();   /* einmal je Chat und Start gesagt */
 const readSet = (k) => { try { return new Set(JSON.parse(store.get(k, "[]"))); } catch { return new Set(); } };
 const dirty = readSet(DIRTY), gone = readSet(GONE);
 const keep = () => { store.set(DIRTY, JSON.stringify([...dirty])); store.set(GONE, JSON.stringify([...gone])); };
@@ -82,6 +85,11 @@ async function apply(rows) {
     if (loc && jobs.has(loc)) { dirty.add(id); continue; }        /* läuft gerade: der eigene Stand geht nach der Antwort hoch */
     if (data === null) {                                           /* anderswo gelöscht */
       if (!loc) continue;
+      /* Hier steht etwas, das drüben nie ankam: in den Papierkorb statt ins Nichts. Klappt das nicht, bleibt der Chat. */
+      if (dirty.has(id)) {
+        try { await wegwerfen("chat", [loc]); } catch { continue; }
+        toast(`„${loc.title}“ wurde auf einem anderen Gerät gelöscht. Deine letzte Fassung liegt im Papierkorb.`);
+      }
       S.chats.splice(i, 1); drop.push(id); dirty.delete(id);
       if (S.cur === loc) left = true;
       continue;
@@ -126,7 +134,13 @@ async function push() {
       const id = ids.shift(), c = S.chats.find((x) => x.id === id);
       if (!c || c.temp) { dirty.delete(id); continue; }
       if (c.messages.some((m) => m.pending) || jobs.has(c)) continue;   /* erst wenn die Antwort fertig ist */
-      const t = JSON.stringify(c); size += t.length;
+      const t = JSON.stringify(c);
+      if (t.length > MAX_CHAT) {                       /* gar nicht erst hochladen; der Worker nähme ihn nicht */
+        dirty.delete(id);
+        if (!zuGross.has(id)) { zuGross.add(id); toast(`„${c.title}“ ist zu groß für den Abgleich und bleibt nur auf diesem Gerät.`); }
+        continue;
+      }
+      size += t.length;
       chats.push(c); sent.set(id, c.mod);
     }
     const dels = del.splice(0);

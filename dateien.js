@@ -14,6 +14,7 @@ const laden = async () => (hoch ||= (await getKv(HOCH).catch(() => null)) || {})
 const sichern = () => setKv(HOCH, hoch).catch(() => {});
 onFileSaved((id) => laden().then(() => { if (hoch[id]) { delete hoch[id]; sichern(); } }));
 
+const hatOriginal = (r) => !!(r.orig || r.docs.some((d) => d.data));
 export function packe(rec) {
   const teile = [], leg = (x) => { const b = x instanceof Uint8Array ? x : new Uint8Array(x); teile.push(b); return teile.length - 1; };
   const { orig, ...rest } = rec, r = { ...rest, docs: rec.docs.map(({ data, ...d }) => (data ? { ...d, _d: leg(data) } : d)) };
@@ -58,6 +59,8 @@ export async function dateiSync(benutzt, beschaeftigt) {
   for (const id of da) {
     if (hoch[id] || beschaeftigt(id)) continue;
     const rec = await getFile(id).catch(() => null); if (!rec) continue;
+    /* Ohne Original (aus einem Backup): erst nachsehen, ob drüben das vollständige liegt, sonst überschriebe die leere Fassung es */
+    if (rec.kind !== "zip" && !hatOriginal(rec)) { const voll = await hole(id); if (voll && hatOriginal(voll)) continue; }
     const { blob, stand } = packe(rec); if (blob.size > MAX) { hoch[id] = "gross"; sichern(); continue; }
     const teile = Math.ceil(blob.size / TEIL);
     for (let i = 0; i < teile; i++) {

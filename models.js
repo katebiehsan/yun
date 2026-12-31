@@ -1,7 +1,7 @@
 /* Alle Modelle an einer Stelle. Preise: OpenRouter, Stand Dez. 2026, je nach Anbieter verschieden.
-   est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst. */
+   est = Dollar je Mio. Tokens rein und raus beim Hersteller selbst. inUsd steht in den Kostenangaben: bei DeepSeek die Obergrenze (cap), günstigere Anbieter gibt es ab 0,03. */
 export const MODELS = {
-  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.05, est: [0.15, 0.6], minTps: 150, noMid: true, cap: [0.15, 0.6], quant: ["fp8", "fp16", "bf16", "fp32", "unknown"] },
+  ds:   { name: "DeepSeek V4.1 Flash 1214", slug: "deepseek/deepseek-v4.1-flash-1214", short: "DeepSeek", use: "Alltag und Uni, schnell und günstig", ver: "V4.1 Flash", inUsd: 0.15, est: [0.15, 0.6], minTps: 150, noMid: true, cap: [0.15, 0.6], quant: ["fp8", "fp16", "bf16", "fp32", "unknown"] },
   k32:    { name: "Kimi K3.2 Flash",   slug: "moonshotai/kimi-k3.2-flash",  short: "Kimi",   use: "Lange Texte und knifflige Fragen, günstig", ver: "K3.2 Flash", inUsd: 0.3, est: [0.3, 1.2], noTemp: true, always: true },
   gemini: { name: "Gemini Helium",     slug: "google/gemini-helium",        short: "Gemini", use: "Widgets und PDFs", ver: "Helium", inUsd: 1.5, est: [1.5, 7.5], always: true },
   sonnet: { name: "Claude Sonnet 5.6", slug: "anthropic/claude-sonnet-5.6", short: "Sonnet", use: "Starke Allrounder-Antworten und Code", ver: "5.6", inUsd: 2, est: [2, 10], noTemp: true, always: true },

@@ -75,8 +75,9 @@ export function createKalender(app) {
   let reopen = null;                         /* offene Kalenderseite neu zeichnen, wenn Daten von woanders kommen */
   const refreshOpen = () => { if (reopen && document.body.classList.contains("psheet-open")) reopen(); };
 
-  async function saveTermine(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); termine = next; await setKv("termine", termine); app.changed(); }
-  async function saveFristen(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); fristen = next; await setKv("fristen", fristen); app.changed(); }
+  /* next als Funktion rechnet mit dem Stand im Moment des Schreibens: mehrere Einträge aus einer Antwort laufen gleichzeitig und überschrieben sich sonst */
+  async function saveTermine(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); termine = typeof next === "function" ? next(termine) : next; await setKv("termine", termine); app.changed(); }
+  async function saveFristen(next) { await ready; if (!loaded) throw new Error("Speicher nicht erreichbar. Öffne Yún neu."); fristen = typeof next === "function" ? next(fristen) : next; await setKv("fristen", fristen); app.changed(); }
 
   const sortDay = (a, b) => (b.allDay - a.allDay) || String(a.start || "").localeCompare(String(b.start || "")) || String(a.title).localeCompare(String(b.title));
   const day = (k) => termine.filter((e) => e.date === k).sort(sortDay);
@@ -85,9 +86,9 @@ export function createKalender(app) {
   /* Aus der Schreibleiste: r = { art, titel, datum, start, ende } → ID */
   async function add(r) {
     await ready;
-    if (r.art === "frist") { const id = newId("f"); await saveFristen([...fristen, { id, titel: r.titel.slice(0, 120), datum: r.datum, zeit: r.start || "", modul: "", ts: Date.now() }]); return id; }
+    if (r.art === "frist") { const id = newId("f"); await saveFristen((l) => [...l, { id, titel: r.titel.slice(0, 120), datum: r.datum, zeit: r.start || "", modul: "", ts: Date.now() }]); return id; }
     const id = newId("t");
-    await saveTermine([...termine, { id, title: r.titel.slice(0, 120), date: r.datum, allDay: !r.start, start: r.start || "", end: r.ende || "", cal: "claude", loc: "", note: "", ts: Date.now() }]);
+    await saveTermine((l) => [...l, { id, title: r.titel.slice(0, 120), date: r.datum, allDay: !r.start, start: r.start || "", end: r.ende || "", cal: "claude", loc: "", note: "", ts: Date.now() }]);
     return id;
   }
   const undoAdd = (art, id) => art === "frist" ? saveFristen(fristen.filter((f) => f.id !== id)) : saveTermine(termine.filter((e) => e.id !== id));
@@ -302,6 +303,9 @@ export function createKalender(app) {
   }
 
   /* ---------- Werkzeuge für das Modell: lesen, eintragen ---------- */
+  /* Echtes Datum, echte Uhrzeit: „2027-02-31“ oder „25:99“ gehen als Fehler zurück ans Modell statt in den Kalender */
+  const okTag = (k) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ""), d = m && new Date(+m[1], m[2] - 1, +m[3]); return !!d && d.getMonth() === m[2] - 1 && d.getDate() === +m[3]; };
+  const okZeit = (z) => !z || /^([01]\d|2[0-3]):[0-5]\d$/.test(z);
   function tools() {
     const fn = (name, description, properties, required, run) => ({ quiet: false, def: { type: "function", function: { name, description, parameters: { type: "object", properties, required } } }, run });
     const S = (d) => ({ type: "string", description: d });
@@ -317,17 +321,19 @@ export function createKalender(app) {
         { titel: S("Titel, Lernblöcke als 'PG – Übung'"), datum: S("JJJJ-MM-TT"), beginn: S("HH:MM, leer bei ganztägig"), ende: S("HH:MM"), privat: { type: "boolean", description: "true für private Termine" }, ort: S("Ort, optional") },
         ["titel", "datum"], async (a) => {
           await ready;
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(a.datum || "")) return "Datum fehlt oder ist falsch.";
+          if (!okTag(a.datum)) return "Datum fehlt oder ist falsch.";
+          if (!okZeit(a.beginn) || !okZeit(a.ende)) return "Die Uhrzeit ist falsch (HH:MM).";
           const allDay = !a.beginn;
-          await saveTermine([...termine, { id: newId("t"), title: String(a.titel).slice(0, 120), date: a.datum, allDay, start: allDay ? "" : a.beginn, end: allDay ? "" : (a.ende || ""), cal: a.privat ? "privat" : "claude", loc: a.ort || "", note: "", ts: Date.now() }]);
+          await saveTermine((l) => [...l, { id: newId("t"), title: String(a.titel).slice(0, 120), date: a.datum, allDay, start: allDay ? "" : a.beginn, end: allDay ? "" : (a.ende || ""), cal: a.privat ? "privat" : "claude", loc: a.ort || "", note: "", ts: Date.now() }]);
           return `Eingetragen: ${a.datum} ${allDay ? "ganztägig" : a.beginn} ${a.titel}.`;
         }),
       fn("frist_anlegen", "Legt eine Frist (Abgabe, Prüfung) an. Nur auf Bitte des Nutzers.",
         { titel: S("Titel"), datum: S("JJJJ-MM-TT"), zeit: S("HH:MM, optional"), modul: S("Kürzel des Moduls, optional (z. B. PG)") }, ["titel", "datum"], async (a) => {
           await ready;
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(a.datum || "")) return "Datum fehlt oder ist falsch.";
+          if (!okTag(a.datum)) return "Datum fehlt oder ist falsch.";
+          if (!okZeit(a.zeit)) return "Die Uhrzeit ist falsch (HH:MM).";
           const m = app.mods().find((x) => x.kz.toLowerCase() === String(a.modul || "").toLowerCase());
-          await saveFristen([...fristen, { id: newId("f"), titel: String(a.titel).slice(0, 120), datum: a.datum, zeit: a.zeit || "", modul: m?.id || "", ts: Date.now() }]);
+          await saveFristen((l) => [...l, { id: newId("f"), titel: String(a.titel).slice(0, 120), datum: a.datum, zeit: a.zeit || "", modul: m?.id || "", ts: Date.now() }]);
           return `Frist angelegt: ${a.datum} ${a.titel}.`;
         }),
     ];

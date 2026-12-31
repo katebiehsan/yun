@@ -31,6 +31,16 @@ export const fit = () => {
   input.style.transition = ""; input.style.height = `${h}px`;
 };
 
+/* Stelle im Text unter dem Finger: Safari verrät sie in Textfeldern nicht. Darum liegt der Text für einen Augenblick als
+   unsichtbare Kopie genau über dem Feld, dort kennt der Browser die Stelle. */
+function stelle(field, x, y) {
+  const r = field.getBoundingClientRect(), cs = getComputedStyle(field), d = document.createElement("div");
+  for (const k of ["font", "letterSpacing", "lineHeight", "padding", "border", "textAlign", "textIndent", "tabSize"]) d.style[k] = cs[k];
+  Object.assign(d.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, boxSizing: "border-box", overflow: "hidden", whiteSpace: "pre-wrap", overflowWrap: "break-word", opacity: "0", zIndex: "99999", userSelect: "text", webkitUserSelect: "text" });
+  d.textContent = field.value; document.body.append(d); d.scrollTop = field.scrollTop;
+  const c = document.caretRangeFromPoint?.(x, y), at = c && d.contains(c.startContainer) && c.startContainer.nodeType === 3 ? c.startOffset : field.value.length;
+  d.remove(); return at;
+}
 /* Aus der Zeile wird das Feld: der Platzhalter gleitet von der Mitte nach links, die obere Kante fährt hoch, das Modell blendet ein.
    Alles in derselben Zeit und Kurve wie die Leiste, die mit der Tastatur steigt. */
 function aufklappen(b, open) {
@@ -323,12 +333,13 @@ export function startEingabe() {
       field.addEventListener("touchstart", (e) => { const t = e.touches[0]; from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: performance.now() } : null; }, { passive: true });
       field.addEventListener("touchend", (e) => {
         const t = e.changedTouches[0], a = from; from = null;
-        /* Nur ein kurzer Tipp ins noch leere Feld: Wischen, langes Drücken und das Setzen der Schreibmarke bleiben bei iOS */
+        /* Nur der erste kurze Tipp: Wischen, langes Drücken und jeder weitere Tipp bleiben bei iOS. Steht schon Text da, kommt die Schreibmarke unter den Finger. */
         if (!a || document.activeElement === field || !e.cancelable || performance.now() - a.at > 500 || Math.hypot(t.clientX - a.x, t.clientY - a.y) > 10) return;
         e.preventDefault();
+        const at = field.value ? stelle(field, t.clientX, t.clientY) : 0;
         field.style.transform = "translateY(-8000px)";
         field.focus({ preventScroll: true });
-        field.setSelectionRange?.(field.value.length, field.value.length);
+        field.setSelectionRange?.(at, at);
         setTimeout(() => { field.style.transform = ""; }, 50);
       });
     }
@@ -373,7 +384,8 @@ export function startEingabe() {
     addEventListener("scroll", pin, { passive: true }); addEventListener("pageshow", pin); addEventListener("resize", pin);
     document.addEventListener("visibilitychange", pin); document.addEventListener("focusout", () => setTimeout(pin, 300)); pin();
   } catch {}
-  try { new ResizeObserver(() => document.documentElement.style.setProperty("--ch", $("form").offsetHeight + "px")).observe($("form"));
+  /* Wächst das Feld, bleibt ein Chat am Ende auch am Ende: sonst schob sich das Feld je Zeile rund 22 px über die letzte Antwort */
+  try { new ResizeObserver(() => { document.documentElement.style.setProperty("--ch", $("form").offsetHeight + "px"); if (S.stick && chat.querySelector(".msg")) toBottom(); }).observe($("form"));
   navigator.storage?.persist?.(); } catch {}
   /* Ein Tipp auf Senden lässt die Tastatur oben: nichts verschiebt sich unter dem Finger */
   $("send").addEventListener("mousedown", (e) => { if (document.activeElement === input) e.preventDefault(); }); try { S.texts = JSON.parse(store.get(TEXTS) || "{}") || {}; } catch {}

@@ -37,8 +37,9 @@ export async function compact({ ask, params, chat, range, signal }) {
 /* Was vom Verlauf mitgeht. failed: Verdichten hat nicht geklappt, dann wie früher nur die letzten Nachrichten. */
 export function context(chat, failed) {
   const all = chat?.messages || [], rest = all.slice(upTo(chat));
+  const weg = failed ? Math.max(0, rest.length - FALLBACK) : 0;
   return {
-    note: chat?.summary?.text ? `Zusammenfassung des bisherigen Verlaufs in diesem Chat (die älteren Nachrichten sind nicht mehr einzeln dabei):\n${chat.summary.text}` : "",
+    note: (weg ? `Die ${weg} Nachrichten davor fehlen dir gerade. Braucht die Frage etwas daraus, sag das, statt zu raten.\n\n` : "") + (chat?.summary?.text ? `Zusammenfassung des bisherigen Verlaufs in diesem Chat (die älteren Nachrichten sind nicht mehr einzeln dabei):\n${chat.summary.text}` : ""),
     messages: (failed ? rest.slice(-FALLBACK) : rest).map(plain),
   };
 }
