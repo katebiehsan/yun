@@ -117,16 +117,19 @@ export function createWesen(cv, { art = "fuenf", still = false, ruhig = false } 
   let gl = null, pr = null, u = {}, raf = 0, on = false, seen = true, last = 0, t = Math.random() * 20, dead = false;
   /* Federn: Wert, Tempo, Ziel */
   const F = (x, k = 90, c = 12) => ({ x, v: 0, to: x, k, c });
-  const s = { yaw: F(0, 60, 11), pit: F(0, 60, 11), rol: F(0, 60, 9), y: F(0, 80, 10), sq: F(0, 220, 13), size: F(1, 90, 11), form: F(1, 70, 12), lx: F(0, 140, 18), ly: F(0, 140, 18), w: F(0, 30, 11) };
+  const s = { yaw: F(0, 60, 11), pit: F(0, 60, 11), rol: F(0, 60, 9), y: F(0, 80, 10), sq: F(0, 220, 13), size: F(1, 90, 11), form: F(1, 70, 12), x: F(0, 80, 10), lx: F(0, 140, 18), ly: F(0, 140, 18), w: F(0, 30, 11) };
   let blinkAt = 1.5, blink = 1, lookAt = 1, joy = 0, mood = "ruhe", held = 0;
   /* Leben: Zwinkern (Seite, Zeit), ganze Drehung (Richtung, Fortschritt), Müdigkeit 0…1, nächste eigene Regung */
-  const NICKERCHEN = 90, WINK = .46, DREH = .95;
+  const NICKERCHEN = 90, WINK = .46, DREH = 1.2;
   let winkS = 0, winkT = 0, drehR = 0, drehT = 0, muede = 0, wach = t, tunAt = t + 5, gedreht = t, letzt = -1, bilder = 0;
   const auge = F(1, 120, 16);
   /* Knautschen (Hauptfigur, nach der Aufnahme vom 30.12.2026, 22:41 gemessen): streckt sich, sackt auf den Füßen zusammen, hält kurz mit flachen Augen,
      federt hoch und wackelt links und rechts aus. Je Stufe: Zeit, Stauchung (+ flach, − gestreckt), Blick x/y, Neigung, wie offen die Augen sind */
   const KNAUTSCH = [[0, 0, 0, 0, 0, 1], [.38, -.13, 0, .12, 0, 1], [.52, .2, 0, -.1, 0, .3], [.88, .2, 0, -.1, 0, .3], [1.05, -.05, -.25, .2, 0, 1], [1.32, .06, -.5, -.45, -.13, 1], [1.62, -.05, -.3, .3, -.1, 1],
     [1.88, .08, 0, -.3, 0, 1], [2.1, -.04, .4, .35, .1, 1], [2.38, .06, .45, -.3, .1, 1], [2.75, 0, 0, 0, 0, 1]];
+  /* Zurück aus dem Blatt: strecken, platt, liegen, hoch, lachen */
+  const PLATT = [[0,0,0,0,0,1],[.28,-.12,0,.2,0,1],[.6,.30,0,-.3,0,.45],[.95,.30,0,-.3,0,.45],[1.15,-.07,0,.1,0,1],[1.35,.02,0,0,0,1],[1.55,0,0,0,0,1]];
+  let platt = -1, spinT = -1, obenT = -1;
   let knT = -1, knG = 1, knLid = 1, blickN = 0;
   const knautsche = (g = 1) => { if (knT >= 0) return; knT = 0; knG = g; };
   const weich = (x) => x * x * x * (x * (6 * x - 15) + 10);
@@ -136,7 +139,7 @@ export function createWesen(cv, { art = "fuenf", still = false, ruhig = false } 
   const streck = () => { s.sq.v -= 2.4; s.y.v += .5; };
   const doppelt = () => { blinkT = LID * 2; blinkAt = t + LID * 2 + .1; };
   /* Was es von selbst tut, nie zweimal hintereinander dasselbe, eine Drehung höchstens alle 40 s */
-  const REGUNG = RUHE ? [() => knautsche(1), () => knautsche(.55), zwinker, () => knautsche(.55), doppelt, () => (t - gedreht > 40 ? drehe() : knautsche(1))] : [zwinker, nick, doppelt, zwinker, streck, () => (t - gedreht > 40 ? drehe() : nick())];
+  const REGUNG = RUHE ? [() => { obenT = 0; }, doppelt, () => { obenT = 0; }, doppelt] : [zwinker, nick, doppelt, zwinker, streck, () => (t - gedreht > 40 ? drehe() : nick())];
   const wecken = () => { wach = t; if (muede > .3) { s.sq.v -= 2; s.y.v += .8; blinkT = LID * 2; } muede = 0; };
 
   function build() {
@@ -168,7 +171,7 @@ export function createWesen(cv, { art = "fuenf", still = false, ruhig = false } 
     const R = [cz * cy, sz * cx + cz * sy * sx, sz * sx - cz * sy * cx, -sz * cy, cz * cx - sz * sy * sx, cz * sx + sz * sy * cx, sy, -cy * sx, cy * cx];
     gl.uniformMatrix3fv(u.uM, false, R);
     const g = Math.max(.02, s.size.x), q = s.sq.x;
-    gl.uniform3f(u.uS, g * (1 + q * .5), g * (1 - q), g * (1 + q * .5)); gl.uniform2f(u.uO, 0, s.y.x - (RUHE ? q * .78 * g : 0));   /* die Hauptfigur steht: gestaucht wird sie von den Füßen aus */
+    gl.uniform3f(u.uS, g * (1 + q * .5), g * (1 - q), g * (1 + q * .5)); gl.uniform2f(u.uO, s.x.x, s.y.x - (RUHE ? q * .78 * g : 0));   /* die Hauptfigur steht: gestaucht wird sie von den Füßen aus */
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uW, s.w.x); gl.uniform1f(u.uB, Math.min(blink, 1 - muede, knLid));
     if (u.uZ) { const p = winkT > 0 ? 1 - winkT / WINK : 1; gl.uniform3f(u.uZ, winkT > 0 ? winkS : 0, p < .22 ? 1 - p / .22 : p > .74 ? (p - .74) / .26 : 0, auge.x); } gl.uniform1f(u.uF, Math.min(1, Math.max(0, s.form.x))); gl.uniform1f(u.uJ, joy > 0 ? 1 : 0); gl.uniform1f(u.uP, 2.44 / px);
     gl.uniform2f(u.uL, s.lx.x, s.ly.x);
@@ -201,6 +204,23 @@ export function createWesen(cv, { art = "fuenf", still = false, ruhig = false } 
       if (i < 0 || mood === "hoert") { knT = -1; knLid = 1; blickN = 0; if (mood !== "hoert") { look(0, 0); lookAt = t + 1.5; } }
       else { const a = KNAUTSCH[i - 1], b = KNAUTSCH[i], p = (knT - a[0]) / (b[0] - a[0]), e = p * p * (3 - 2 * p), z = (n) => a[n] + (b[n] - a[n]) * e;
         s.sq.to = z(1) * knG; look(z(2) * knG, z(3) * knG); s.rol.to = z(4) * knG; knLid = 1 - (1 - z(5)) * knG; }
+    }
+    if (platt >= 0) {
+      platt += dt; const i = PLATT.findIndex((k) => k[0] > platt);
+      if (i < 0) { platt = -1; knLid = 1; joy = 1.6; look(0, 0); lookAt = t + 2; blickN = 0; }
+      else { const a = PLATT[i - 1], b = PLATT[i], p = (platt - a[0]) / (b[0] - a[0]), e = p * p * (3 - 2 * p), z = (n) => a[n] + (b[n] - a[n]) * e;
+        s.sq.to = z(1); look(z(2), z(3)); knLid = z(5); held = .3; }
+    }
+    if (spinT >= 0) {   /* Abschicken: kurz hochsehen, einmal ganz herum, dann ein Hopser nach rechts oben */
+      const vor = spinT; spinT += dt; held = .5; const bei = (x) => vor < x && spinT >= x;
+      if (bei(.01)) look(0, .7); if (bei(.55)) look(.5, 0); if (bei(.75)) drehe(1);
+      if (bei(1.9)) { s.x.to = .2; s.y.v += 1.7; look(0, .2); } if (bei(2.45)) { s.x.to = 0; look(0, 0); }
+      if (spinT > 3) { spinT = -1; lookAt = t + 2.5; blickN = 0; }
+    }
+    if (obenT >= 0) {   /* nachdenklich nach oben: links, dann rechts, zurück */
+      const vor = obenT; obenT += dt; held = .5; const bei = (x) => vor < x && obenT >= x;
+      if (bei(.01)) look(-.75, .9); if (bei(1.3)) look(.75, .9); if (bei(3.1)) look(-.4, .7); if (bei(3.6)) look(0, 0);
+      if (obenT > 3.9) { obenT = -1; lookAt = t + 2.5; blickN = 0; }
     }
     for (let n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; n--;) for (const f of FEDERN) { f.v += ((f.to - f.x) * f.k - f.v * f.c) * h; f.x += f.v * h; }
   }
@@ -240,8 +260,11 @@ export function createWesen(cv, { art = "fuenf", still = false, ruhig = false } 
     mood(m) {
       if (m !== mood || m === "froh") wecken();
       mood = m; if (m === "hoert") { held = 0; look(0, -.2); lookAt = t + 1.5; }
-      if (m === "froh") { mood = "ruhe"; joy = 1.5; s.y.v = 2.6; s.sq.v = -3; if (Math.random() < .5) drehe(); }
+      if (m === "froh") { mood = "ruhe"; joy = 1.5; s.y.v = 2.6; s.sq.v = -3; if (!RUHE && Math.random() < .5) drehe(); }
     },
+    senden() { wecken(); knT = -1; platt = -1; obenT = -1; spinT = 0; },
+    zurueck() { wecken(); knT = -1; spinT = -1; obenT = -1; joy = 0; platt = 0; },
+    oben() { wecken(); spinT = -1; obenT = 0; },
     look(x, y) { wecken(); held = 1.4; blickN = 2; look(x, y); },
     /* Angetippt: die Hauptfigur knautscht sich, die anderen beim ersten Mal mit einem Freudenhüpfer, dann im Wechsel Drehung und Zwinkern */
     poke() { wecken(); if (RUHE) { puls = t + .16; knautsche(1); return; } const n = stupser++ % 3; if (n === 1) { drehe(); return; } if (n === 2) { zwinker(); s.y.v += .9; return; } joy = .9; s.sq.v = 5; s.y.v = 1.1; },
