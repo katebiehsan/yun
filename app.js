@@ -20,6 +20,7 @@ import { startDienste } from "./dienste.js";
 import { startHalten } from "./halten.js";
 import { startEinstellungen } from "./einstellungen.js";
 import { startEingabe } from "./eingabe.js";
+import { startHochziehen } from "./hochziehen.js";
 import { warm } from "./worker.js";
 
 startSeitenleiste();
@@ -29,6 +30,7 @@ startEingabe();
 startAnhaenge();
 startDienste();
 startHalten();
+startHochziehen();
 /* Erst offene Hintergrund-Antworten abholen (sie sperren ihren Chat), dann abgleichen */
 mergeWith("gedaechtnis", mergeMemory);
 /* Verbindung zum Worker schon beim Öffnen und Zurückkehren aufbauen; ohne Hast, damit der Start selbst nichts davon merkt */
