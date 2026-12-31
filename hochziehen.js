@@ -1,13 +1,13 @@
-/* Am Ende des Chats weiter hochziehen und loslassen öffnet einen neuen Chat, ebenso von der Eingabezeile aus hochwischen (dort an jeder
-   Stelle im Verlauf). Es kommt nichts dazu: Das Plus der Eingabezeile wandert neben
-   „Neuer Chat“ und dreht sich dabei, die Zeile behält ihre Größe. Nur mit dem Finger, im Verlauf nur wenn die Geste schon ganz unten beginnt, die Eingabe
-   leer ist und keine Antwort läuft; nicht im Inkognito-Chat, der wäre danach weg.
-   Alle Lauscher sind passiv: das Scrollen bleibt ganz bei iOS, der Chat federt dort von selbst. */
+/* Von der Mitte der Eingabezeile hochziehen und loslassen öffnet einen neuen Chat, an jeder Stelle im Verlauf. Der Verlauf selbst
+   löst nichts aus. Es kommt nichts dazu: Das Plus der Eingabezeile wandert neben „Neuer Chat“ und dreht sich dabei, die Zeile
+   behält ihre Größe. Nur mit dem Finger, sobald etwas abgeschickt ist und solange die Eingabe leer ist; eine laufende Antwort
+   schreibt im alten Chat weiter. Nicht im Inkognito-Chat, der wäre danach weg. Alle Lauscher sind passiv. */
 import { $, chat, input, calm, S } from "./state.js";
 import { newChat } from "./seitenleiste.js";
 import { el } from "./ui.js";
 
-const TOT = 24, WEG = 120;   /* px Finger: ab hier regt sich etwas, danach bis „loslassen“ */
+const TOT = 40, WEG = 160;   /* px Finger: ab hier regt sich etwas, danach bis „loslassen“. Bewusst zäh, damit ein Streifen nichts öffnet */
+const MITTE = .25;           /* links und rechts je ein Viertel der Zeile zählt nicht */
 const klemm = (v) => Math.max(0, Math.min(1, v));
 const weich = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -15,10 +15,10 @@ export function startHochziehen() {
   const box = document.querySelector("#form .box"), plus = document.querySelector("#addBtn .ic-plus"), ph = $("ph"), rechts = $("send");
   const neu = el("span.ph.ph-neu", { text: "Neuer Chat", "aria-hidden": "true" });
   ph.after(neu);
-  let g = null, p = 0, raf = 0, weite = 0, kurz = false;
+  let g = null, p = 0, raf = 0, weite = 0, schiebt = false;
 
-  const geht = () => document.body.dataset.tab === "chat" && !!S.cur && !S.cur.temp && !S.busy && !!chat.querySelector(".msg")
-    && !input.value && document.activeElement !== input && !box.matches(".has, .rec, .tall")
+  const geht = () => document.body.dataset.tab === "chat" && !!S.cur && !S.cur.temp && !!chat.querySelector(".msg")
+    && !input.value && document.activeElement !== input && !box.matches(".rec, .tall") && (S.busy || !box.matches(".has"))
     && !/(^| )(sheet-open|fsheet-open|psheet-open|finding|cam-on|drawer-open|scrub)( |$)/.test(document.body.className);
 
   function zeichne(q) {
@@ -30,7 +30,7 @@ export function startHochziehen() {
     neu.style.marginLeft = an ? `${13 + 10 * (1 - k)}px` : "";
     rechts.style.opacity = an ? String(1 - klemm(k * 2)) : "";
     chat.style.opacity = an ? String(1 - .55 * k) : "";
-    if (kurz) chat.style.translate = an ? `0 ${-70 * k}px` : "";   /* kurzer Chat scrollt nicht und federt darum nicht von selbst, von der Zeile aus auch der lange nicht */
+    if (schiebt) chat.style.translate = an ? `0 ${-70 * k}px` : "";   /* der Verlauf geht mit, nach dem Wechsel nicht mehr */
   }
   /* Zurück in die Ruhelage, in einem Zug */
   function zurueck(ms) {
@@ -42,13 +42,13 @@ export function startHochziehen() {
   }
 
   const start = (e) => {
-    const zeile = e.currentTarget === box;
     if (e.touches.length > 1) { if (g) { g = null; zurueck(200); } return; }
     g = null;
-    if (!geht() || (zeile ? e.target.closest("#micBtn, #send, .files") : !S.stick || chat.scrollHeight - chat.scrollTop - chat.clientHeight > 4)) return;
+    if (!geht() || e.target.closest("#addBtn, #micBtn, #send, .files")) return;
+    const t = e.touches[0], r = box.getBoundingClientRect(), wo = (t.clientX - r.left) / r.width;
+    if (wo < MITTE || wo > 1 - MITTE) return;
     cancelAnimationFrame(raf); if (p) zeichne(0);
-    const t = e.touches[0];
-    g = { x: t.clientX, y: t.clientY, an: false, zeile };
+    g = { x: t.clientX, y: t.clientY, an: false };
   };
 
   const zug = (e) => {
@@ -58,7 +58,7 @@ export function startHochziehen() {
       if (dy < TOT) { if (dy < -8 || dx > 16) g = null; return; }   /* nach unten oder seitlich: eine andere Geste */
       if (dx > dy || String(getSelection()) || !geht()) { g = null; return; }
       g.an = true;
-      kurz = g.zeile || chat.scrollHeight <= chat.clientHeight + 1;
+      schiebt = true;
       const a = plus.getBoundingClientRect(), n = neu.getBoundingClientRect(), z = box.getBoundingClientRect();
       weite = z.left + z.width / 2 - n.width / 2 + 13 - 9 - a.width / 2 - (a.left + a.width / 2);
     }
@@ -72,8 +72,8 @@ export function startHochziehen() {
     chat.style.opacity = chat.style.translate = "";
     newChat();
     dispatchEvent(new Event("yun:schreib"));   /* noch im Loslassen: nur dann öffnet iOS die Tastatur */
-    kurz = false; zurueck(260); chat.style.opacity = "";
+    schiebt = false; zurueck(260); chat.style.opacity = "";
   };
   const ab = () => { if (g) { g = null; zurueck(260); } };
-  for (const n of [chat, box]) for (const [art, fn] of [["touchstart", start], ["touchmove", zug], ["touchend", los], ["touchcancel", ab]]) n.addEventListener(art, fn, { passive: true });
+  for (const [art, fn] of [["touchstart", start], ["touchmove", zug], ["touchend", los], ["touchcancel", ab]]) box.addEventListener(art, fn, { passive: true });
 }

@@ -1968,7 +1968,7 @@ body:not(.wide) .d-nav .ti .cut{stroke:none;fill:none}
 body:not(.wide) .kachel:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-content:center;column-gap:1rem;height:5rem;padding-block:0}
 body:not(.wide) .kachel:last-child:nth-child(odd)>span{grid-row:1/3;align-self:center}
 body:not(.wide) .kachel:last-child:nth-child(odd) b{margin:0}
-/* Am Chatende hochziehen: das Plus wandert neben „Neuer Chat“ (hochziehen.js) */
+/* Von der Eingabezeile hochziehen: das Plus wandert neben „Neuer Chat“ (hochziehen.js) */
 .ph-neu{opacity:0;transition:color 160ms ease}
 #form .box.zieht :is(.ph,.crow>.send){transition:color 160ms ease}
 #form .box.zieht #addBtn .ic-plus{transition:none}   /* folgt dem Finger ohne Nachlauf */
