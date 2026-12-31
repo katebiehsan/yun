@@ -338,7 +338,6 @@ body.sheet-open #sheet,body.fsheet-open #fsheet,body.psheet-open #psheet{transfo
 :is(#sheet,#psheet,.view,.d-sub-body) .opt .lead{flex:none;width:1.25rem;height:1.25rem;color:var(--label);--ic-b:.5}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt:has(>.lead){gap:1rem}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.act .lead{padding:.125rem}
-#sheetX .ic{--ic-b:0}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt:disabled{opacity:.3}
 #modelRow[hidden],#projectsBtn[hidden],#skillsBtn[hidden]{display:none!important}
 :is(#sheet,#psheet,.view,.d-sub-body) .opt.field{cursor:text}
@@ -1643,7 +1642,7 @@ body:not(.wide) .drawer .d-row{font-size:1rem}
 .ti.arb~.tdenk b{animation:tdenk 1s ease-in-out infinite}.tdenk b:nth-child(2){animation-delay:80ms!important}.tdenk b:nth-child(3){animation-delay:160ms!important}
 @keyframes tdenk{0%,55%,100%{opacity:.45;transform:none}25%{opacity:1;transform:translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){.ti.arb~.tdenk b{animation:none}}
-.s-row .ti{--sw:1.6}.s-row .ti .bodyo{fill:none}
+.s-row .ti{--sw:1.46}.s-row .ti .bodyo{fill:none}
 .tdot{position:absolute;left:calc(50% + .5rem);top:.5rem;width:.5rem;height:.5rem;border-radius:50%;background:#257de0;opacity:0;transform:scale(.34);transition:opacity 250ms ease,transform 250ms ease;pointer-events:none}
 .tabbar button.unread .tdot{opacity:1;transform:none;transition-duration:320ms}
 body[data-tab="yu"] .vtitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
@@ -1974,3 +1973,6 @@ body:not(.wide) .kachel:last-child:nth-child(odd) b{margin:0}
 #form .box.zieht :is(.ph,.crow>.send){transition:color 160ms ease}
 #form .box.zieht #addBtn .ic-plus{transition:none}   /* folgt dem Finger ohne Nachlauf */
 #form .box.bereit .ph-neu{color:var(--ink)}
+/* 7.19: alle Linien so stark wie in der Tableiste (rund 1,45 px), auch wo ein Symbol größer gezeichnet ist */
+.kachel .ti{--sw:1.25}.kachel .ti .l{stroke-width:1.25}
+#yuDock .mic-ln :is(rect,path){stroke-width:1.7}   /* kleiner gezeichnet als im Chat, darum im Maß der Zeichnung stärker */
