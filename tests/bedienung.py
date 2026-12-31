@@ -139,6 +139,28 @@ async def main():
             t.ok(await js("!document.querySelector('.cm')") and await js(offen), "Tipp daneben schließt nur die Vorschau")
             await finger("Start", 396, 600); await finger("End"); await warte(500); t.ok(not await js(offen), "Tipp neben die Leiste: zu")
 
+            print("Am Chatende hochziehen")
+            CHAT = "import('/state.js').then(({ S }) => S.cur?.id || null)"
+            async def neu_auf():
+                await js("""(async () => { const { S } = await import('/state.js'), l = await import('/seitenleiste.js'); S.chats = S.chats.filter((c) => c.id !== 'hz');
+                    S.chats.push({ id: 'hz', ts: 1, title: 'Hochziehen', att: 1, files: [], messages: Array.from({ length: 24 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'Zeile ' + i, meta: i % 2 ? 'DeepSeek V4.1 Flash 1214 · 1 ct' : undefined, model: 'ds' })) }); l.openChat('hz') })()"""); await js("document.activeElement.blur()"); await warte(800)
+            async def zieh(weg, los=True):
+                await finger("Start", 200, 560)
+                for i in range(1, 11): await finger("Move", 200, 560 - weg * i / 10); await warte(16)
+                await warte(120)
+                r = await js("(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), n = q('.ph-neu'), p = q('#addBtn .ic-plus'); return [document.querySelector('#form .box').offsetHeight, Math.round(n.left - p.right), document.querySelector('#form .box').classList.contains('bereit')]; })()")
+                if los: await finger("End"); await warte(600)
+                return r
+            await neu_auf(); ruhig = await js("document.querySelector('#form .box').offsetHeight")
+            r = await zieh(80); t.ok(await js(CHAT) == "hz" and not await js("document.querySelector('#addBtn .ic-plus').style.transform"), "zu kurz gezogen: derselbe Chat, das Plus ist zurück")
+            r = await zieh(170); t.ok(r[0] == ruhig and 5 <= r[1] <= 13 and r[2], f"das Plus steht neben „Neuer Chat“, die Zeile bleibt gleich hoch {r}")
+            t.ok(await js(CHAT) is None and await js("document.activeElement.id") == "input", "losgelassen: neuer Chat, gleich schreiben")
+            await neu_auf(); await js("document.getElementById('chat').scrollTop -= 60"); await warte(200); await zieh(150)
+            t.ok(await js(CHAT) == "hz", "nicht ganz unten begonnen: nur gescrollt")
+            await neu_auf(); r = await js("[...document.querySelectorAll('.msg.bot')].slice(-1).map((m) => { const a = m.querySelector('.actions button').getBoundingClientRect(), b = m.querySelector('.meta').getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2) })[0]")
+            t.ok(r <= 1, f"Modell steht in der Zeile der Knöpfe ({r} px)")
+            await js("import('/seitenleiste.js').then((l) => l.newChat())"); await warte(300)
+
             print("Figur")
             r = await js("""(async () => { const m = await import('./wesen.js'), out = {}; const bild = (p) => { const c = document.createElement('canvas'); c.style.cssText = 'width:80px;height:80px;position:fixed'; document.body.append(c);
                 const w = m.createWesen(c, { art: 'fuenf', still: true, ruhig: true }); w.pose({ t: 3, yaw: 0, pit: 0, rol: 0, y: 0, sq: 0, size: 1, lx: 0, ly: 0, w: 0, ...p }); const d = c.toDataURL(); w.destroy(); c.remove(); return d; };

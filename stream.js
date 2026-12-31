@@ -146,6 +146,8 @@ export function decorate(node, m, chatObj) {
   for (const memo of m.memo || []) node.insertBefore(memoCard(memo, { memory, changed: () => { if (memo.state === "zurückgenommen" && !chatObj.temp) notiere({ art: "merken zurück", text: `Wollte nicht, dass das gemerkt wird: ${memo.text}` }); persist(chatObj); }, project: () => projects.memApi(chatObj.project) }), row);
   for (const im of m.images || []) node.insertBefore(imageCard(im), row);
   for (const p of m.pdf || []) node.insertBefore(pdfCard(p, () => persist(chatObj)), row);
+  /* Modell rechts in derselben Zeile; Hinweise (abgebrochen …) und die aufgeklappte Fassung stehen darunter */
+  if (meta) { const ms = meta.querySelector(".ms"); meta.classList.toggle("lang", !!ms && ms.textContent.includes(" · ")); row.append(meta); }
   return node;
 }
 function summaryButton(m, chatObj) {

@@ -343,6 +343,12 @@ export function startEingabe() {
         setTimeout(() => { field.style.transform = ""; }, 50);
       });
     }
+    /* Schreiben ohne Tipp ins Feld (hochziehen.js), im Loslassen des Fingers gerufen: derselbe Weg wie beim Antippen, samt gemerkter Tastaturhöhe */
+    addEventListener("yun:schreib", () => {
+      tapped = document.querySelector("#form .box"); tappedAt = performance.now();
+      if (navigator.standalone) { input.style.transform = "translateY(-8000px)"; setTimeout(() => { input.style.transform = ""; }, 50); }
+      input.focus({ preventScroll: true });
+    });
     /* Tag: Beim Schließen sofort mit nach unten (der Chat macht das über body.typing) */
     document.addEventListener("focusout", (e) => {
       if (!e.target.matches?.("#tgInput, #yuInput") || e.relatedTarget) return;

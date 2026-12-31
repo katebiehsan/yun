@@ -120,9 +120,11 @@ function modelPage() {
 /* Modellwahl aus der Eingabe: Blatt mit Haken, ein Tipp setzt den Haken um, „Erledigt“ schließt. War die Tastatur offen, kommt sie danach zurück. */
 function modellBlatt() {
   const tippt = document.activeElement === input;
-  const zeilen = SHOWN.map((k) => row({ title: `${MODELS[k].short}${MODELS[k].ver ? ` ${MODELS[k].ver}` : ""}`, check: true, pressed: k === S.choice, onClick: () => {
+  const zeilen = SHOWN.map((k) => row({ title: MODELS[k].short, check: true, pressed: k === S.choice, onClick: () => {
     setModel(k); zeilen.forEach((z, i) => z.setAttribute("aria-pressed", String(SHOWN[i] === k)));
   } }));
+  /* Name hell, Fassung dahinter leiser */
+  zeilen.forEach((z, i) => { const v = MODELS[SHOWN[i]].ver; if (v) z.querySelector("strong").append(" ", el("em", { text: v })); });
   openPage("Modell auswählen", [group(...zeilen), el("button.blatt-ok", { type: "button", text: "Erledigt", onclick: () => { closePage(); if (tippt) input.focus({ preventScroll: true }); } })], { compact: true, blatt: true });
 }
 function effortPage() {

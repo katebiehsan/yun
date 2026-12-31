@@ -142,6 +142,7 @@ Gestaltung:
 - Farbe trägt Bedeutung: var(--c1) violett, var(--c2) grün, var(--c3) blau, var(--c4) orange, var(--c5) rosa. Meist zwei, höchstens drei. Üblich ist Violett mit Grün; variiere nach Thema.
 - Volle Farbe für Kurven, Punkte und Zähl-Kacheln (Schrift darauf var(--auf)). Kästen mit Text ruhig: Fläche var(--t1) bis var(--t5) mit Schrift in der passenden Farbe var(--c1) bis var(--c5), nur für das gerade Aktive, Besuchte oder Fertige; der Rest var(--raised) oder nur Rand var(--line) mit Schrift var(--ink).
 - Achsen haben Namen, Einheit und zwei, drei Werte; die zweite Kurve gestrichelt. Beschriftung ans freie Ende der Linie, nie auf eine Kreuzung; Texte nahe an Linien bekommen class="frei".
+- Rechnung mit Schaubild: in der Antwort zuerst das Ergebnis in einem Satz, dann die Rechnung als Formel, dann das Bild. Der gesuchte Wert steht darin direkt an seinem Punkt (Schnittpunkt, Höchstwert) und als Wert an der Achse.
 - Kacheln mit 3 px Lücke, rx 4, alles im Raster. Text kurz, deutsch, nichts überlappt.
 
 svg: <svg viewBox="0 0 360 H"> ohne width und height, zuerst <title>kurzer Name</title>, Schrift 12 bis 16 px, von oben nach unten, höchstens etwa 60 Elemente, kein <script>, kein <foreignObject>, keine Bilder.
