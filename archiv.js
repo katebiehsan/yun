@@ -1,4 +1,4 @@
-/* Einstellungen → Archiv und Papierkorb: Abgehaktes zum Nachsehen und Zurückholen, Gelöschtes bleibt 30 Tage */
+/* Einstellungen → Erledigtes und Papierkorb: Abgehaktes zum Nachsehen und Zurückholen, Gelöschtes bleibt 30 Tage */
 import { row, group, foot, field, openPage, confirmRow, anchorMenu } from "./ui.js";
 import { inhalt, entfernen, loeschen, leeren, TAGE } from "./papierkorb.js";
 import { dayLong, key } from "./kalender.js";
@@ -25,7 +25,7 @@ export async function showArchiv(app, still) {
     done.forEach((t, i) => { const hit = !q || t.t.toLowerCase().includes(q); rows[i].hidden = !hit; if (hit) n++; });
     list.hidden = !n; none.hidden = !!n;
   } });
-  openPage("Archiv", [
+  openPage("Erledigtes", [
     ...(done.length ? [group(search), list, none] : [foot("Noch nichts erledigt. Abgehakte Notizen landen hier.")]),
     group(row({ lead: "trash", title: "Papierkorb", sub: bin.length ? `${bin.length} ${bin.length === 1 ? "Eintrag" : "Einträge"}` : "Leer", chevron: true, onClick: () => showKorb(app) })),
   ], { back, still });
