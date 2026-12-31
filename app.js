@@ -62,8 +62,6 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   });
 }
 $("verTxt").textContent = document.querySelector('meta[name="aql-build"]')?.content || "1";
-/* Startzeit auf diesem Gerät: vom Öffnen bis zum ersten bedienbaren Bild, steht neben der Version */
-requestAnimationFrame(() => setTimeout(() => { $("verTxt").textContent += ` · Start ${Math.round(performance.now())} ms`; }));
 /* Kein Netz: leise Zeile links in der Kreisreihe */
 const netLine = el("div.netline", { role: "status", hidden: true, text: "Kein Netz · Antworten gehen erst mit Verbindung" });
 $("hints").prepend(netLine);
