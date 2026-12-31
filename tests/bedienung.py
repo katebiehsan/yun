@@ -139,29 +139,34 @@ async def main():
             t.ok(await js("!document.querySelector('.cm')") and await js(offen), "Tipp daneben schließt nur die Vorschau")
             await finger("Start", 396, 600); await finger("End"); await warte(500); t.ok(not await js(offen), "Tipp neben die Leiste: zu")
 
-            print("Am Chatende hochziehen")
+            print("Von der Eingabezeile hochziehen")
             CHAT = "import('/state.js').then(({ S }) => S.cur?.id || null)"
             async def neu_auf():
                 await js("""(async () => { const { S } = await import('/state.js'), l = await import('/seitenleiste.js'); S.chats = S.chats.filter((c) => c.id !== 'hz');
                     S.chats.push({ id: 'hz', ts: 1, title: 'Hochziehen', att: 1, files: [], messages: Array.from({ length: 24 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'Zeile ' + i, meta: i % 2 ? 'DeepSeek V4.1 Flash 1214 · 1 ct' : undefined, model: 'ds' })) }); l.openChat('hz') })()"""); await js("document.activeElement.blur()"); await warte(800)
-            async def zieh(weg, los=True, y0=560):
-                await finger("Start", 200, y0)
-                for i in range(1, 11): await finger("Move", 200, y0 - weg * i / 10); await warte(16)
+            async def zieh(weg, los=True, y0=560, x=200):
+                await finger("Start", x, y0)
+                for i in range(1, 11): await finger("Move", x, y0 - weg * i / 10); await warte(16)
                 await warte(120)
                 r = await js("(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), n = q('.ph-neu'), p = q('#addBtn .ic-plus'); return [document.querySelector('#form .box').offsetHeight, Math.round(n.left - p.right), document.querySelector('#form .box').classList.contains('bereit')]; })()")
                 if los: await finger("End"); await warte(600)
                 return r
-            await neu_auf(); ruhig = await js("document.querySelector('#form .box').offsetHeight")
-            r = await zieh(80); t.ok(await js(CHAT) == "hz" and not await js("document.querySelector('#addBtn .ic-plus').style.transform"), "zu kurz gezogen: derselbe Chat, das Plus ist zurück")
-            r = await zieh(170); t.ok(r[0] == ruhig and 5 <= r[1] <= 13 and r[2], f"das Plus steht neben „Neuer Chat“, die Zeile bleibt gleich hoch {r}")
-            t.ok(await js(CHAT) is None and await js("document.activeElement.id") == "input", "losgelassen: neuer Chat, gleich schreiben")
-            await neu_auf(); await js("document.getElementById('chat').scrollTop -= 60"); await warte(200); await zieh(150)
-            t.ok(await js(CHAT) == "hz", "nicht ganz unten begonnen: nur gescrollt")
             zy = (await mitte("#form .box"))[1]
-            await neu_auf(); await js("document.getElementById('chat').scrollTop -= 200"); await warte(200); r = await zieh(170, y0=zy)
-            t.ok(r[0] == ruhig and r[2] and await js(CHAT) is None and await js("document.activeElement.id") == "input", f"von der Eingabezeile hochgewischt: neuer Chat, auch mitten im Verlauf {r}")
-            await neu_auf(); await zieh(80, y0=zy); t.ok(await js(CHAT) == "hz" and await js("document.activeElement.id") != "input", "von der Zeile zu kurz: derselbe Chat, keine Tastatur")
-            await zieh(170); await neu_auf(); t.ok(not await js("document.body.classList.contains('typing')"), "nach einem Wischen auf der Zeile bleibt der Schreib-Zustand nicht hängen")
+            await neu_auf(); ruhig = await js("document.querySelector('#form .box').offsetHeight")
+            await zieh(300, y0=560); t.ok(await js(CHAT) == "hz", "im Verlauf am Chatende gezogen: nichts passiert")
+            r = await zieh(150, y0=zy); t.ok(not r[2] and await js(CHAT) == "hz" and not await js("document.querySelector('#addBtn .ic-plus').style.transform") and await js("document.activeElement.id") != "input", "150 px (reichte früher): derselbe Chat, das Plus ist zurück, keine Tastatur")
+            kante = await js("(() => { const r = document.querySelector('#form .box').getBoundingClientRect(); return [r.left + r.width * .2, r.left + r.width * .8, r.left + r.width * .3, r.left + r.width * .7] })()")
+            for x in kante[:2]: await zieh(260, y0=zy, x=x); t.ok(await js(CHAT) == "hz", f"am Rand der Zeile begonnen (x {round(x)}): nichts passiert")
+            for x in kante[2:]: await zieh(215, y0=zy, x=x); t.ok(await js(CHAT) is None, f"in der Mitte begonnen (x {round(x)}): neuer Chat"); await neu_auf()
+            await js("document.getElementById('chat').scrollTop -= 200"); await warte(200); r = await zieh(215, y0=zy)
+            t.ok(r[0] == ruhig and 5 <= r[1] <= 13 and r[2], f"das Plus steht neben „Neuer Chat“, die Zeile bleibt gleich hoch {r}")
+            t.ok(await js(CHAT) is None and await js("document.activeElement.id") == "input" and not await js("document.getElementById('chat').style.translate"), "losgelassen: neuer Chat, gleich schreiben, auch mitten im Verlauf")
+            await js("document.activeElement.blur()"); await warte(600); await zieh(260, y0=zy); t.ok(await js("!document.querySelector('.box.zieht') && document.activeElement.id !== 'input'"), "leerer Chat: nichts passiert")
+            await neu_auf(); await js("Promise.all([import('/state.js'), import('/stream.js')]).then(([{ S }, m]) => { window.__job = S.cur; m.jobs.set(S.cur, { abort: { abort() { window.__ab = true; } } }); m.setBusy(); })"); await warte(200)
+            await zieh(215, y0=zy); t.ok(await js(CHAT) is None and await js("import('/stream.js').then((m) => m.jobs.has(window.__job) && !window.__ab)"), "Antwort läuft noch: neuer Chat, die Antwort läuft weiter")
+            await js("import('/stream.js').then((m) => { m.jobs.delete(window.__job); m.setBusy(); })")
+            await neu_auf()
+            await zieh(215, y0=zy); await neu_auf(); t.ok(not await js("document.body.classList.contains('typing')"), "nach einem Wischen auf der Zeile bleibt der Schreib-Zustand nicht hängen")
             await neu_auf(); r = await js("[...document.querySelectorAll('.msg.bot')].slice(-1).map((m) => { const a = m.querySelector('.actions button').getBoundingClientRect(), b = m.querySelector('.meta').getBoundingClientRect(); return Math.abs(a.top + a.height / 2 - b.top - b.height / 2) })[0]")
             t.ok(r <= 1, f"Modell steht in der Zeile der Knöpfe ({r} px)")
             await js("import('/seitenleiste.js').then((l) => l.newChat())"); await warte(300)
