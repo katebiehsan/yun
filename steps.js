@@ -66,6 +66,7 @@ export function toolLabel(name) {
   return ({
     projekt_lesen: "Liest im Projekt nach",
     skill_laden: "Lädt einen Skill",
+    seite_ansehen: "Sieht genauer hin",
     pdf_erstellen: "Schreibt PDF",
     bild_erstellen: "Erstellt Bild",
     seite_lesen: "Liest eine Webseite",

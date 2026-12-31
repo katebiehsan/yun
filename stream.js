@@ -29,6 +29,7 @@ import { notiere, klingtNachRueckmeldung } from "./lernen.js";
 import { arbeitet } from "./logo.js";
 import { ausklang } from "./denken.js";
 import { regen } from "./regen.js";
+import { blickTools } from "./blick.js";
 
 function thinkBox(text, sec, open) {
   if (!text) return "";
@@ -425,7 +426,8 @@ export async function onSubmit(e, item = null) {
       ...active.map((s) => `Aktiver Skill „${s.name}“. Seine Anleitung gilt in diesem Chat und geht der allgemeinen Kürze vor:\n\n${s.body}`),
       project?.prompt, onDemand.prompt, widgetsOn() ? (here.viz ? WIDGET_PROMPT : VIZ_SHORT) : "", incog ? "" : KARTEN_PROMPT, incog ? "" : "Kalender: Mit kalender_lesen siehst du Termine und Fristen des Nutzers, mit termin_anlegen und frist_anlegen trägst du etwas ein, aber nur, wenn er darum bittet oder zugestimmt hat.", earlier.length ? `Bilder in diesem Chat (für pdf_erstellen mit ![Beschriftung](bild:N) einbaubar): ${earlier.map((x, i) => `${i + 1} = ${x.title}`).join("; ")}.` : "", past.note].filter(Boolean).join("\n\n");
     S.coach.touch();
-    const tools = [...onDemand.tools, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal, (ratio) => { const w = regen({ ratio, cls: "bild" }); bot.append(w.el); if (S.cur === here) toBottom(); return w; }), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
+    const blick = blickTools(used, { onCost: (d) => { totals.cost = (totals.cost || 0) + d; }, note: (t) => run.note(t), signal: job.abort.signal });
+    const tools = [...onDemand.tools, ...blick, ...(project?.tools || []), ...(incog ? [] : kal.tools()), pdfTool((p) => pdfs.push(p), pool, () => lastText(view.messages)), formTool((p) => pdfs.push(p)), imageTool((im) => { images.push(im); return earlier.length + images.length; }, (c) => { totals.cost = (totals.cost || 0) + c; }, job.abort.signal, (ratio) => { const w = regen({ ratio, cls: "bild" }); bot.append(w.el); if (S.cur === here) toBottom(); return w; }), ...firecrawlTools(job.abort.signal), ...(incog || here.noMem ? [] : memory.tools((m) => memos.push(m), proposed(), { project: projects.memApi(here.project) })),
       ...(incog ? [] : searchTool({ chats: () => S.chats, current: () => here }, () => { searched = true; }))];
     /* Merken lassen (nur Claude und Qwen brauchen Marken): Anleitung und Verlauf bis zu dieser Frage. Die nächste Frage und Folgerunden
        mit Werkzeugen lesen sie dann aus dem Speicher: schneller am ersten Wort und zu einem Bruchteil des Preises. */
@@ -558,7 +560,7 @@ function finish({ job, answer, q, out, t0, first, usage, stopped = false, reas =
   if (pid && /^\s*#{1,3}\s*Zusammenfassung\b/i.test(out)) filed.push(projects.autoSave(pid, out).then((ok) => {
     if (ok) answer.savedTo = pid;
     /* Nach der Nachbereitung bleibt nur der Text: Vorlesungs-PDFs dieses Chats werden gelöscht (Fotos bleiben) */
-    if (ok && [c.skill, ...(c.loaded || [])].includes("nachbereitung")) return dropMaterial(c, pid).then((names) => {
+    if (ok && !cut && !broken && !stopped && [c.skill, ...(c.loaded || [])].includes("nachbereitung")) return dropMaterial(c, pid).then((names) => {
       if (names.length) answer.meta = [answer.meta, `${names.length === 1 ? names[0] : `${names.length} Dateien`} gelöscht, Zusammenfassung bleibt`].filter(Boolean).join(" · ");
     });
   }));
@@ -575,7 +577,7 @@ async function dropMaterial(c, pid) {
   const ids = [], names = [];
   for (const id of c.files || []) {
     const r = await load(id).catch(() => null);
-    if (r && r.kind === "foto") continue;
+    if (r?.kind !== "pdf") continue;   /* nur Vorlesungs-PDFs; Fotos, ZIPs und nicht Lesbares bleiben */
     ids.push(id); if (r?.name) names.push(r.name);
   }
   if (!ids.length) return [];

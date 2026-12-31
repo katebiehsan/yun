@@ -595,6 +595,8 @@ body:not(.typing) .composer{--ext:calc(var(--nav) + var(--tb));bottom:calc(var(-
 body:not(.typing) .chat{padding-bottom:calc(var(--ch,4.5rem) + var(--nav) + var(--tb) + 1.5rem)}
 /* Tastatur offen: Feld direkt über der Tastatur (Claude: 8 pt), Begrüßung mittig im freien Bereich */
 html.kb .composer{padding-bottom:0}
+/* Quer mit Tastatur bleibt wenig Platz: das Feld wächst nur, bis oben noch der Kopf frei ist */
+html.kb #form #input{max-height:min(11.1875rem,max(1.5rem,calc(var(--vvh,100dvh) - 9rem)))}
 html.kb .chat{padding-bottom:calc(var(--ch,4.5rem) + 1.5rem)}
 body:not([data-tab="chat"]) :is(.composer,.hp,.menu){display:none}
 /* Der Chat bleibt fertig angeordnet, nur unsichtbar: display:none ließ einen langen Chat beim Zurückwechseln ganz neu umbrechen (Ruckler) */

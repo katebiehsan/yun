@@ -56,9 +56,11 @@ async function proxy(req, env, path) {
 }
 
 const MAX_ITEM = 2_000_000, okKey = (k) => typeof k === "string" && /^[a-z]{1,24}$/.test(k);
-const MAX_CHAT = 4_000_000, MAX_PULL = 3_000_000, FLUSH_MS = 400, KEEP_JOBS = 2 * 864e5;
+const MAX_CHAT = 4_000_000, MAX_PULL = 3_000_000, FLUSH_MS = 400, STILLE = 150_000, KEEP_JOBS = 2 * 864e5;
 const TEIL = 1_600_000, DATEI = 30_000_000, PLATZ = 4_000_000_000, KORB = 30 * 864e5;
 const enc = new TextEncoder();
+/* OpenRouter schickt auch beim Nachdenken Lebenszeichen. Kommt so lange gar nichts, ist die Leitung tot und der Auftrag endet, statt ewig zu laufen. */
+const binnen = (p, ms, ac) => { let t; return Promise.race([p, new Promise((_, nein) => { t = setTimeout(() => { nein(new Error("Der Anbieter antwortet nicht mehr.")); ac.abort("stille"); }, ms); })]).finally(() => clearTimeout(t)); };
 
 export class Yun extends DurableObject {
   constructor(ctx, env) {
@@ -244,15 +246,16 @@ export class Yun extends DurableObject {
   }
 
   async run(id, body, j) {
+    const ms = Number(this.env.STILLE_MS) || STILLE;
     try {
-      const r = await upstream(this.env, "chat/completions", { method: "POST", signal: j.ac.signal, type: "application/json", body: JSON.stringify({ ...body, stream: true }) });
+      const r = await binnen(upstream(this.env, "chat/completions", { method: "POST", signal: j.ac.signal, type: "application/json", body: JSON.stringify({ ...body, stream: true }) }), ms, j.ac);
       if (!r.ok) {
         let m = ""; try { m = JSON.parse(await r.text())?.error?.message || ""; } catch {}
         return this.end(id, j, "error", r.status, m);
       }
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "", ended = false;
       for (;;) {
-        const { done, value } = await rd.read(); if (done) break;
+        const { done, value } = await binnen(rd.read(), ms, j.ac); if (done) break;
         buf += dec.decode(value, { stream: true });
         const got = []; let i;
         while ((i = buf.indexOf("\n")) >= 0) {
@@ -269,7 +272,7 @@ export class Yun extends DurableObject {
       if (ended) this.end(id, j, "done");
       else this.end(id, j, "error", 0, "Verbindung abgerissen.");   // ohne Abschluss geschlossen: nicht als fertig melden
     } catch (e) {
-      if (j.ac.signal.aborted) { for (const w of j.subs) w.close().catch(() => {}); j.subs.clear(); this.live.delete(id); return; }   // gelöscht: nichts mehr speichern
+      if (j.ac.signal.aborted && j.ac.signal.reason !== "stille") { for (const w of j.subs) w.close().catch(() => {}); j.subs.clear(); this.live.delete(id); return; }   // gelöscht: nichts mehr speichern
       this.end(id, j, "error", 0, String(e?.message || e));
     }
   }

@@ -1,5 +1,5 @@
 /* Markdown → HTML für Antworten. Widgets (```widget) werden als abgeschotteter Rahmen gezeigt, Karteikarten (```karten) als Platzhalter für kartei.js. */
-import { widgetFrame, widgetsOn, diaFrame } from "./widgets.js";
+import { widgetFrame, widgetHalb, widgetsOn, diaFrame } from "./widgets.js";
 import { takeMath, mathHtml } from "./math.js";
 
 export function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
@@ -71,7 +71,7 @@ export function render(text, live = false) {
     const line = L[i];
     if (!line.trim()) continue;
     let m;
-    if ((m = line.match(/^\u0001(\d+)\u0001$/))) { const f = fences[+m[1]]; out.push(f.d !== undefined ? diaFrame(f.d) : f.code !== undefined ? codeBlock(f.code, f.lang) : f.k !== undefined ? deckFrame(f.k, live || f.open) : widgetFrame(f.w, live || f.open)); }
+    if ((m = line.match(/^\u0001(\d+)\u0001$/))) { const f = fences[+m[1]]; out.push(f.d !== undefined ? diaFrame(f.d) : f.code !== undefined ? codeBlock(f.code, f.lang) : f.k !== undefined ? deckFrame(f.k, live || f.open) : f.open && !live ? widgetHalb() : widgetFrame(f.w, live)); }
     else if ((m = line.match(/^ {0,3}(#{1,4}) +(.+?)\s*#*\s*$/))) { const n = m[1].length < 3 ? 3 : 4; out.push(`<h${n} class="h h${m[1].length}">${inline(m[2])}</h${n}>`); }
     else if (/^ {0,3}([-*_])( *\1){2,} *$/.test(line)) out.push("<hr>");
     else if (line.includes("|") && TABLE_SEP.test(L[i + 1] || "") && (L[i + 1] || "").includes("-")) {

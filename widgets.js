@@ -55,6 +55,9 @@ export function widgetFrame(escapedCode, live) {
   const wid = widgetId(unesc(escapedCode)), h = +hoehe()[wid];
   return `<iframe class="wdg" loading="lazy" sandbox="allow-scripts" title="Widget" data-wid="${wid}"${h ? ` style="height:${h}px"` : ""} srcdoc="${HEAD_ATTR}${escapedCode.replace(/"/g, "&quot;")}"></iframe>`;
 }
+/* Die Antwort endete mitten im Widget: das halbe läuft nicht, neu bauen geht mit einem Tipp */
+export const widgetHalb = () => `<div class="wdg-err"><span>Das Widget ist unvollständig.</span><button type="button" data-wneu>Neu bauen lassen</button></div>`;
+addEventListener("click", (e) => { if (e.target.closest?.("[data-wneu]")) dispatchEvent(new CustomEvent("yun:repair", { detail: "Das Widget ist unvollständig angekommen. Bitte schick es ganz neu." })); });
 /* ---------- Zeichnungen (```svg) ----------
    Gezeigt als <img>: darin laufen keine Skripte und nichts wird nachgeladen, egal was das Modell schreibt. */
 /* Schriftfarbe nur vorgeben, wo die Zeichnung keine nennt: eine feste Regel würde jedes fill="…" an Texten überschreiben */

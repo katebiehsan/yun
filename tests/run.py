@@ -84,6 +84,30 @@ async def main():
             pg.on("requestfailed", lambda r: print("   REQFAIL", r.url[:120], r.failure))
             await pg.goto(URL); await pg.wait_for_timeout(3300)
 
+            print("Mehrere Termine in einer Antwort, unmögliches Datum")
+            def rufe(liste): return {"chunks": [{"tool_calls": [{"index": i, "id": f"k{i}", "function": {"name": n, "arguments": json.dumps(x)}} for i, (n, x) in enumerate(liste)]}], "finish": "tool_calls"}
+            KV = "k => import('/db.js').then((m) => m.getKv(k)).then((l) => (l || []).length)"
+            await pg.evaluate("p => window.__plan.push(...p)", [rufe([("termin_anlegen", {"titel": f"T{i}", "datum": f"2027-01-0{i + 1}"}) for i in range(5)] + [("termin_anlegen", {"titel": "Falsch", "datum": "2027-02-31"}), ("frist_anlegen", {"titel": "F1", "datum": "2027-01-08"}), ("frist_anlegen", {"titel": "F2", "datum": "2027-01-09"})]), {"chunks": words("Eingetragen.")}])
+            await send(pg, "Trag das ein"); await idle(pg)
+            t.ok(await pg.evaluate(KV, "termine") == 5, "alle fünf Termine gespeichert, der 31.02. nicht")
+            t.ok(await pg.evaluate(KV, "fristen") == 2, "beide Fristen gespeichert")
+            await pg.evaluate("import('/db.js').then((m) => Promise.all([m.setKv('termine', []), m.setKv('fristen', [])]))")
+
+            print("Seite ansehen")
+            strom = b"BT /F1 12 Tf 20 100 Td (Die Abbildung zeigt den Verlauf von Kosten und Erloesen in Abhaengigkeit von der Menge, siehe unten.) Tj ET 20 20 m 180 90 l S"
+            pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length " + str(len(strom)).encode() + b">>stream\n" + strom + b"\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
+            t.ok(not await pg.evaluate("window.__calls.some((b) => (b.tools || []).some((x) => x.function?.name === 'seite_ansehen'))"), "ohne Unterlagen geht das Werkzeug nicht mit")
+            await pg.set_input_files("#fileIn", files=[{"name": "Folien.pdf", "mimeType": "application/pdf", "buffer": pdf}]); await pg.wait_for_timeout(1500)
+            ab = await pg.evaluate("window.__calls.length")
+            await pg.evaluate("p => window.__plan.push(...p)", [rufe([("seite_ansehen", {"datei": "Folien.pdf", "seite": 1, "frage": "Wohin geht die Linie?"}), ("seite_ansehen", {"datei": "Folien.pdf", "seite": 7, "frage": "Was steht da?"})]), {"chunks": words("Die Linie steigt.")}, {"chunks": words("Sie steigt nach rechts.")}])
+            await send(pg, "Wie verläuft die Linie?"); await idle(pg)
+            neue = await pg.evaluate("n => window.__calls.slice(n)", ab)
+            blick = [b for b in neue if "haiku" in b["model"]]
+            t.ok(len(blick) == 1 and "Wohin geht die Linie?" in blick[0]["messages"][0]["content"][0]["text"] and blick[0]["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg"), "Haiku bekommt genau die eine Seite als Bild mit der Frage")
+            zurueck = [m["content"] for b in neue for m in b["messages"] if m["role"] == "tool"]
+            t.ok(any("Die Linie steigt." in x for x in zurueck) and any("gibt es nicht" in x for x in zurueck), f"Ergebnis und falsche Seite gehen zurück ans Modell {zurueck}")
+            await pg.evaluate("import('/seitenleiste.js').then((m) => m.newChat?.())"); await pg.wait_for_timeout(500)
+
             print("Lange Antwort, schrittweise gezeichnet")
             await pg.evaluate("p => window.__plan.push(p)", {"chunks": words(LONG, 2), "gap": 25})
             await send(pg, "Erklär Klassen")

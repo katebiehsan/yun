@@ -1,6 +1,6 @@
 # Yún
 
-Persönlicher KI-Client als Web-App (PWA), gemacht für iPhone und iPad. Er spricht über OpenRouter mit den Modellen, speichert Chats auf dem Gerät und braucht keinen Build-Schritt: reines JavaScript mit ES-Modulen. Optional läuft alles über einen eigenen Cloudflare-Worker (Ordner `worker/`, kostenloser Plan): Schlüssel nicht auf dem Gerät, Abgleich von Chats, Projekten, Kartei und Kalender zwischen Geräten, Antworten laufen weiter, wenn die App zu ist.
+Persönlicher KI-Client als Web-App (PWA), gemacht für iPhone und iPad. Er spricht über OpenRouter mit den Modellen, speichert Chats auf dem Gerät und braucht keinen Build-Schritt: reines JavaScript mit ES-Modulen. Alle Anfragen laufen über einen eigenen Cloudflare-Worker (Ordner `worker/`, kostenloser Plan, nötig zum Antworten): Schlüssel nicht auf dem Gerät, Abgleich von Chats, Projekten, Kartei und Kalender zwischen Geräten, Antworten laufen weiter, wenn die App zu ist.
 
 Live: https://katebiehsan.github.io/yun/
 
@@ -10,7 +10,7 @@ Live: https://katebiehsan.github.io/yun/
 python3 -m http.server 8000
 ```
 
-Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Einstellungen eingetragen und bleibt im Browser (localStorage, Schlüssel `aql.key`). Er steht nie im Repo.
+Dann `http://localhost:8000` öffnen. Zum Antworten braucht die App den Worker: Adresse und Token in den Einstellungen eintragen (Einrichtung in `worker/README.md`). Der OpenRouter-Schlüssel liegt nur dort als Secret, nie im Browser und nie im Repo. Ohne echten Zugang testen: `python3 tests/run.py`, die Antworten sind vorgespielt.
 
 ## Aufbau
 
@@ -24,10 +24,11 @@ Dann `http://localhost:8000` öffnen. Der OpenRouter-Schlüssel wird in den Eins
 | `seitenleiste.js` | Chat-Verlauf: Liste, Öffnen, Neu, Archiv, Löschen, Wischgesten, Inkognito; am iPhone liegt sie über der stehenden Seite, die mit dem Finger unschärfer und dunkler wird |
 | `einstellungen.js` | Menü, Schlüssel, Modell und Aufwand, Guthaben, Schalter, Backup |
 | `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben |
+| `blick.js` | Werkzeug `seite_ansehen`: eine PDF-Seite oder ein Foto gezielt mit einer Frage ansehen lassen |
 | `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera; läuft bei erteilter Erlaubnis schon beim Öffnen des Plus-Menüs an |
 | `dienste.js` | Verdrahtet Skills, Projekte, Artefakte, Coach, Chat-Menü, Diktat, Tabs |
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |
-| `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (über den Worker oder direkt) |
+| `worker.js` | Verbindung zum eigenen Worker: Adresse, Token, `orFetch` (immer über den Worker) |
 | `sync.js` | Chats zwischen Geräten abgleichen (hängt sich an den Chat-Speicher) |
 | `abgleich.js` | Eigene Daten abgleichen (`/data`): Projekte, Artefakte, Skills, Kartei, Termine, Fristen |
 | `dateien.js` | Anhänge abgleichen (`/datei`): lädt hoch, was Chats und Projekte benutzen (ohne Inkognito), holt fehlende Dateien erst bei Bedarf |

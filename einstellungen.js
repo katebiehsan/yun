@@ -148,16 +148,19 @@ const markVoice = () => $("ttsBtn").setAttribute("aria-checked", String(natural)
 
 /* Backup: alle Chats als Datei, ohne Schlüssel */
 /* Unterlagen vorab laden: Teilen braucht auf iOS den Tipp ohne Wartezeit davor */
-let backupFiles = [];
+let backupFiles = [], bereit = Promise.resolve(), ohne = 0;
 async function prepareBackup() {
   await ready;
   await Promise.all([projects.ready, memory.ready]);
   const ids = [...new Set([...S.chats.flatMap((c) => c.files || []), ...chatDateien(await inhalt()), ...projects.usedFiles()])];
   const list = await Promise.all(ids.map((id) => load(id)));
+  ohne = list.filter((r) => r && (r.orig || r.docs.some((d) => d.data))).length;
   backupFiles = list.filter(Boolean).map(({ orig, ...r }) => ({ ...r, docs: r.docs.map(({ data, ...d }) => d) }));
 }
 function bkState() {
-  prepareBackup().catch(() => {});
+  const zeile = $("bkState");
+  bereit = prepareBackup().then(() => { if (ohne) zeile.textContent += ` · Text von ${ohne} ${ohne === 1 ? "Datei" : "Dateien"} dabei, nicht das Original`; });
+  bereit.catch(() => {});
   if (!S.vault) ready.then(bkState);
   const t = +store.get("aql.backup", 0), n = `${S.chats.length} ${S.chats.length === 1 ? "Chat" : "Chats"}`;
   $("bkState").textContent = t ? `Zuletzt am ${new Date(t).toLocaleDateString("de-DE")} · ${n}` : `Noch nie gesichert · ${n}`;
@@ -272,6 +275,7 @@ export function startEinstellungen() {
   markVoice();
   markThink();
   $("bkSave").addEventListener("click", async () => {
+    try { await bereit; } catch (e) { $("bkState").textContent = `Nicht gesichert: ${e?.message || "Dateien nicht lesbar"}`; return; }   /* nie ein Backup mit fehlenden Dateien */
     const day = new Date().toISOString().slice(0, 10), name = `yun-backup-${day}.json`;
     const file = new File([JSON.stringify({ app: "yun", v: 3, date: new Date().toISOString(), chats: S.chats, files: backupFiles, skills: skills.exportList(), projects: projects.exportList(), saved: artifacts.exportList(), memory: memory.exportMemory(), prefs: memory.exportPrefs(), karten: await getKv("karten").catch(() => []), ...kal.exportData(), tag: await tag.exportData(), papierkorb: await inhalt() })], name, { type: "application/json" });
     const done = () => { store.set("aql.backup", String(Date.now())); bkState(); };
