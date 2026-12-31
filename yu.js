@@ -12,6 +12,7 @@ import { planLesen, planText, wannText, nameAus, ALLE, WERK } from "./plan.js";
 import { render } from "./markdown.js";
 import { copyText } from "./artifacts.js";
 import { arbeitet } from "./logo.js";
+import { tropfen } from "./denken.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 import { quellen } from "./quellen.js";
 
@@ -163,9 +164,10 @@ export function createYu(app) {
         el("button", { type: "button", text: "Ändern", onclick: () => { bezug = b.a.id; ohneBezug = false; ein.value = "Ändere den Entwurf: "; ein.focus({ preventScroll: true }); passt(); } })));
     return karte;
   }
+  const tropf = new Map(), regnet = (id) => { if (!tropf.has(id)) tropf.set(id, tropfen("denkt").el); return tropf.get(id); };
   function tippt(a, einzeln) {
     return el("div.yc.yu.tippt", { "data-key": `t${a.id}` }, einzeln || nur ? null : el("span.yc-w", { text: a.name }),
-      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, el("i"), el("i"), el("i")), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
+      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, regnet(a.id)), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
   }
   let bild = "";
   const unten = () => view.scrollHeight - view.scrollTop - view.clientHeight < 90;
