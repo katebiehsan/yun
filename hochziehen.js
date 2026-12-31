@@ -1,5 +1,6 @@
-/* Am Ende des Chats weiter hochziehen und loslassen öffnet einen neuen Chat. Es kommt nichts dazu: Das Plus der Eingabezeile wandert neben
-   „Neuer Chat“ und dreht sich dabei, die Zeile behält ihre Größe. Nur mit dem Finger, nur wenn die Geste schon ganz unten beginnt, die Eingabe
+/* Am Ende des Chats weiter hochziehen und loslassen öffnet einen neuen Chat, ebenso von der Eingabezeile aus hochwischen (dort an jeder
+   Stelle im Verlauf). Es kommt nichts dazu: Das Plus der Eingabezeile wandert neben
+   „Neuer Chat“ und dreht sich dabei, die Zeile behält ihre Größe. Nur mit dem Finger, im Verlauf nur wenn die Geste schon ganz unten beginnt, die Eingabe
    leer ist und keine Antwort läuft; nicht im Inkognito-Chat, der wäre danach weg.
    Alle Lauscher sind passiv: das Scrollen bleibt ganz bei iOS, der Chat federt dort von selbst. */
 import { $, chat, input, calm, S } from "./state.js";
@@ -29,7 +30,7 @@ export function startHochziehen() {
     neu.style.marginLeft = an ? `${13 + 10 * (1 - k)}px` : "";
     rechts.style.opacity = an ? String(1 - klemm(k * 2)) : "";
     chat.style.opacity = an ? String(1 - .55 * k) : "";
-    if (kurz) chat.style.translate = an ? `0 ${-70 * k}px` : "";   /* kurzer Chat scrollt nicht und federt darum nicht von selbst */
+    if (kurz) chat.style.translate = an ? `0 ${-70 * k}px` : "";   /* kurzer Chat scrollt nicht und federt darum nicht von selbst, von der Zeile aus auch der lange nicht */
   }
   /* Zurück in die Ruhelage, in einem Zug */
   function zurueck(ms) {
@@ -40,37 +41,39 @@ export function startHochziehen() {
     raf = requestAnimationFrame(bild);
   }
 
-  chat.addEventListener("touchstart", (e) => {
+  const start = (e) => {
+    const zeile = e.currentTarget === box;
     if (e.touches.length > 1) { if (g) { g = null; zurueck(200); } return; }
     g = null;
-    if (!S.stick || !geht() || chat.scrollHeight - chat.scrollTop - chat.clientHeight > 4) return;
+    if (!geht() || (zeile ? e.target.closest("#micBtn, #send, .files") : !S.stick || chat.scrollHeight - chat.scrollTop - chat.clientHeight > 4)) return;
     cancelAnimationFrame(raf); if (p) zeichne(0);
     const t = e.touches[0];
-    g = { x: t.clientX, y: t.clientY, an: false };
-  }, { passive: true });
+    g = { x: t.clientX, y: t.clientY, an: false, zeile };
+  };
 
-  chat.addEventListener("touchmove", (e) => {
+  const zug = (e) => {
     if (!g) return;
     const t = e.touches[0], dy = g.y - t.clientY, dx = Math.abs(t.clientX - g.x);
     if (!g.an) {
       if (dy < TOT) { if (dy < -8 || dx > 16) g = null; return; }   /* nach unten oder seitlich: eine andere Geste */
       if (dx > dy || String(getSelection()) || !geht()) { g = null; return; }
       g.an = true;
-      kurz = chat.scrollHeight <= chat.clientHeight + 1;
+      kurz = g.zeile || chat.scrollHeight <= chat.clientHeight + 1;
       const a = plus.getBoundingClientRect(), n = neu.getBoundingClientRect(), z = box.getBoundingClientRect();
       weite = z.left + z.width / 2 - n.width / 2 + 13 - 9 - a.width / 2 - (a.left + a.width / 2);
     }
     zeichne(Math.max(0, Math.min(1.2, (dy - TOT) / WEG)));
-  }, { passive: true });
+  };
 
-  chat.addEventListener("touchend", () => {
+  const los = () => {
     if (!g) return;
-    const los = g.an && p >= 1 && geht(); g = null;
-    if (!los) { zurueck(260); return; }
+    const neuer = g.an && p >= 1 && geht(); g = null;
+    if (!neuer) { zurueck(260); return; }
     chat.style.opacity = chat.style.translate = "";
     newChat();
     dispatchEvent(new Event("yun:schreib"));   /* noch im Loslassen: nur dann öffnet iOS die Tastatur */
     kurz = false; zurueck(260); chat.style.opacity = "";
-  }, { passive: true });
-  chat.addEventListener("touchcancel", () => { if (g) { g = null; zurueck(260); } }, { passive: true });
+  };
+  const ab = () => { if (g) { g = null; zurueck(260); } };
+  for (const n of [chat, box]) for (const [art, fn] of [["touchstart", start], ["touchmove", zug], ["touchend", los], ["touchcancel", ab]]) n.addEventListener(art, fn, { passive: true });
 }

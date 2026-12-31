@@ -26,7 +26,7 @@ Dann `http://localhost:8000` öffnen. Zum Antworten braucht die App den Worker: 
 | `anhaenge.js` | Dateien: Import, Chips, Datei-Sheet, Abschreiben |
 | `blick.js` | Werkzeug `seite_ansehen`: eine PDF-Seite oder ein Foto gezielt mit einer Frage ansehen lassen |
 | `quellen.js` | Quellen unter Antworten (Chat und Yǔ): zwei Karten, der Rest als Stapel, der das Blatt mit allen öffnet |
-| `hochziehen.js` | Geste am Chatende: hochziehen und loslassen öffnet einen neuen Chat, das Plus der Eingabezeile zeigt es an |
+| `hochziehen.js` | Geste am Chatende oder von der Eingabezeile aus: hochziehen und loslassen öffnet einen neuen Chat, das Plus der Eingabezeile zeigt es an |
 | `camera.js` | Kamera unter dem Eingabefeld, Ausweich auf die Systemkamera; läuft bei erteilter Erlaubnis schon beim Öffnen des Plus-Menüs an |
 | `dienste.js` | Verdrahtet Skills, Projekte, Artefakte, Coach, Chat-Menü, Diktat, Tabs |
 | `api.js` | OpenRouter-Anfragen (SSE) mit einmaligem Neuversuch; Hintergrund-Aufträge beim Worker (`askBg`, `resumeJob`) |

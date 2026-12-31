@@ -90,6 +90,8 @@ export function createTabs(views, { redirect, refreshed, shown } = {}) {
     pressing = false;
     if (document.activeElement !== $("input")) document.body.classList.remove("typing");
   }), true);
+  /* Wird aus der Berührung ein Wischen, kommt statt pointerup ein pointercancel: sonst blieb der Schreib-Zustand danach hängen */
+  addEventListener("pointercancel", () => { pressing = false; if (document.activeElement !== $("input")) document.body.classList.remove("typing"); }, true);
   $("input").addEventListener("blur", () => { if (!pressing) document.body.classList.remove("typing"); });
 
   return { show, refresh, current: () => tab };
