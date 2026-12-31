@@ -11,7 +11,6 @@ import { MODELS, SHOWN, params } from "./models.js";
 import { planLesen, planText, wannText, nameAus, ALLE, WERK } from "./plan.js";
 import { render } from "./markdown.js";
 import { copyText } from "./artifacts.js";
-import { tropfen } from "./denken.js";
 import { arbeitet } from "./logo.js";
 import { wegwerfen, entfernen } from "./papierkorb.js";
 import { quellen } from "./quellen.js";
@@ -46,6 +45,7 @@ export function createYu(app) {
   const agent = (id) => stand.agenten.find((a) => a.id === id);
 
   /* ---------- Figur: schaut sich um, blinzelt, zwinkert, hört beim Diktieren zu, sieht dem Finger nach (wesen.js) ---------- */
+  let fertigImBlatt = false, blatt = null;   /* Blatt „Wird bearbeitet“; wurde darin etwas fertig, landet sie beim Schließen platt und lacht */
   let diktat = null, cv = null, wesen = null, art = store.get(FIGUR, "fuenf"), modul = null;
   const buehne = $("yuFigur"), name = $("yuName");
   const holModul = () => (modul ||= import("./wesen.js"));
@@ -87,7 +87,8 @@ export function createYu(app) {
       if (Array.isArray(r)) runden = r;
       else if (!runden.length || kennung() !== vorher) runden = (await Promise.all(stand.agenten.map((a) => ruf(`/${a.id}`).then((d) => d.runden.map((x) => ({ ...x, agent: a.id }))).catch(() => runden.filter((x) => x.agent === a.id))))).flat().sort((a, b) => a.ts - b.ts);
       setKv("yu", stand).catch(() => {}); setKv("yu-verlauf", runden.slice(-120)).catch(() => {});
-      if (sichtbar() && ungelesen().length > neuVorher) wesen?.mood("froh"); else wesen?.mood(stimmung());
+      if (blatt) { if (ungelesen().length > neuVorher) fertigImBlatt = true; blatt.fuelle(); }
+      if (sichtbar() && !blatt && ungelesen().length > neuVorher) wesen?.mood("froh"); else wesen?.mood(stimmung());
     } catch (e) { fehler = e.netz && stand.agenten.length ? "" : e.message; }
     punkt(); planeTakt();
   }
@@ -148,9 +149,9 @@ export function createYu(app) {
     innen.addEventListener("click", (e) => { if (!e.target.closest("a, button, details") && !getSelection()?.toString()) box.classList.toggle("auf"); });
     return box;
   }
-  /* Was die Aufgabe getan hat oder gerade tut, mit Uhrzeit; offen = der letzte Schritt läuft noch */
+  /* Was die Aufgabe getan hat, mit Uhrzeit */
   const uhr = (ts) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), dauer = (ms) => (ms < 60e3 ? `${Math.max(1, Math.round(ms / 1e3))} s` : `${Math.round(ms / 6e4)} Min.`);
-  const schritte = (l, offen) => el("div.yc-s", {}, ...l.map(([ts, t], i) => el(`div${offen && i === l.length - 1 ? ".jetzt" : ""}`, {}, el("i"), el("span", { text: t }), el("time", { text: uhr(ts) }))));
+  const schritte = (l) => el("div.yc-s", {}, ...l.map(([ts, t]) => el("div", {}, el("i"), el("span", { text: t }), el("time", { text: uhr(ts) }))));
   /* Entwurf, der auf dein Ja wartet. Yǔ kann nicht senden: „Mail öffnen“ legt ihn fertig in deine Mail-App, dort schickst du ihn ab */
   function entwurf(b, e, i) {
     const mail = e.art === "mail", stand = el("small", { text: e.ok ? `Übernommen, ${wannText(e.ok)}` : "Wartet auf dich" });
@@ -162,11 +163,9 @@ export function createYu(app) {
         el("button", { type: "button", text: "Ändern", onclick: () => { bezug = b.a.id; ohneBezug = false; ein.value = "Ändere den Entwurf: "; ein.focus({ preventScroll: true }); passt(); } })));
     return karte;
   }
-  /* Die Tropfen einer Aufgabe laufen weiter, auch wenn der Verlauf neu gezeichnet wird */
-  const tropf = new Map(), regnet = (id) => { if (!tropf.has(id)) tropf.set(id, tropfen("denkt").el); return tropf.get(id); };
   function tippt(a, einzeln) {
     return el("div.yc.yu.tippt", { "data-key": `t${a.id}` }, einzeln || nur ? null : el("span.yc-w", { text: a.name }),
-      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, regnet(a.id)), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })), a.schritte?.length ? schritte(a.schritte, true) : null);
+      el("div.yc-z", {}, el("div.yc-b", { role: "status", "aria-label": a.state === "wartet" ? "Startet" : "Arbeitet" }, el("i"), el("i"), el("i")), el("button.yc-stopp", { type: "button", text: "Stoppen", onclick: async () => { await ruf(`/${a.id}/stopp`, {}).catch((e) => toast(e.message)); auffrischen(); } })));
   }
   let bild = "";
   const unten = () => view.scrollHeight - view.scrollTop - view.clientHeight < 90;
@@ -176,7 +175,8 @@ export function createYu(app) {
     if (nur && !agent(nur)) nur = null;
     const alle = blasen(), l = alle.slice(-mehrAls), an = stand.agenten.filter((a) => a.state !== "ruht" && (!nur || a.id === nur));
     const a0 = nur && agent(nur), sig = JSON.stringify([nur, fehler, mehrAls, l.map((b) => [b.key, b.text.length]), stand.agenten.map((a) => [a.id, a.state, a.an, a.name, a.next, planText(a.plan), a.schritte?.length])]);
-    name.replaceChildren(el("span", { text: a0 ? a0.name : NAME }), ...(a0 ? [el("i", { html: icon("xmark") })] : [])); name.classList.toggle("eins", !!a0); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : `${NAME}, Aufgaben und Einstellungen`);
+    nameT.textContent = a0 ? a0.name : NAME; nameX.hidden = !a0; name.classList.toggle("eins", !!a0);
+    const tut = status(an[0]); if (tut) nameS.firstChild.textContent = tut; name.classList.toggle("arb", !!tut); name.setAttribute("aria-label", a0 ? `${a0.name}, zurück zu allen` : `${NAME}, Wird bearbeitet`);
     ein.disabled = !!(a0 && a0.state !== "ruht"); $("yuPh").textContent = ein.disabled ? `${NAME} arbeitet gerade` : a0 ? "Rückfrage stellen" : `Nachricht an ${NAME}`; passt();
     if (sig === bild && !zu) { gelesen(); return; }
     bild = sig;
@@ -186,7 +186,6 @@ export function createYu(app) {
     if (a0) teile.push(el("p.yc-t", { text: [planText(a0.plan), a0.an === false ? "pausiert" : a0.next && a0.state === "ruht" ? `nächstes Mal ${wannText(a0.next)}` : "", a0.geprueft && a0.geprueft !== a0.last?.ts ? `zuletzt geprüft ${wannText(a0.geprueft)}` : ""].filter(Boolean).join(" · ") }));
     l.forEach((b, i) => { const vor = l[i - 1]; if (!vor || b.ts - vor.ts > 3 * 36e5) teile.push(el("p.yc-t", { text: tagText(b.ts) })); teile.push(blase(b, vor && b.ts - vor.ts > 3 * 36e5 ? null : vor, letzte, letzteDu)); });
     if (!stand.agenten.length && !fehler) teile.push(...begruessung());
-    for (const id of [...tropf.keys()]) if (!an.some((a) => a.id === id)) tropf.delete(id);
     for (const a of an) teile.push(tippt(a, an.length === 1 && letzteDu?.a.id === a.id));
     if (fehler) teile.push(el("div.yc.yu.fehl.yu-f", {}, el("div.yc-b", { text: fehler })));
     faden.replaceChildren(...teile);
@@ -201,6 +200,54 @@ export function createYu(app) {
     gelesen();
   }
   const kopfHoehe = () => $("yuKopf").offsetHeight + 12;
+  const nameT = el("b"), nameS = el("span.yu-st", {}, el("span")), nameX = el("i", { html: icon("xmark"), hidden: true });
+  name.replaceChildren(el("span.yu-nt", {}, nameT, nameS), nameX);
+  /* Kurz, was eine laufende Aufgabe gerade tut: aus ihrem letzten Arbeitsschritt */
+  function status(a) {
+    if (!a) return "";
+    const t = a.schritte?.[a.schritte.length - 1]?.[1] || "";
+    if (a.state === "wartet") return "Startet";
+    if (t.startsWith("Öffnet Seite: ")) return `Prüft ${t.slice(14)}`;
+    return { "": "Arbeitet", Angefangen: "Denkt nach", "Neuer Anlauf": "Neuer Anlauf", "Im Netz gesucht": "Sucht im Netz", "Entwurf geschrieben": "Schreibt Entwurf" }[t] ?? t;
+  }
+
+  /* ---------- Blatt „Wird bearbeitet“ ---------- */
+  const letztes = (a) => [...runden].reverse().find((r) => r.agent === a.id && r.rolle === "yu");
+  /* Aktion erforderlich: eine offene Rückfrage oder ein Entwurf, der auf dein Ja wartet */
+  const braucht = (a) => { const r = letztes(a); return a.state === "ruht" && !!r && ((!!r.meta?.frage?.length && !runden.some((x) => x.agent === a.id && x.rolle === "du" && x.ts > r.ts)) || !!r.meta?.entwuerfe?.some((e) => !e.ok)); };
+  async function zeigBlatt() {
+    if (blatt) return;
+    const m = await holModul(); if (blatt) return;
+    ein.blur(); fertigImBlatt = false;
+    const liste = el("div.yu-liste"), falt = el("div.yu-falt", {}, liste), cv2 = el("canvas.yu-fig", { "aria-hidden": "true" });
+    const kopf = el("button.yu-kl", { type: "button", "aria-expanded": "true", onclick: () => { const zu = falt.classList.toggle("zu"); kopf.setAttribute("aria-expanded", String(!zu)); falt.inert = zu; } }, el("span", { text: "Wird bearbeitet" }), el("i", { html: icon("chevron-right") }));
+    const zuKnopf = el("button.yu-rund.links", { type: "button", "aria-label": "Schließen", html: icon("xmark"), onclick: () => schliessBlatt() });
+    const mehrKnopf = el("button.yu-rund.rechts", { type: "button", "aria-label": "Aufgaben und Einstellungen", html: icon("ellipsis"), onclick: () => { schliessBlatt(); einstellungen(); } });
+    const box = el("div.yu-blatt", { role: "dialog", "aria-modal": "true", "aria-label": "Wird bearbeitet" }, el("div.yu-bi", {}, zuKnopf, mehrKnopf, el("div.yu-bk", {}, el("div.yu-figur", {}, cv2), el("h2", { text: NAME })), kopf, falt));
+    document.body.append(box);
+    const w = m.createWesen(cv2, { art, ruhig: true });
+    cv2.addEventListener("click", () => w.poke());
+    let sig = "";
+    const fuelle = () => {
+      const l = stand.agenten.filter((a) => a.state !== "ruht" || braucht(a)), neu = JSON.stringify(l.map((a) => [a.id, a.state, a.name, braucht(a)]));
+      if (neu === sig) return; sig = neu;
+      liste.replaceChildren(el("div", {}, ...(l.length ? l.map((a) => {
+        const akt = braucht(a), text = akt ? letztes(a).text.replace(/[#*_`>|]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").slice(0, 160) : a.auftrag !== a.name ? a.auftrag : status(a);   /* sonst stünde derselbe Satz zweimal da */
+        return el("button.yu-auftrag", { type: "button", onclick: () => { schliessBlatt(); zeige(a.id); } }, el("b", { text: a.name }), el("p", { lang: "de" }, akt ? el("em", { text: "Aktion erforderlich · " }) : null, text));
+      }) : [el("p.yu-leer", { text: "Gerade läuft nichts." })])));
+    };
+    fuelle();
+    blatt = { box, w, fuelle };
+    wesen?.stop(); w.start();
+    box.offsetHeight; box.classList.add("auf");
+  }
+  function schliessBlatt() {
+    if (!blatt) return;
+    const { box, w } = blatt; blatt = null;
+    box.classList.remove("auf"); box.inert = true;
+    setTimeout(() => { w.destroy(); box.remove(); }, calm() ? 0 : 450);
+    wesen?.start(); if (fertigImBlatt) { fertigImBlatt = false; wesen?.zurueck(); } else wesen?.mood(stimmung());
+  }
   const begruessung = () => [el("div.yc.yu", {}, el("div.yc-b", { text: `Hallo, ich bin ${NAME}. Gib mir eine Aufgabe, ich arbeite weiter, während du weg bist, und melde mich, sobald etwas fertig ist.` })), el("div.yc.yu.zu", {}, el("div.yc-b", { text: "Zum Beispiel:" })),
     el("div.yc-bsp", {}, ...BEISPIELE.map((t) => el("button", { type: "button", text: t, onclick: () => { ein.value = t; ein.focus({ preventScroll: true }); passt(); } })))];
   async function nodes() {
@@ -219,7 +266,7 @@ export function createYu(app) {
     malen("ende"); if (!calm()) faden.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
     if (id && !agent(id)) hole().then(() => { nur = agent(id) ? id : null; malen("ende"); });
   }
-  name.addEventListener("click", () => { if (nur) zeige(null); else mehr(); });   /* der Name führt zu Aufgaben und Einstellungen, die Figur selbst reagiert nur */
+  name.addEventListener("click", () => { if (nur) zeige(null); else zeigBlatt(); });   /* der Name öffnet „Wird bearbeitet“, die Figur selbst reagiert nur */
 
   /* ---------- Schreibleiste ---------- */
   const leiste = $("yuDock"), ein = $("yuInput"), hinweis = $("yuKind"), hinTxt = $("yuKindTxt"), hinBtn = $("yuKindBtn"), senden = $("yuSend");
@@ -269,7 +316,7 @@ export function createYu(app) {
     fehler = ""; stand.agenten = [{ ...a, id, state: a.sofort ? "wartet" : "ruht", next: null, neu: 0, last: null }, ...vor];
     if (document.body.dataset.tab === "yu") malen("ende");
     try { await ruf(`/${id}`, a); } catch (e) { stand.agenten = stand.agenten.filter((x) => x.id !== id); throw e; }
-    wesen?.mood("froh"); setTimeout(() => { wesen?.mood(stimmung()); auffrischen(); }, 1100);
+    wesen?.senden(); setTimeout(() => { wesen?.mood(stimmung()); auffrischen(); }, 1100);
     frageMitteilungen();
   }
   /* Diktat wie im Chat, mit eigener Welle in dieser Leiste; entsteht erst beim ersten Antippen */
