@@ -435,7 +435,7 @@ async def main():
             await pg.screenshot(path="/tmp/shots/2c-tag-wischen.png")
             await pg.eval_on_selector(".swb.danger", "e => e.click()"); await pg.wait_for_timeout(600)
             t.ok("Milch kaufen" not in await pg.evaluate("document.getElementById('vBody').innerText"), "Wischen: Löschen entfernt die Notiz")
-            # Archiv und Papierkorb
+            # Erledigtes und Papierkorb
             await pg.evaluate("document.getElementById('korbBtn').click()"); await pg.wait_for_timeout(600)
             t.ok("Brot holen" in await pg.evaluate("document.getElementById('pBody').innerText"), "Archiv zeigt Erledigtes")
             await pg.screenshot(path="/tmp/shots/6-archiv.png")

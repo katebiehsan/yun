@@ -84,6 +84,7 @@ async def main():
             await pg.tap("#tabs [data-tab=yu]"); await pg.wait_for_timeout(900)
             t.ok(await ev("[document.querySelector('.yc.yu .yc-b :is(b,strong)')?.textContent, document.querySelectorAll('.yc.tippt').length]") == ["A ist am günstigsten.", 0], "Ergebnis steht als Blase da, Tippen ist weg")
             t.ok(await ev("[document.querySelectorAll('.yc .sources a').length, document.querySelector('.yc.auf .yc-m small').textContent.includes('0,4 ct')]") == [1, True], "Quelle und Kosten stehen darunter")
+            t.ok(not await ev("!!document.querySelector('.yc.breit')"), "kurzes Ergebnis bleibt eine Blase")
             t.ok(await ev("window.__yu.S.agenten[0].neu") == 0 and not await ev("document.querySelector('#tabs [data-tab=yu]').classList.contains('unread')"), "gelesen, Punkt ist weg")
             await pg.fill("#yuInput", "Und ohne Vertrag?"); await pg.wait_for_timeout(100)
             t.ok(await ev("document.querySelector('#yuKindTxt').textContent") == "Rückfrage zu „Drei Kassensysteme“", "gleich nach einem Ergebnis gilt die Nachricht als Rückfrage")
@@ -145,6 +146,12 @@ async def main():
             await R.send(pg, "Fass https://example.com/artikel zusammen"); await R.idle(pg); await R.send(pg, "Danke dir"); await R.idle(pg)
             ty = await ev("n => window.__calls.slice(n).filter(c => c.max_tokens > 1000).map(c => (c.tools || []).map(x => x.type).filter(x => x !== 'function'))", n); t.ok(ty == [["openrouter:web_fetch"], []], f"Link in der Frage: Seite wird gelesen, sonst nicht ({ty})")
 
+            print("Lange Ergebnisse über die volle Breite"); pb = await neu(); await pb.tap("#tabs [data-tab=yu]"); await pb.wait_for_timeout(1500)
+            for q, a, soll in [("Kurz", "Nur Kasse A.", False), ("Lang", "Das ist ein Satz mit etwas Text darin. " * 7, True), ("Tabelle", "| A | B |\n|---|---|\n| 1 | 2 |", True), ("Sehr lang", "Das ist ein Satz mit etwas Text darin. " * 40, True)]:
+                await pb.fill("#yuInput", q); await pb.tap("#yuSend"); await pb.wait_for_timeout(700); await pb.evaluate("t => window.__fertig(window.__yu.S.agenten[0].id, t)", a); await pb.wait_for_timeout(3300)
+                st = await pb.evaluate("(() => { const e = [...document.querySelectorAll('.yc.yu')].pop(), v = e.parentElement; return [e.classList.contains('breit'), Math.round(v.clientWidth - e.offsetWidth), document.documentElement.scrollWidth <= innerWidth, !!e.querySelector('.yc-mehr')]; })()")
+                t.ok(st[0] == soll and (st[1] <= 1) == soll and st[2] and st[3] == (q == "Sehr lang"), f"{q}: {'volle Breite' if soll else 'Blase'} ({st})")
+            await pb.screenshot(path="/tmp/yu-lang.png"); await pb.tap(".yc-mehr"); await pb.wait_for_timeout(300); t.ok(await pb.evaluate("!document.querySelector('.yc-mehr, .yc-b.lang')"), "Weiterlesen klappt den langen Text auf"); await pb.close()
             print("iPad und kleines iPhone")
             for w, h in [(834, 1210), (320, 568)]:
                 q = await neu(w, h); await q.evaluate("import('./dienste.js').then(m => 1)"); await q.evaluate("window.innerWidth > 700 ? document.querySelector('[data-nav=yu]').click() : document.querySelector('#tabs [data-tab=yu]').click()"); await q.wait_for_timeout(1500)

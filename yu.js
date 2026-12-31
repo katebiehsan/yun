@@ -116,6 +116,8 @@ export function createYu(app) {
     return l.sort((x, y) => x.ts - y.ts || (x.start ? -1 : 1));
   }
   const tagText = (ts) => { const w = wannText(ts); return w.charAt(0).toUpperCase() + w.slice(1); };
+  /* Lange Ergebnisse stehen über die volle Breite: ab etwa 6 Zeilen in der Blase (rund 38 Zeichen je Zeile) oder mit Tabelle, Code, Bild */
+  const BREIT = "table, pre, img, svg, iframe, .katex-display", zeilen = (t) => t.split("\n").reduce((n, z) => n + (z.trim() ? Math.ceil(z.length / 38) : 0), 0);
   function blase(b, vor, letzte, letzteDu) {
     const gruppe = vor && vor.rolle === b.rolle && vor.a.id === b.a.id && b.ts - vor.ts < 36e5, box = el(`div.yc.${b.rolle}${gruppe ? ".zu" : ""}${b.meta?.fehler ? ".fehl" : ""}`, { "data-key": b.key });
     if (b.rolle === "du") {
@@ -128,6 +130,7 @@ export function createYu(app) {
     /* Der Name der Aufgabe steht nur darüber, wenn er nicht schon aus der Frage direkt davor klar ist */
     if (!nur && vor?.a.id !== b.a.id) box.append(el("button.yc-w", { type: "button", text: b.a.name, onclick: () => zeige(b.a.id) }));
     const lang = b.text.length > 1100 && !auf.has(b.key), md = el("div.msg.bot", { html: render(b.text) }), innen = el(`div.yc-b${lang ? ".lang" : ""}`, {}, md);
+    if (!b.meta.fehler && (zeilen(b.text) >= 6 || md.querySelector(BREIT))) box.classList.add("breit");
     for (const l of md.querySelectorAll("a[href^='http']")) { l.target = "_blank"; l.rel = "noopener noreferrer"; }
     if (lang) innen.append(el("button.yc-mehr", { type: "button", text: "Weiterlesen", onclick: (e) => { e.stopPropagation(); auf.add(b.key); innen.classList.remove("lang"); e.currentTarget.remove(); } }));
     const q = (b.meta.quellen || []).filter((x) => !b.text.includes(x.url));
