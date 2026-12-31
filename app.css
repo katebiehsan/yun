@@ -1975,6 +1975,4 @@ body:not(.wide) .kachel:last-child:nth-child(odd) b{margin:0}
 #form .box.bereit .ph-neu{color:var(--ink)}
 /* 7.19: alle Linien so stark wie in der Tableiste (rund 1,45 px), auch wo ein Symbol größer gezeichnet ist */
 .kachel .ti{--sw:1.25}.kachel .ti .l{stroke-width:1.25}
-#yuDock .mic .ic.mic-ln{width:1.25rem;height:1.355rem}
-#yuDock .mic-ln rect{stroke-width:1.435}#yuDock .mic-ln path{stroke-width:1.495}
-:is(.vmore,.pv-more) .ic{width:1.3125rem;height:1.3125rem}
+#yuDock .mic-ln :is(rect,path){stroke-width:1.7}   /* kleiner gezeichnet als im Chat, darum im Maß der Zeichnung stärker */
